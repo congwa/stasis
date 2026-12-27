@@ -211,6 +211,12 @@ void MosaicTextures::updatePictures(const QList<Picture> &pictures, const QRegio
     clearBlocks(changed);
 }
 
+void MosaicTextures::replaceImages(const std::function<void(QImage &)> &replace)
+{
+    for (Picture &picture : m_pictures)
+        replace(picture.image);
+}
+
 void MosaicTextures::clearBlocks(const QRegion &changed)
 {
     for (const auto &[size, grid] : m_blocks.asKeyValueRange()) {

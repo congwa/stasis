@@ -5,6 +5,7 @@
 #include <QImage>
 #include <QSize>
 
+#include <functional>
 #include <map>
 
 namespace stasis {
@@ -41,6 +42,8 @@ public:
     // 长图从 from 开始的一段，缩小成宽 width 的图片，长 length，单位都是缩小后的像素。
     // 缩小的结果会留着，下次只重算变过的部分。
     QImage thumbnail(int width, qreal from, int length) const;
+    // 用到的每张图片换成内容相同的另一份。
+    void replaceImages(const std::function<void(QImage &)> &replace);
 
 private:
     // 长图按固定的行数分块存放，变长时不用搬动已有的部分。

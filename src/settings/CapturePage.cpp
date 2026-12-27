@@ -40,8 +40,9 @@ CapturePage::CapturePage(CaptureHistory &history)
     layout->setColumnStretch(0, 1);
     layout->addWidget(new QLabel(tr("最多记住"), row), 0, 0);
     layout->addWidget(limit, 0, 1);
-    layout->addWidget(createDetail(tr("1 到 %1 张。5K 屏幕每张约占 56 MB 内存。").arg(CaptureHistory::kMaxLimit), row),
-                      1, 0, 1, 2);
+    layout->addWidget(
+        createDetail(tr("1 到 %1 张。存在磁盘上，5K 屏幕每张约 56 MB。").arg(CaptureHistory::kMaxLimit), row), 1, 0, 1,
+        2);
     card->layout()->addWidget(row);
 
     content->contentLayout()->addSpacing(kGroupSpacing);

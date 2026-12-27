@@ -11,6 +11,7 @@
 #include <QRandomGenerator>
 #include <QRegion>
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <random>
@@ -41,6 +42,8 @@ public:
     void setPictures(const QList<Picture> &pictures);
     // 画面里只有 changed 这些地方变了。受它们影响的方格重新取色，其余的不变。
     void updatePictures(const QList<Picture> &pictures, const QRegion &changed);
+    // 每张画面换成内容相同的另一份。
+    void replaceImages(const std::function<void(QImage &)> &replace);
     // Pixels 和 Noise 的纹理。
     QBrush brush(const Style &style, const QColorTransform &toTarget) const;
     // 画布上 pos 处的颜色，选区外面和没有画面的地方为空。

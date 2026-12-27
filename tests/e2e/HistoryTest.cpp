@@ -2,6 +2,8 @@
 
 #include <QClipboard>
 #include <QCursor>
+#include <QDir>
+#include <QSettings>
 #include <QSpinBox>
 
 #include <numeric>
@@ -24,6 +26,10 @@ private slots:
     void browsingDiscardsSmartMosaic();
     void oldestCapturesAreForgotten();
     void historyLimitCanBeChanged();
+    void rememberingTakesNoMemory_data();
+    void rememberingTakesNoMemory();
+    void rememberedFilesAreDeleted();
+    void captureIsRememberedWithoutDisk();
     void lastSelectionCanBeRestored();
     void canceledSelectionIsNotRestored();
     void restoreKeyHasNoOtherUse();
@@ -504,6 +510,80 @@ void HistoryTest::historyLimitCanBeChanged()
     m_settings->close();
     QCOMPARE(rememberedCaptures(), (QList{51, 50, 49}));
     QCOMPARE(openPage()->text(), "3 张");
+}
+
+void HistoryTest::rememberingTakesNoMemory_data()
+{
+    QTest::addColumn<bool>("isLong");
+    QTest::newRow("屏幕") << false;
+    QTest::newRow("长截图") << true;
+}
+
+// 画面存在磁盘上，记住的再多，占用的内存也差不多。放在内存里时，再记 10 张要多占 230 MB 以上。
+void HistoryTest::rememberingTakesNoMemory()
+{
+    QFETCH(bool, isLong);
+    QSettings().setValue("history/limit", CaptureHistory::kMaxLimit);
+    const auto capture = [&] {
+        if (isLong) {
+            ScrollingPage page;
+            startLongCapture(page);
+            for (int y = 400; y <= 2000; y += 400)
+                page.scrollTo({0, y});
+            stoppedLongCapture();
+        } else {
+            platform::ScreenFrame frame = plainFrame();
+            frame.image = frame.image.scaled(frame.image.size() * 2);
+            frame.image.setDevicePixelRatio(kScale * 2);
+            openWithSelection(frame);
+        }
+        QVERIFY(openTool(toolSpec(Tool::Mosaic)));
+        drag(m_overlay, {200, 150}, {300, 250});
+        QTest::keyClick(m_overlay, Qt::Key_Return);
+        m_session.reset();
+    };
+    capture();
+    const int before = usedMemory();
+    for (int i = 0; i < 10; ++i)
+        capture();
+    QCOMPARE_LT(usedMemory() - before, 100);
+}
+
+// 画面里可能有打码之前的内容，退出 Stasis 后不能留在磁盘上。
+void HistoryTest::rememberedFilesAreDeleted()
+{
+    const auto files = [] { return QDir::temp().entryList({"Stasis-history-*"}); };
+    takeCaptures(21, 23);
+#ifdef Q_OS_MACOS
+    // 看到屏幕上的内容要有录屏权限，其他程序不能从文件里读到。
+    QCOMPARE(files(), QStringList());
+#else
+    QVERIFY(!files().isEmpty());
+    m_session.reset();
+    m_history = {};
+    QCOMPARE(files(), QStringList());
+    // 上次没有正常退出。
+    QFile left(QDir::temp().filePath("Stasis-history-1"));
+    QVERIFY(left.open(QFile::WriteOnly));
+    left.close();
+    m_history = {};
+    QCOMPARE(files(), QStringList());
+#endif
+}
+
+void HistoryTest::captureIsRememberedWithoutDisk()
+{
+    const char *name =
+#ifdef Q_OS_WIN
+        "TMP";
+#else
+        "TMPDIR";
+#endif
+    const QByteArray directory = qgetenv(name);
+    qputenv(name, directory + "/没有这个文件夹");
+    takeCaptures(21, 23);
+    qputenv(name, directory);
+    QCOMPARE(rememberedCaptures(), (QList{23, 22, 21}));
 }
 
 // 恢复以后和重新框选同一个地方完全一样，画面是现在的，没有上次的标注。

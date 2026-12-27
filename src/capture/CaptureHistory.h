@@ -5,6 +5,7 @@
 #include "platform/WindowDetection.h"
 
 #include <QList>
+#include <QSet>
 
 namespace stasis {
 
@@ -20,9 +21,14 @@ struct CaptureMoment {
 };
 
 // 以前每次截图完成时的样子，可以回去继续编辑。
-// 只放在内存里，退出 Stasis 后不保留：保存的是整块屏幕的原图，马赛克下面的内容也看得见。
+// 画面存在磁盘上，5K 屏幕每张有 56 MB。退出 Stasis 后不保留：保存的是整块屏幕的原图，马赛克下面的内容也看得见。
 class CaptureHistory {
 public:
+#ifdef Q_OS_WIN
+    // 删掉上次没有正常退出时留下的文件。
+    CaptureHistory();
+#endif
+
     // 用户最多可以设置成记住几次。
     static constexpr int kMaxLimit = 20;
 
@@ -41,6 +47,8 @@ private:
     void trim();
 
     QList<CaptureMoment> m_moments;
+    // 已经存在磁盘上的图片的 QImage::cacheKey()。接着编辑以前的截图时，不用再存一份。
+    QSet<qint64> m_stored;
 };
 
 } // namespace stasis

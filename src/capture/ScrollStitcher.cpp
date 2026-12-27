@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <ranges>
 #include <utility>
 
 namespace stasis {
@@ -54,6 +55,13 @@ bool ScrollStitcher::add(const QImage &frame)
     m_last = frame;
     m_prints = std::move(prints);
     return true;
+}
+
+void ScrollStitcher::replaceImages(const std::function<void(QImage &)> &replace)
+{
+    replace(m_last);
+    for (Tile &tile : std::views::values(m_tiles))
+        replace(tile.pixels);
 }
 
 bool ScrollStitcher::isStill(const collage::RowPrints &next) const
