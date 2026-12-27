@@ -240,7 +240,7 @@ void QrCodeTest::qrContentCanBeCopied()
     clickButton(qrCard(), "复制");
     QCOMPARE(QGuiApplication::clipboard()->text(), text);
     QCOMPARE(finished.count(), 1);
-    QVERIFY(!m_overlay->isVisible());
+    QTRY_VERIFY(!m_overlay->isVisible());
     QVERIFY(previousAppRestored);
 }
 
@@ -269,7 +269,7 @@ void QrCodeTest::qrLinkCanBeOpened()
     clickButton(qrCard(), "打开链接");
     QCOMPARE(browser.opened, QList{url});
     QCOMPARE(finished.count(), 1);
-    QVERIFY(!m_overlay->isVisible());
+    QTRY_VERIFY(!m_overlay->isVisible());
     QCOMPARE(QGuiApplication::clipboard()->text(), "原来的内容");
 
     // 链接也可以只复制，和二维码里的一字不差。

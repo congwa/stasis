@@ -186,10 +186,10 @@ void Application::startCapture()
         }
         m_session = new CaptureSession(result.frames, result.windows, m_history, this);
         connect(m_session, &CaptureSession::finished, this, [this] {
-            m_session->deleteLater();
             m_session = nullptr;
             setCapturing(false);
         });
+        connect(m_session, &CaptureSession::closed, m_session, &QObject::deleteLater);
         connect(m_session, &CaptureSession::recordingChanged, this, &Application::showRecording);
         m_session->start();
     });

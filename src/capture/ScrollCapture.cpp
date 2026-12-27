@@ -179,9 +179,11 @@ void ScrollCapture::stop()
 {
     m_stream.reset();
     m_outsideClicks.reset();
-    for (QWidget *window : std::initializer_list<QWidget *>{m_previewWindow.get(), m_toolbarWindow.get(),
-                                                            m_startHandle.get(), m_endHandle.get(), m_frame.get()})
-        window->hide();
+}
+
+QList<QWidget *> ScrollCapture::windows() const
+{
+    return {m_previewWindow.get(), m_toolbarWindow.get(), m_startHandle.get(), m_endHandle.get(), m_frame.get()};
 }
 
 void ScrollCapture::setDirection(Qt::Orientation direction)

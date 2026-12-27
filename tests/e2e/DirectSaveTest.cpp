@@ -170,7 +170,7 @@ void DirectSaveTest::imageIsSavedDirectly()
         clickButton(bar, "保存");
     // 截图界面马上关闭，回到原来的程序，不弹出对话框。
     QCOMPARE(finished.count(), 1);
-    QVERIFY(!m_overlay->isVisible() && !scrollToolbar());
+    QTRY_VERIFY(!m_overlay->isVisible() && !scrollToolbar());
     QVERIFY(previousAppRestored);
     QVERIFY(!QApplication::activeModalWidget());
 

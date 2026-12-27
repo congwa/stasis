@@ -57,6 +57,23 @@ bool isNormal(HWND window)
         && !(GetWindowLongPtrW(window, GWL_EXSTYLE) & (WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE));
 }
 
+// 保存对话框是系统的窗口，Qt 不提供它，所以等窗口显示时再把它放到最上层。
+class ShownDialogRaiser : public DialogRaiser {
+public:
+    ~ShownDialogRaiser() override { UnhookWinEvent(m_hook); }
+
+private:
+    static void CALLBACK onShow(HWINEVENTHOOK, DWORD, HWND window, LONG object, LONG, DWORD, DWORD)
+    {
+        // 对话框里的控件显示时也会通知。
+        if (object == OBJID_WINDOW && GetAncestor(window, GA_ROOT) == window)
+            SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+
+    HWINEVENTHOOK m_hook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, nullptr, &ShownDialogRaiser::onShow,
+                                           GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
+};
+
 } // namespace
 
 void prepareOverlayWindow(QWidget *window)
@@ -86,6 +103,24 @@ void releaseKeyboard(QWidget *window)
     // 用户可能已经换到别的程序。
     if (GetForegroundWindow() == nativeWindow(window))
         restorePreviousApp();
+}
+
+void releaseMouse(QWidget *window)
+{
+    const HWND handle = nativeWindow(window);
+    const LONG_PTR style = GetWindowLongPtrW(handle, GWL_EXSTYLE);
+    // 有 WS_EX_LAYERED 时，WS_EX_TRANSPARENT 才会把鼠标交给下面的窗口。
+    SetWindowLongPtrW(handle, GWL_EXSTYLE, style | WS_EX_LAYERED | WS_EX_TRANSPARENT);
+    if (style & WS_EX_LAYERED)
+        return;
+    // 系统从这时起才保存窗口画出的内容，所以设好不透明度以后要重新画一次。
+    SetLayeredWindowAttributes(handle, 0, 255, LWA_ALPHA);
+    window->repaint();
+}
+
+std::unique_ptr<DialogRaiser> raiseDialogs()
+{
+    return std::make_unique<ShownDialogRaiser>();
 }
 
 void preparePopupWindow(QWidget *popup)

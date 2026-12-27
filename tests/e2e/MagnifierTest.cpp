@@ -168,9 +168,8 @@ void MagnifierTest::colorCanBeCopied()
         press();
         // 和复制截图一样，复制后截图界面关闭。
         const QString text = QGuiApplication::clipboard()->text();
-        return finished.count() == (text.isEmpty() ? 0 : 1) && m_overlay->isVisible() == text.isEmpty()
-            ? text
-            : "复制和关闭没有同时发生";
+        const bool isClosed = finished.count() == 1 && QTest::qWaitFor([this] { return !m_overlay->isVisible(); });
+        return isClosed == text.isEmpty() ? "复制和关闭没有同时发生" : text;
     };
     const auto parsed = [](const QString &text) { return ui::parseColor(text).value_or(QColor()); };
 

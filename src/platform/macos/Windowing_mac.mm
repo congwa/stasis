@@ -101,6 +101,26 @@ void prepareDragging(NSWindow *nsWindow)
                              OBJC_ASSOCIATION_RETAIN);
 }
 
+// 保存对话框和提示框是系统的窗口，Qt 不提供它们，而且显示时才定下层级，所以等它们开始接收按键时再改。
+class ModalRaiser : public DialogRaiser {
+public:
+    ModalRaiser()
+        : m_observer([NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidBecomeKeyNotification
+                                                                     object:nil
+                                                                      queue:nil
+                                                                 usingBlock:^(NSNotification *notification) {
+                                                                     NSWindow *window = notification.object;
+                                                                     if (window == NSApp.modalWindow)
+                                                                         window.level = kOverlayLevel + 1;
+                                                                 }])
+    {
+    }
+    ~ModalRaiser() override { [NSNotificationCenter.defaultCenter removeObserver:m_observer]; }
+
+private:
+    id<NSObject> m_observer;
+};
+
 } // namespace
 
 void prepareOverlayWindow(QWidget *window)
@@ -139,11 +159,21 @@ void releaseKeyboard(QWidget *window)
     [nativeWindow(window) resignKeyWindow];
 }
 
+void releaseMouse(QWidget *window)
+{
+    nativeWindow(window).ignoresMouseEvents = YES;
+}
+
 void preparePopupWindow(QWidget *popup)
 {
     // Qt 给弹出窗口的层级和覆盖窗口相同。同层级的窗口被点击时，系统可能把它提到最前面，
     // 覆盖窗口就会盖住还开着的弹出窗口，远程控制软件发出的点击就会这样。
     nativeWindow(popup).level = kOverlayLevel + 1;
+}
+
+std::unique_ptr<DialogRaiser> raiseDialogs()
+{
+    return std::make_unique<ModalRaiser>();
 }
 
 void refreshCursor()

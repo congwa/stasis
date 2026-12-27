@@ -5,6 +5,7 @@
 
 #include <QList>
 #include <QObject>
+#include <QTimer>
 
 #include <memory>
 #include <vector>
@@ -37,8 +38,10 @@ public:
     bool keepRecording();
 
 signals:
-    // 截图界面已经关闭，可以销毁这个对象。
+    // 截图结束，前台已经交还，可以开始下一次截图。截图界面可能还在淡出。
     void finished();
+    // 在 finished() 之后，截图界面已经从屏幕上消失，可以销毁这个对象。
+    void closed();
     // 开始录屏、暂停、继续，或者不再录了。
     void recordingChanged(RecordingState state);
 
@@ -66,12 +69,13 @@ private:
     // 把拼好的长图交给截图窗口。
     void takeLongImage();
     void copySelection();
-    // 识别选区里的文字，写入剪贴板。截图界面马上关闭，识别完才结束这次截图。
+    // 识别选区里的文字，写入剪贴板。截图界面马上淡出，识别完才结束这次截图。
     void copyText();
     void saveSelection();
     void pinSelection();
     void showOverlays();
-    void hideWindows();
+    // 截图界面不再接收鼠标和按键，很快地淡出。已经在淡出或者看不到时什么也不做。
+    void fadeOut();
     void finish();
 
     ToolState *m_tools = nullptr;
@@ -104,6 +108,10 @@ private:
     std::vector<std::unique_ptr<CaptureOverlay>> m_overlays;
     // 用户关掉放大镜时为空。它是截图窗口的子控件，要先于截图窗口销毁。
     std::unique_ptr<Magnifier> m_magnifier;
+    // 截图界面正在淡出时，每次变淡一点。
+    QTimer m_fade;
+    // 已经发出 finished()。
+    bool m_isFinished = false;
 };
 
 } // namespace stasis

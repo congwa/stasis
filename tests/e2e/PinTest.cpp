@@ -62,7 +62,7 @@ void PinTest::pinAppearsInPlace()
     else
         clickButton(toolbar(), "固定在屏幕");
     QCOMPARE(finished.count(), 1);
-    QVERIFY(!m_overlay->isVisible());
+    QTRY_VERIFY(!m_overlay->isVisible());
     QVERIFY(previousAppRestored);
     QVERIFY(QGuiApplication::clipboard()->image().isNull());
     // 截图界面销毁以后贴图还在，位置、大小和内容都和选区一样。
@@ -122,7 +122,7 @@ void PinTest::longCaptureCanBePinned()
         QTest::mouseClick(m_overlay, Qt::MiddleButton, {}, {300, 200});
     }
     QVERIFY(!FakeOutsideClicks::current);
-    QVERIFY(!scrollToolbar());
+    QTRY_VERIFY(!scrollToolbar());
     QCOMPARE(pins().size(), 1);
     PinnedImage *pin = pins().first();
     // 长图比屏幕高，缩小到整张都在屏幕里，比例不变。复制出来的仍然是原来的像素。
@@ -526,7 +526,7 @@ void PinTest::copiedScreenshotCanBePinnedLater()
     drag(m_overlay, {200, 200}, {420, 260});
     const QImage expected = exported();
     clickButton(toolbar(), "复制");
-    QVERIFY(!m_overlay->isVisible());
+    QTRY_VERIFY(!m_overlay->isVisible());
     QVERIFY(pins().isEmpty());
     // 中间又复制了别的内容，固定的仍然是截图，剪贴板不变。
     QGuiApplication::clipboard()->setText("别的内容");

@@ -35,6 +35,7 @@ private slots:
     void longCaptureKeepsEarlierAnnotations();
     void veryLongCaptureCanBeAnnotated();
     void longCaptureCanBeCopiedOrCanceled();
+    void longCaptureContinuesAfterCanceledSave();
     void longCaptureReportsErrors();
     void longCaptureFreesOtherScreens();
 
@@ -635,22 +636,20 @@ void LongCaptureTest::longCaptureCanBeCopiedOrCanceled()
     QCOMPARE(difference(QGuiApplication::clipboard()->image(),
                         page.content(page.visible(kSelection, {}).adjusted(0, 0, 0, 500))),
              "");
-    QVERIFY(!scrollToolbar());
+    QTRY_VERIFY(!scrollToolbar());
     QVERIFY(!FakeStream::current);
 
     startLongCapture(page);
     QSignalSpy canceled(m_session.get(), &CaptureSession::finished);
     QTest::keyClick(scrollToolbar(), Qt::Key_Escape);
     QCOMPARE(canceled.count(), 1);
-    QVERIFY(!scrollToolbar());
+    QTRY_VERIFY(!scrollToolbar());
     QVERIFY(previousAppRestored);
 
     startLongCapture(page);
     page.scrollTo({0, 100});
     QTemporaryDir directory;
     saveWith([&](QFileDialog *dialog) {
-        // 保存对话框不能被滚动截取的窗口挡住。
-        QVERIFY(!scrollToolbar());
         dialog->selectFile(directory.filePath("长图.png"));
         QMetaObject::invokeMethod(dialog, "accept");
     });
@@ -664,6 +663,27 @@ void LongCaptureTest::longCaptureCanBeCopiedOrCanceled()
     QVERIFY(QTest::qWaitForWindowActive(scrollToolbar()));
     QTest::keyClick(scrollToolbar(), Qt::Key_Return);
     QCOMPARE(difference(QGuiApplication::clipboard()->image(), page.content(page.visible(kSelection, {}))), "");
+}
+
+// 滚动时点了保存又取消，接着滚动，内容接在原来的后面。
+void LongCaptureTest::longCaptureContinuesAfterCanceledSave()
+{
+    ScrollingPage page;
+    startLongCapture(page);
+    page.scrollTo({0, 300});
+    QSignalSpy finished(m_session.get(), &CaptureSession::finished);
+    saveWith([](QFileDialog *dialog) { dialog->reject(); });
+    QCOMPARE(finished.count(), 0);
+    QVERIFY(!m_overlay->isVisible());
+    QVERIFY(QTest::qWaitForWindowActive(scrollToolbar()));
+    QVERIFY(FakeStream::current && FakeOutsideClicks::current);
+    page.sendFrame();
+    page.scrollTo({0, 500});
+    QTest::keyClick(scrollToolbar(), Qt::Key_Return);
+    QCOMPARE(finished.count(), 1);
+    QCOMPARE(difference(QGuiApplication::clipboard()->image(),
+                        page.content(page.visible(kSelection, {}).adjusted(0, 0, 0, 500))),
+             "");
 }
 
 void LongCaptureTest::longCaptureReportsErrors()

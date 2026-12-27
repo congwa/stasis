@@ -178,8 +178,9 @@ void Fixture::open(const QList<platform::ScreenFrame> &frames, const QList<platf
     m_session = std::make_unique<CaptureSession>(frames, windows, m_history);
     m_session->start();
     for (QWidget *window : QApplication::topLevelWidgets()) {
+        // 前一次截图的窗口可能还在淡出，已经禁用。
         if (auto *overlay = qobject_cast<CaptureOverlay *>(window);
-            overlay && overlay->geometry() == frames.first().geometry)
+            overlay && overlay->isEnabled() && overlay->geometry() == frames.first().geometry)
             m_overlay = overlay;
     }
     m_view = m_overlay;

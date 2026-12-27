@@ -5,6 +5,7 @@
 #include "platform/ScreenCapture.h"
 
 #include <QImage>
+#include <QList>
 #include <QObject>
 #include <QPoint>
 #include <QPointF>
@@ -51,8 +52,10 @@ public:
     void start();
     // 工具栏接收键盘输入，快捷键在滚动时也能用。
     void activate();
-    // 收起窗口，停止截取。拼好的内容还在，可以再次开始。
+    // 停止截取，窗口还在屏幕上。拼好的内容还在，可以再次开始。
     void stop();
+    // 全部窗口，没有显示的也在里面。
+    QList<QWidget *> windows() const;
     // 换一个滚动方向，从现在的画面重新开始拼。
     void setDirection(Qt::Orientation direction);
     // 还没有截到画面时返回空。

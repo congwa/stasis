@@ -47,6 +47,10 @@ inline const QString kTwoWordFont("Helvetica Neue");
 
 // 准备好、还没显示的窗口。
 inline QSet<const QWidget *> preparedWindows;
+// 不再接收鼠标的窗口。
+inline QSet<const QWidget *> releasedWindows;
+// 弹出的对话框会不会显示在覆盖窗口上层。
+inline bool dialogsRaised = false;
 inline bool previousAppRestored = false;
 inline bool keyboardReleased = false;
 // 有没有让本程序成为前台程序。

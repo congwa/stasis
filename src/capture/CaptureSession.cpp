@@ -30,6 +30,14 @@
 
 namespace stasis {
 
+namespace {
+
+// 截图界面淡出时每隔多少毫秒变淡一次，一共多少次。
+constexpr int kFadeInterval = 15;
+constexpr int kFadeSteps = 12;
+
+} // namespace
+
 CaptureSession::CaptureSession(const QList<platform::ScreenFrame> &frames, const QList<platform::ScreenWindow> &windows,
                                CaptureHistory &history, QObject *parent)
     : QObject(parent)
@@ -314,6 +322,8 @@ void CaptureSession::setScrolling(bool scrolling)
         platform::prepareOverlayWindow(overlay);
         overlay->show();
         m_scroll->stop();
+        for (QWidget *window : m_scroll->windows())
+            window->hide();
         overlay->activateWindow();
         return;
     }
@@ -382,7 +392,7 @@ void CaptureSession::copyText()
     if (m_scrollAction->isChecked())
         takeLongImage();
     const QImage image = selectedOverlay()->selectedImage();
-    hideWindows();
+    fadeOut();
     platform::restorePreviousApp();
     const auto copy = [this](const QString &text) {
         if (text.isEmpty()) {
@@ -419,21 +429,61 @@ void CaptureSession::saveSelection()
     if (m_scrollAction->isChecked())
         takeLongImage();
     const QImage image = selectedOverlay()->selectedImage();
-    // 先收起覆盖窗口，保存对话框才不会被挡住。
-    hideWindows();
-    if (output::saveImage(image))
-        m_history.add(keepMoment());
-    finish();
-}
-
-void CaptureSession::hideWindows()
-{
+    // 对话框开着时，页面还能在下面滚动。
     if (m_scroll)
         m_scroll->stop();
+    // 截图界面留在对话框下面，保存完才淡出。
+    auto raiser = platform::raiseDialogs();
+    const bool isSaved = output::saveImage(image);
+    raiser.reset();
+    if (isSaved) {
+        m_history.add(keepMoment());
+        finish();
+    } else if (m_scrollAction->isChecked()) {
+        m_scroll->start();
+        m_scroll->activate();
+    } else {
+        selectedOverlay()->activateWindow();
+    }
+}
+
+void CaptureSession::fadeOut()
+{
+    QList<QWidget *> windows;
+    for (const auto &overlay : m_overlays)
+        windows.append(overlay.get());
+    if (m_scroll) {
+        m_scroll->stop();
+        windows.append(m_scroll->windows());
+    }
     if (m_recorder)
         m_recorder->hide();
-    for (const auto &overlay : m_overlays)
-        overlay->hide();
+    windows.removeIf([](const QWidget *window) { return !window->isVisible() || !window->isEnabled(); });
+    if (windows.isEmpty())
+        return;
+
+    for (QWidget *window : windows) {
+        platform::releaseMouse(window);
+        // 禁用以后按键不起作用。先停止重绘，按钮才不会在淡出时变灰。
+        window->setUpdatesEnabled(false);
+        window->setEnabled(false);
+    }
+    // 不按经过的时间计算：保存对话框关闭、前台换回原来的程序时，主线程可能停 0.1 秒，画面会一下子跳过去。
+    m_fade.setTimerType(Qt::PreciseTimer);
+    connect(&m_fade, &QTimer::timeout, this, [this, windows, left = kFadeSteps]() mutable {
+        --left;
+        const qreal rest = qreal(left) / kFadeSteps;
+        for (QWidget *window : windows)
+            window->setWindowOpacity(rest * rest);
+        if (left > 0)
+            return;
+        m_fade.stop();
+        for (QWidget *window : windows)
+            window->hide();
+        if (m_isFinished)
+            emit closed();
+    });
+    m_fade.start(kFadeInterval);
 }
 
 void CaptureSession::finish()
@@ -441,9 +491,12 @@ void CaptureSession::finish()
     // 录屏时用户可以换到别的程序，先记下现在用的是哪个，再回到它。
     if (m_recorder)
         platform::activateApp();
-    hideWindows();
+    fadeOut();
     platform::restorePreviousApp();
+    m_isFinished = true;
     emit finished();
+    if (!m_fade.isActive())
+        emit closed();
 }
 
 } // namespace stasis

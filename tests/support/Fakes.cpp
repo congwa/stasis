@@ -107,9 +107,23 @@ void releaseKeyboard(QWidget *)
     keyboardReleased = true;
 }
 
+void releaseMouse(QWidget *window)
+{
+    releasedWindows.insert(window);
+}
+
 void preparePopupWindow(QWidget *popup)
 {
     preparedWindows.insert(popup);
+}
+
+std::unique_ptr<DialogRaiser> raiseDialogs()
+{
+    struct Raiser : DialogRaiser {
+        Raiser() { dialogsRaised = true; }
+        ~Raiser() override { dialogsRaised = false; }
+    };
+    return std::make_unique<Raiser>();
 }
 
 void activateApp()

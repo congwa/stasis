@@ -60,11 +60,11 @@ void OutputTest::textCanBeCopied()
     QGuiApplication::clipboard()->clear();
     QSignalSpy finished(m_session.get(), &CaptureSession::finished);
     clickButton(toolbar(), "OCR 提取文字");
-    // 识别需要时间，不让用户等：截图界面马上消失，前台交还给原来的程序。
-    QVERIFY(!m_overlay->isVisible());
+    // 识别需要时间，不让用户等：前台马上交还给原来的程序，截图界面开始淡出。
     QVERIFY(previousAppRestored);
     QCOMPARE(finished.count(), 0);
     QVERIFY(finished.wait());
+    QTRY_VERIFY(!m_overlay->isVisible());
     QCOMPARE(QGuiApplication::clipboard()->text(),
              "截图工具支持中文和 English 混排，版本 0.1.0\nif (x != 0 && y >= 1) return 'ok';\n名称 价格");
 }
@@ -127,9 +127,9 @@ void OutputTest::longCaptureTextCanBeCopied()
     QGuiApplication::clipboard()->clear();
     QSignalSpy finished(m_session.get(), &CaptureSession::finished);
     clickButton(scrollToolbar(), "OCR 提取文字");
-    QVERIFY(!scrollToolbar());
     QVERIFY(!FakeStream::current);
     QVERIFY(finished.wait(20000));
+    QTRY_VERIFY(!scrollToolbar());
     QCOMPARE(QGuiApplication::clipboard()->text().remove(' '), expected.join('\n').remove(' '));
 }
 
@@ -219,13 +219,10 @@ void OutputTest::copyAndSave()
     openWithSelection();
     QTemporaryDir directory;
     const QString path = directory.filePath("截图.png");
-    bool overlayHidden = false;
     saveWith([&](QFileDialog *dialog) {
-        overlayHidden = !m_overlay->isVisible();
         dialog->selectFile(path);
         QMetaObject::invokeMethod(dialog, "accept");
     });
-    QVERIFY(overlayHidden);
     QImage saved = QImage(path).convertToFormat(image.format());
     saved.setDevicePixelRatio(kScale);
     QCOMPARE(saved, image);
@@ -233,12 +230,33 @@ void OutputTest::copyAndSave()
     QCOMPARE(saved.dotsPerMeterX(), image.dotsPerMeterX());
 }
 
+// 取消以后回到原来的选区和标注，可以接着改，再保存。
 void OutputTest::saveCanBeCanceled()
 {
-    QSignalSpy canceled(m_session.get(), &CaptureSession::finished);
+    openShape(Tool::Rectangle, kFilled);
+    drag(m_overlay, {200, 150}, {300, 250});
+    const QImage image = exported();
+    QSignalSpy finished(m_session.get(), &CaptureSession::finished);
     saveWith([](QFileDialog *dialog) { dialog->reject(); });
-    QCOMPARE(canceled.count(), 1);
+    QCOMPARE(finished.count(), 0);
+    QVERIFY(!previousAppRestored);
     QVERIFY(!QSettings().contains("output/lastSaveDirectory"));
+    QVERIFY(m_overlay->isVisible());
+    QVERIFY(QTest::qWaitForWindowActive(m_overlay));
+    QCOMPARE(exported(), image);
+    QCOMPARE(openedTool(), "矩形");
+
+    drag(m_overlay, {320, 150}, {380, 250});
+    const QImage changed = exported();
+    QVERIFY(changed != image);
+    const QTemporaryDir directory;
+    const QString path = directory.filePath("截图.png");
+    saveWith([&](QFileDialog *dialog) {
+        dialog->selectFile(path);
+        QMetaObject::invokeMethod(dialog, "accept");
+    });
+    QCOMPARE(finished.count(), 1);
+    QCOMPARE(difference(QImage(path).convertToFormat(changed.format()), changed), "");
 }
 
 // 选的文件夹写不进去时，截图不丢，可以另选位置，直到存好。

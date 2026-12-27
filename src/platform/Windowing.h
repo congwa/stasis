@@ -1,5 +1,7 @@
 #pragma once
 
+#include <memory>
+
 class QPoint;
 class QPointF;
 class QScreen;
@@ -22,9 +24,19 @@ void preparePinnedWindow(QWidget *window);
 // 贴图不再接收键盘输入，把按键还给用户正在使用的程序。
 void releaseKeyboard(QWidget *window);
 
+// 窗口不再接收鼠标，点击和滚动交给下面的程序。
+void releaseMouse(QWidget *window);
+
 // 让菜单、选色面板这类弹出窗口始终显示在覆盖窗口上层。
 // Qt 可能在每次弹出时重建原生窗口，所以每次显示之前都要调用。
 void preparePopupWindow(QWidget *popup);
+
+// 让本程序弹出的对话框显示在覆盖窗口上层，销毁时停止。
+class DialogRaiser {
+public:
+    virtual ~DialogRaiser() = default;
+};
+std::unique_ptr<DialogRaiser> raiseDialogs();
 
 // 让系统重新显示本程序现在的鼠标指针。鼠标移动得很快时（比如左右晃动），macOS 会把指针换成箭头，
 // 而且不通知程序，所以每次移动鼠标都要调用。

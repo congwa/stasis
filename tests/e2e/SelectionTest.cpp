@@ -175,7 +175,7 @@ void SelectionTest::rightClickGoesBack()
     QCOMPARE(finished.count(), 0);
     rightClick(m_overlay, {400, 300});
     QCOMPARE(finished.count(), 1);
-    QVERIFY(!m_overlay->isVisible());
+    QTRY_VERIFY(!m_overlay->isVisible());
 
     // 手动框选的区域也一样，在选区外面或者另一块屏幕上按也可以，打开的工具一起收起。
     for (const bool onOther : {false, true}) {
