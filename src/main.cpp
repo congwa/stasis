@@ -1,5 +1,6 @@
 #include "app/Application.h"
 #include "ocr/TextRecognizer.h"
+#include "platform/Clipboard.h"
 #include "platform/Relaunch.h"
 #include "platform/UpdateInstaller.h"
 
@@ -36,6 +37,9 @@ int main(int argc, char *argv[])
         stasis::Application stasis;
         exitCode = app.exec();
     }
+#ifdef Q_OS_WIN
+    stasis::platform::handOverClipboard();
+#endif
     if (exitCode != stasis::Application::kRestartExitCode)
         return exitCode;
     // 这时快捷键已经注销，新的进程可以注册同一个。
