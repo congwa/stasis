@@ -25,6 +25,7 @@
 #include <psapi.h>
 #else
 #include <mach/mach.h>
+#include <sys/resource.h>
 #endif
 
 // 整个测试程序都用它们申请和释放内存，包括被测试的代码。
@@ -67,6 +68,19 @@ int usedMemory()
     mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
     task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&info), &count);
     return int(info.phys_footprint >> 20);
+#endif
+}
+
+int peakRecognitionMemory()
+{
+#ifdef Q_OS_WIN
+    PROCESS_MEMORY_COUNTERS info{};
+    GetProcessMemoryInfo(GetCurrentProcess(), &info, sizeof(info));
+    return int(info.PeakPagefileUsage >> 20);
+#else
+    rusage usage{};
+    getrusage(RUSAGE_CHILDREN, &usage);
+    return int(usage.ru_maxrss >> 20);
 #endif
 }
 

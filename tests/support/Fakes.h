@@ -239,6 +239,9 @@ void setMemoryFull(bool full);
 // 测试程序现在占用的内存，和活动监视器、任务管理器里显示的一样，单位是 MB。
 int usedMemory();
 
+// 到现在为止，识别文字的进程最多占用过多少内存，单位是 MB。Windows 上就在测试程序里识别，还包括测试程序自己用的。
+int peakRecognitionMemory();
+
 // 开机时会不会自动启动。
 inline platform::LoginItem loginItemState = platform::LoginItem::Off;
 // 用户在系统设置里关掉了，程序自己打不开。

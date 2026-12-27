@@ -48,9 +48,9 @@ constexpr int kMinBoxSize = 3;
 constexpr int kLineHeight = 48;
 // 紧贴图片边缘的文字检测不到，检测之前在四周加一圈空白。
 constexpr int kMargin = 32;
-// 检测占用的内存和图片大小成正比，太长或太宽时分段检测。这两个值都是 kStride 的倍数。
+// 检测占用的内存和图片大小成正比，太长或太宽时分段检测。每段再短时重叠的部分变多，会变慢。这两个值都是 kStride 的倍数。
 // 相邻两段重叠一部分，切口上的文字在其中一段里是完整的。
-constexpr int kPartSize = 1920;
+constexpr int kPartSize = 1280;
 constexpr int kPartOverlap = 256;
 
 // 颜色归一化的参数，依次是蓝、绿、红。

@@ -449,7 +449,7 @@ QString Fixture::recognizedText()
             warning->close();
     });
     closeWarning.start(100);
-    return finished.wait() ? QGuiApplication::clipboard()->text() : QString();
+    return finished.wait(20000) ? QGuiApplication::clipboard()->text() : QString();
 }
 
 void Fixture::skipMotion(int time) const
