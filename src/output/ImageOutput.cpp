@@ -2,10 +2,10 @@
 
 #include "output/SaveDialog.h"
 #include "platform/ImageWriting.h"
-#include "platform/Translation.h"
 #include "platform/Windowing.h"
 
 #include <QClipboard>
+#include <QColorSpace>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
@@ -45,6 +45,7 @@ using platform::tr;
 // 后台没能写入的图片。
 struct Unsaved {
     QImage image;
+    QString kind;
     // 原来要写到哪里。
     QString path;
 };
@@ -84,9 +85,9 @@ const ImageFormat &formatFor(const QImage &image)
 }
 
 // 新图片的文件名，不带扩展名。
-QString newImageName()
+QString newImageName(const QString &kind)
 {
-    return QDateTime::currentDateTime().toString(tr("'截图 'yyyy-MM-dd HH.mm.ss"));
+    return kind + QDateTime::currentDateTime().toString(QStringLiteral("' 'yyyy-MM-dd HH.mm.ss"));
 }
 
 bool writeImage(const QImage &image, const QString &path, const ImageFormat &format)
@@ -122,7 +123,7 @@ bool writeNewImage(const QImage &image, const QString &path, const ImageFormat &
 
 // 弹出保存对话框，先填好文件名 name，按用户选的格式保存。没能写入时提示原因，让用户另选位置，直到存好或者取消。
 // 返回有没有保存。
-bool saveWithDialog(const QImage &image, const QString &name)
+bool saveWithDialog(const QImage &image, const QString &kind, const QString &name)
 {
     QStringList filters;
     for (const ImageFormat &format : imageFormats()) {
@@ -132,7 +133,7 @@ bool saveWithDialog(const QImage &image, const QString &name)
     const ImageFormat *format = &formatFor(image);
     while (true) {
         QString filter = filterOf(*format);
-        const QString chosen = askSavePath(tr("保存截图"), QStringLiteral("%1.%2").arg(name, format->suffix),
+        const QString chosen = askSavePath(tr("保存%1").arg(kind), QStringLiteral("%1.%2").arg(name, format->suffix),
                                            filters.join(QStringLiteral(";;")), &filter);
         if (chosen.isEmpty())
             return false;
@@ -140,7 +141,7 @@ bool saveWithDialog(const QImage &image, const QString &name)
         const QString path = withUsualSuffix(chosen);
         if (writeImage(image, path, *format))
             return true;
-        showSaveError(tr("无法保存截图"), path);
+        showSaveError(tr("无法保存%1").arg(kind), path);
     }
 }
 
@@ -154,21 +155,22 @@ void askAboutUnsaved()
     // 对话框开着时，可能又有图片没能写入。
     while (!unsavedImages.isEmpty()) {
         const Unsaved unsaved = unsavedImages.takeFirst();
-        showSaveError(tr("无法保存截图"), unsaved.path);
-        saveWithDialog(unsaved.image, QFileInfo(unsaved.path).completeBaseName());
+        showSaveError(tr("无法保存%1").arg(unsaved.kind), unsaved.path);
+        saveWithDialog(unsaved.image, unsaved.kind, QFileInfo(unsaved.path).completeBaseName());
     }
     platform::restorePreviousApp();
     isAsking = false;
 }
 
-void saveInBackground(const QImage &image)
+void saveInBackground(const QImage &image, const QString &kind)
 {
     const ImageFormat &format = formatFor(image);
-    const QString path = QDir(imageDirectory()).filePath(QStringLiteral("%1.%2").arg(newImageName(), format.suffix));
-    QtConcurrent::run(writeNewImage, image, path, format).then(qApp, [image, path](bool saved) {
+    const QString path =
+        QDir(imageDirectory()).filePath(QStringLiteral("%1.%2").arg(newImageName(kind), format.suffix));
+    QtConcurrent::run(writeNewImage, image, path, format).then(qApp, [image, kind, path](bool saved) {
         if (saved)
             return;
-        unsavedImages.append({image, path});
+        unsavedImages.append({image, kind, path});
         askAboutUnsaved();
     });
 }
@@ -184,23 +186,40 @@ QImage copiedImage()
 {
     const QMimeData *data = QGuiApplication::clipboard()->mimeData();
     // 剪贴板清空以后可能没有数据。
-    if (!data)
-        return {};
-    const QList<QUrl> urls = data->urls();
+    return data ? imageIn(*data) : QImage();
+}
+
+QImage readImage(const QString &path)
+{
+    QImageReader reader(path);
+    reader.setAutoTransform(true);
+    return reader.read();
+}
+
+QImage toScreenshotPixels(QImage image, const QColorSpace &space)
+{
+    if (!image.colorSpace().isValid())
+        image.setColorSpace(QColorSpace::SRgb);
+    // Qt 6.12 一步同时转换色彩空间和格式时，半透明的像素颜色不对，要分成两步。
+    image = image.convertedToColorSpace(space);
+    return image.convertToFormat(image.hasAlphaChannel() ? QImage::Format_ARGB32_Premultiplied : QImage::Format_RGB32);
+}
+
+QImage imageIn(const QMimeData &data)
+{
+    const QList<QUrl> urls = data.urls();
     // 从网页复制图片时可能带着网址，复制文件时剪贴板里的图片是文件的图标。
     if (std::ranges::none_of(urls, &QUrl::isLocalFile)) {
 #ifdef Q_OS_WIN
         // Chrome 同时放 PNG 和位图。位图里半透明的颜色已经乘过透明度，Qt 优先读位图，会再乘一次，颜色变暗。
-        const QByteArray png = data->data(QStringLiteral("application/x-qt-windows-mime;value=\"PNG\""));
+        const QByteArray png = data.data(QStringLiteral("application/x-qt-windows-mime;value=\"PNG\""));
         if (const QImage image = QImage::fromData(png, "PNG"); !image.isNull())
             return image;
 #endif
-        return qvariant_cast<QImage>(data->imageData());
+        return qvariant_cast<QImage>(data.imageData());
     }
     for (const QUrl &url : urls) {
-        QImageReader reader(url.toLocalFile());
-        reader.setAutoTransform(true);
-        if (const QImage image = reader.read(); !image.isNull())
+        if (const QImage image = readImage(url.toLocalFile()); !image.isNull())
             return image;
     }
     // 微信复制图片时，同时放图片和它自己文件夹里的文件，macOS 不让其他程序读这个文件，这时用图片。
@@ -208,7 +227,7 @@ QImage copiedImage()
         const QFileInfo file(url.toLocalFile());
         return file.exists() && !file.isReadable();
     });
-    return isDenied ? qvariant_cast<QImage>(data->imageData()) : QImage();
+    return isDenied ? qvariant_cast<QImage>(data.imageData()) : QImage();
 }
 
 const QList<ImageFormat> &imageFormats()
@@ -266,18 +285,18 @@ void setImageDirectory(const QString &directory)
     QSettings().setValue(kDirectoryKey, directory);
 }
 
-bool saveImage(const QImage &image)
+bool saveImage(const QImage &image, const QString &kind)
 {
     if (!savesDirectly())
-        return saveWithDialog(image, newImageName());
-    saveInBackground(image);
+        return saveWithDialog(image, kind, newImageName(kind));
+    saveInBackground(image, kind);
     return true;
 }
 
 void saveCopiedImage(const QImage &image)
 {
     if (savesCopies())
-        saveInBackground(image);
+        saveInBackground(image, tr("截图"));
 }
 
 void setCapturing(bool capturing)

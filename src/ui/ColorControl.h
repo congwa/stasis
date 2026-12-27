@@ -20,14 +20,16 @@ public:
     // toDisplay 把 sRGB 颜色换算到显示器的色彩空间，见 fromSRgb()。
     ColorControl(const QColorTransform &toDisplay, QWidget *parent);
 
-    // 按顺序列出的常用色。改了以后要再调用 setColor()，标出的选中色块才会更新。
+    // 按顺序列出的常用色，可以有透明。改了以后要再调用 setColor()，标出的选中色块才会更新。
     void setPresets(const QList<QColor> &colors);
     // 不发出 colorChanged。
     void setColor(const QColor &color);
 
 signals:
-    // 用户选了另一种颜色。
+    // 用户选了另一种颜色。在选色面板的渐变里拖动时连续发出。
     void colorChanged(const QColor &color);
+    // 选色面板关上了。
+    void pickerClosed();
 
 private:
     void choose(const QColor &color);

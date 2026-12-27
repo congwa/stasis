@@ -1,16 +1,27 @@
 #pragma once
 
+#include "platform/Translation.h"
+
 #include <QList>
 #include <QString>
 
+class QColorSpace;
 class QImage;
+class QMimeData;
 
 namespace stasis::output {
 
 void copyImage(const QImage &image);
 
-// 剪贴板里的图片。复制的是文件时，读取其中第一个图片文件。没有图片时为空。
+// data 里的图片。里面是文件时，读取其中第一个图片文件。没有图片时为空。
+QImage imageIn(const QMimeData &data);
+// 剪贴板里的图片，同上。
 QImage copiedImage();
+// 读取图片文件，按文件里记录的方向转正。读不出来时为空。
+QImage readImage(const QString &path);
+
+// 变成和截图一样的图片：32 位像素，用 space 色彩空间。没有写明色彩空间的图片按 sRGB 理解。
+QImage toScreenshotPixels(QImage image, const QColorSpace &space);
 
 // 截图可以保存成的格式。
 struct ImageFormat {
@@ -45,7 +56,8 @@ void setImageDirectory(const QString &directory);
 
 // 保存图片，返回有没有保存。弹出对话框让用户选位置和格式，没能写入时提示原因，让用户另选位置，直到存好或者取消。
 // savesDirectly() 时不弹出对话框，在后台写文件，马上返回，没能写入时再像上面那样另选位置。
-bool saveImage(const QImage &image);
+// kind 是图片的叫法，写在对话框的标题和文件名里。
+bool saveImage(const QImage &image, const QString &kind = platform::tr("截图"));
 
 // 在截图界面里复制了 image。savesCopies() 时在后台保存，没能写入时和上面一样。
 void saveCopiedImage(const QImage &image);

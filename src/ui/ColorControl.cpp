@@ -29,6 +29,7 @@ ColorControl::ColorControl(const QColorTransform &toDisplay, QWidget *parent)
     connect(m_picker, &ColorPicker::colorPicked, this, &ColorControl::choose);
     // 在渐变里拖动时会经过很多颜色，关闭时才是最后选定的。
     connect(m_picker, &ColorPicker::closed, this, &ColorControl::rememberCustomColor);
+    connect(m_picker, &ColorPicker::closed, this, &ColorControl::pickerClosed);
 }
 
 void ColorControl::setPresets(const QList<QColor> &colors)
@@ -37,7 +38,7 @@ void ColorControl::setPresets(const QList<QColor> &colors)
     m_presets.clear();
     for (const QColor &color : colors) {
         auto *swatch = new ColorSwatch(m_toDisplay, color, false, this);
-        swatch->setToolTip(color.name());
+        swatch->setToolTip(color.alpha() == 0 ? tr("透明") : color.name());
         connect(swatch, &QAbstractButton::clicked, this, [this, color] { choose(color); });
         m_layout->insertWidget(int(m_presets.size()), swatch);
         // 控件正显示时，新加的色块默认要等到事件循环才显示，外面的菜单算尺寸时会漏掉它们。

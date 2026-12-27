@@ -5,6 +5,7 @@
 #include "capture/GlobalShortcuts.h"
 #include "capture/ScreenRecorder.h"
 #include "capture/Shortcuts.h"
+#include "collage/CollageWindow.h"
 #include "output/ImageOutput.h"
 #include "platform/GlobalHotkey.h"
 #include "platform/ScreenCapture.h"
@@ -37,7 +38,13 @@ Application::Application(QObject *parent)
     connect(captureHotkey, &platform::GlobalHotkey::activated, this, &Application::startCapture);
     connect(m_globalShortcuts->hotkey(pinCopiedCommand()), &platform::GlobalHotkey::activated, this,
             &Application::pinCopied);
-    connect(m_updater, &update::Updater::restartRequested, qApp, [] { QApplication::exit(kRestartExitCode); });
+    connect(m_updater, &update::Updater::restartRequested, this, [this] {
+        if (collage::closeCollage())
+            restart();
+        else
+            // 新版本已经装好了，用户还想接着拼，等关上拼图窗口再重新启动。
+            connect(collage::collageWindow(), &QObject::destroyed, this, &Application::restart);
+    });
 
     QAction *captureAction = m_menu.addAction(captureCommand().name, this, &Application::startCapture);
     connect(&m_menu, &QMenu::aboutToShow, captureAction, [captureAction, captureHotkey] {
@@ -50,6 +57,7 @@ Application::Application(QObject *parent)
         captureAction->setShortcut(captureHotkey->shortcut());
 #endif
     });
+    m_menu.addAction(tr("图片拼接…"), qApp, [] { collage::showCollage(); });
     m_menu.addSeparator();
     // 有新版本时才显示。
     QAction *updateAction = m_menu.addAction({}, this, [this] {
@@ -68,8 +76,8 @@ Application::Application(QObject *parent)
             [elementAccessAction] { elementAccessAction->setVisible(!platform::hasElementAccess()); });
     m_menu.addSeparator();
     m_menu.addAction(tr("重启 Stasis"), this, [this] {
-        if (!exitAfterRecording(kRestartExitCode))
-            QApplication::exit(kRestartExitCode);
+        if (collage::closeCollage())
+            restart();
     });
     m_menu.addAction(tr("退出 Stasis"), qApp, &QApplication::quit);
     qApp->installEventFilter(this);
@@ -104,10 +112,16 @@ Application::~Application()
 bool Application::eventFilter(QObject *, QEvent *event)
 {
     // 菜单里的“退出”、⌘Q 和注销电脑都会发出这个事件。
-    if (event->type() != QEvent::Quit || !exitAfterRecording(0))
+    if (event->type() != QEvent::Quit || (collage::closeCollage() && !exitAfterRecording(0)))
         return false;
     event->ignore();
     return true;
+}
+
+void Application::restart()
+{
+    if (!exitAfterRecording(kRestartExitCode))
+        QApplication::exit(kRestartExitCode);
 }
 
 bool Application::exitAfterRecording(int exitCode)
@@ -170,7 +184,8 @@ void Application::showRecording(RecordingState state)
 
 void Application::startCapture()
 {
-    if (m_capturing || m_prompting || output::isAskingAboutUnsaved())
+    // 拼图窗口等的对话框开着时，其他窗口收不到鼠标和键盘，截图界面会盖住整个屏幕又没法操作。
+    if (m_capturing || m_prompting || output::isAskingAboutUnsaved() || QGuiApplication::modalWindow())
         return;
     if (!platform::hasScreenCaptureAccess()) {
         showPermissionHelp();

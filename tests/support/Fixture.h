@@ -17,6 +17,7 @@
 #include "capture/PropertyBar.h"
 #include "capture/Shortcuts.h"
 #include "capture/Tools.h"
+#include "collage/CollageWindow.h"
 #include "platform/GlobalHotkey.h"
 #include "settings/SettingsWindow.h"
 #include "ui/FontBox.h"
@@ -65,8 +66,9 @@ public:
             const QPoint offset = widget->mapTo(widget->window(), QPoint());
             painted[widget->window()] |= static_cast<QPaintEvent *>(event)->region().translated(offset);
         }
-        if (event->type() == QEvent::Show && widget->isWindow() && !qobject_cast<QDialog *>(widget)
-            && !preparedWindows.remove(widget))
+        // 最小化以后恢复时，显示的通知来自系统，层级还是原来的。
+        if (event->type() == QEvent::Show && !event->spontaneous() && widget->isWindow()
+            && !qobject_cast<QDialog *>(widget) && !preparedWindows.remove(widget))
             unprepared.append(widget->metaObject()->className());
         return false;
     }
@@ -167,6 +169,9 @@ private:
 void turnWheel(QWidget *widget, const QPoint &pos, int steps);
 
 QString fileName(const QFileDialog *dialog);
+
+// 交给 Fixture::answerDialogs()：点提示框里写着 choice 的按钮，把标题和说明分两行写进 shown。
+std::function<void(QDialog *)> answerMessage(const QString &choice, QString *shown);
 
 // 全部测试共同的部分：每个用例开始时打开一次截图，结束时检查并清理。下面的函数像用户那样操作界面。
 class Fixture : public QObject {
@@ -270,6 +275,29 @@ protected:
     QString chosenOption() const;
     // 设置窗口里显示着的一个勾选框，没有时为空。
     QCheckBox *settingsOption(const QString &name) const;
+    // 打开拼图窗口，加入 images。已经开着时加在后面。
+    void openCollage(const QList<QImage> &images = {});
+    // 在拼图窗口里按快捷键，先交给正在输入的输入框。
+    void pressInCollage(const QKeySequence &keys) const;
+    // 拼图窗口里写着 text 的按钮或勾选框，没有显示时为空。
+    QAbstractButton *collageButton(const QString &text) const;
+    // 拼图窗口左边的图片列表，坐标从看得见的部分的左上角算起。
+    QWidget *collageList() const;
+    // 中间的画布，同上。
+    QWidget *collageCanvas() const;
+    // 画布里 solidPicture() 显示在哪里。
+    QRect shownInCollage(const QColor &color) const;
+    // 按 ⌘C 复制拼图，返回剪贴板里的图片。
+    QImage copiedCollage() const;
+    // 拼图窗口里名字是 name 的数字框。
+    ui::NumberField *collageField(const QString &name) const
+    {
+        return collage::collageWindow()->findChild<ui::NumberField *>(name);
+    }
+    // 点拼图窗口里的数字框 name，逐个输入 number 里的数字，光标仍然在里面。
+    void typeInCollage(const QString &name, const QString &number) const;
+    // 点拼图窗口右边写着 text 的按钮或勾选框。
+    void clickInCollage(const QString &text) const;
     // 点 parent 里写着 text 的按钮。
     void clickPushButton(const QWidget *parent, const QString &text) const;
     // 点设置窗口里名字是 name 的标签。

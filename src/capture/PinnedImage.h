@@ -1,7 +1,7 @@
 #pragma once
 
 #include "capture/AnnotationView.h"
-#include "capture/ScaledImage.h"
+#include "ui/ScaledImage.h"
 
 #include <QImage>
 #include <QLabel>
@@ -106,7 +106,7 @@ private:
     QImage m_original;
     // 复制和保存的图片有多少像素。长宽比改变过时和 m_original 不同。
     QSize m_pixels;
-    ScaledImage m_shown;
+    ui::ScaledImage m_shown;
     // 图片在屏幕上的位置，全局坐标。
     QRect m_place;
     // 按 m_place 放好的窗口。实际的窗口和它不同，说明系统动过。

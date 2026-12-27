@@ -34,18 +34,6 @@ QScreen *screenAt(const QPoint &pos)
     return screen ? screen : QGuiApplication::primaryScreen();
 }
 
-// 变成和 screen 的截图一样的图片：32 位像素，用屏幕的色彩空间，一个像素对应一个物理像素。标注和显示都按这样的图片处理。
-QImage likeScreenshot(QImage image, QScreen *screen)
-{
-    if (!image.colorSpace().isValid())
-        image.setColorSpace(QColorSpace::SRgb);
-    // Qt 6.12 一步同时转换色彩空间和格式时，半透明的像素颜色不对，要分成两步。
-    image = image.convertedToColorSpace(platform::screenColorSpace(screen));
-    image = image.convertToFormat(image.hasAlphaChannel() ? QImage::Format_ARGB32_Premultiplied : QImage::Format_RGB32);
-    image.setDevicePixelRatio(screen->devicePixelRatio());
-    return image;
-}
-
 PinnedImage *createPin(const Copied &copied)
 {
     if (!copied.place.isNull()) {
@@ -55,7 +43,9 @@ PinnedImage *createPin(const Copied &copied)
     }
     const QPoint mouse = QCursor::pos();
     QScreen *screen = screenAt(mouse);
-    const QImage image = likeScreenshot(copied.image, screen);
+    // 标注和显示都按截图那样的图片处理，一个像素对应一个物理像素。
+    QImage image = output::toScreenshotPixels(copied.image, platform::screenColorSpace(screen));
+    image.setDevicePixelRatio(screen->devicePixelRatio());
     // 比屏幕大时，贴图会缩小到放得下。
     const QSizeF size = image.deviceIndependentSize();
     const QSizeF shown = size.scaled(size.boundedTo(screen->size()), Qt::KeepAspectRatio);

@@ -82,6 +82,43 @@ platform::ScreenFrame qrFrame(const QList<std::pair<QPoint, QString>> &codes)
     return frame;
 }
 
+QImage collagePicture(const QSize &size, int seed)
+{
+    QImage image(size, QImage::Format_RGB32);
+    for (int y = 0; y < size.height(); ++y) {
+        for (int x = 0; x < size.width(); ++x)
+            image.setPixel(x, y, qRgb(x % 256, y % 256, seed * 32 + x / 256 * 8 + y / 256 % 8));
+    }
+    image.setColorSpace(QColorSpace::DisplayP3);
+    return image;
+}
+
+QImage solidPicture(const QSize &size, const QColor &color)
+{
+    QImage image(size, QImage::Format_RGB32);
+    image.fill(color);
+    image.setColorSpace(QColorSpace::DisplayP3);
+    return image;
+}
+
+QImage stackedPictures(const QList<QImage> &images, int gap)
+{
+    QSize size(0, -gap);
+    for (const QImage &image : images)
+        size = QSize(std::max(size.width(), image.width()), size.height() + image.height() + gap);
+    QImage stacked(size, QImage::Format_RGB32);
+    stacked.fill(Qt::white);
+    QPoint corner;
+    for (const QImage &image : images) {
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x)
+                stacked.setPixel(corner + QPoint(x, y), image.pixel(x, y));
+        }
+        corner.ry() += image.height() + gap;
+    }
+    return stacked;
+}
+
 QImage partOf(const QImage &image, const QRect &area)
 {
     return image.copy(QRect((area.topLeft() - kSelection.topLeft()) * kScale, area.size() * kScale));

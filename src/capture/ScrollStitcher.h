@@ -1,11 +1,11 @@
 #pragma once
 
+#include "collage/Overlap.h"
+
 #include <QImage>
-#include <QList>
 #include <QSize>
 
 #include <map>
-#include <optional>
 
 namespace stasis {
 
@@ -43,21 +43,15 @@ public:
     QImage thumbnail(int width, qreal from, int length) const;
 
 private:
-    // 每行分成几格，每格一个指纹。整格只有一种颜色时是 0：空白处到处都一样，不能用来找位置。
-    using Prints = QList<size_t>;
-
     // 长图按固定的行数分块存放，变长时不用搬动已有的部分。
     struct Tile {
         QImage pixels;
         mutable QImage thumbnail;
     };
 
-    Prints fingerprint(const QImage &frame) const;
     int rows() const { return m_bottom - m_top; }
-    // 从上一帧到 next，内容向上移动了多少行。看不出移动时为空。
-    std::optional<int> findShift(const Prints &next) const;
     // 页面是不是没有滚动，只是其中一小部分变了。
-    bool isStill(const Prints &next) const;
+    bool isStill(const collage::RowPrints &next) const;
     // 把 frame 的 [from, to) 行放到长图上。
     void paste(const QImage &frame, int from, int to);
 
@@ -68,7 +62,8 @@ private:
     int m_start = 0;
     int m_end = 0;
     QImage m_last;
-    Prints m_prints;
+    // 上一帧在选区里的指纹。
+    collage::RowPrints m_prints;
     std::map<int, Tile> m_tiles;
 };
 

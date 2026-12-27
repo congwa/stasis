@@ -185,6 +185,7 @@ target_link_libraries(StasisAnnotation PUBLIC Qt6::Gui)
 # 截图界面。只用到 platform 的接口，Stasis 和端到端测试各自提供实现。
 file(GLOB core_sources CONFIGURE_DEPENDS
     src/capture/*.cpp src/capture/*.h
+    src/collage/*.cpp src/collage/*.h
     src/ocr/*.cpp src/ocr/*.h
     src/output/*.cpp src/output/*.h
     src/recording/*.cpp src/recording/*.h
@@ -200,6 +201,7 @@ target_link_libraries(StasisCore
 # 长截图和录屏每秒要处理几十帧画面，文字识别要逐个像素处理图片。不优化时慢好几倍，所以 Debug 构建里也优化。
 set_source_files_properties(
     src/capture/ScrollStitcher.cpp
+    src/collage/Overlap.cpp
     src/ocr/TextRecognizer.cpp
     src/recording/FrameEffects.cpp
     src/recording/GifWriter.cpp

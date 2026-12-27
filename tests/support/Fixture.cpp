@@ -1,5 +1,7 @@
 #include "support/Fixture.h"
 
+#include "collage/Canvas.h"
+#include "collage/ImageList.h"
 #include "platform/Windowing.h"
 #include "ui/Appearance.h"
 #include "ui/ColorControl.h"
@@ -102,6 +104,20 @@ QString fileName(const QFileDialog *dialog)
     return dialog->findChild<QLineEdit *>("fileNameEdit")->text();
 }
 
+std::function<void(QDialog *)> answerMessage(const QString &choice, QString *shown)
+{
+    return [choice, shown](QDialog *dialog) {
+        auto *box = qobject_cast<QMessageBox *>(dialog);
+        *shown = box->text() + '\n' + box->informativeText();
+        for (QAbstractButton *button : box->buttons()) {
+            if (button->text() == choice)
+                return button->click();
+        }
+        box->reject();
+        QFAIL(qPrintable("提示框里没有：" + choice));
+    };
+}
+
 QMap<QString, TestFactory> &registeredTests()
 {
     static QMap<QString, TestFactory> tests;
@@ -167,6 +183,11 @@ void Fixture::cleanup()
 {
     m_session.reset();
     m_settings.reset();
+    if (collage::CollageWindow *window = collage::collageWindow()) {
+        // 和用户关闭窗口时一样，先隐藏，结束在输入框里的输入。
+        window->hide();
+        delete window;
+    }
     qDeleteAll(pins());
     const QStringList unprepared = std::exchange(m_monitor.unprepared, {});
     QVERIFY2(unprepared.isEmpty(),
@@ -873,4 +894,73 @@ QCheckBox *Fixture::settingsOption(const QString &name) const
             return option;
     }
     return nullptr;
+}
+
+void Fixture::openCollage(const QList<QImage> &images)
+{
+    m_session.reset();
+    collage::showCollage(images);
+    QVERIFY(QTest::qWaitForWindowActive(collage::collageWindow()));
+}
+
+void Fixture::pressInCollage(const QKeySequence &keys) const
+{
+    // 前面可能在别的窗口里操作过。
+    collage::collageWindow()->activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(collage::collageWindow()));
+    QTest::keySequence(collage::collageWindow()->windowHandle(), keys);
+}
+
+QWidget *Fixture::collageList() const
+{
+    return collage::collageWindow()->findChild<collage::ImageList *>()->viewport();
+}
+
+QWidget *Fixture::collageCanvas() const
+{
+    return collage::collageWindow()->findChild<collage::Canvas *>()->viewport();
+}
+
+QRect Fixture::shownInCollage(const QColor &color) const
+{
+    const QImage shown = collageCanvas()->grab().toImage();
+    QRect area;
+    for (int y = 0; y < shown.height(); ++y) {
+        for (int x = 0; x < shown.width(); ++x) {
+            if (shown.pixel(x, y) == color.rgb())
+                area |= QRect(x, y, 1, 1);
+        }
+    }
+    return area;
+}
+
+QImage Fixture::copiedCollage() const
+{
+    QGuiApplication::clipboard()->clear();
+    pressInCollage(QKeySequence::Copy);
+    return QGuiApplication::clipboard()->image();
+}
+
+void Fixture::typeInCollage(const QString &name, const QString &number) const
+{
+    ui::NumberField *field = collageField(name);
+    QVERIFY2(field->isEnabled(), qPrintable("不能输入：" + name));
+    QTest::mouseClick(field, Qt::LeftButton);
+    QTest::keyClicks(field, number);
+}
+
+QAbstractButton *Fixture::collageButton(const QString &text) const
+{
+    for (auto *button : collage::collageWindow()->findChildren<QAbstractButton *>()) {
+        if (button->text() == text && button->isVisible())
+            return button;
+    }
+    return nullptr;
+}
+
+void Fixture::clickInCollage(const QString &text) const
+{
+    QAbstractButton *button = collageButton(text);
+    QVERIFY2(button, qPrintable("拼图窗口里没有：" + text));
+    QTest::mouseClick(button, Qt::LeftButton, {}, QPoint(10, button->height() / 2));
 }

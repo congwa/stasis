@@ -25,4 +25,19 @@ bool confirm(const QString &title, const QString &detail, const QString &action)
     return box.clickedButton() == actionButton;
 }
 
+SaveChoice askToSave(const QString &title, const QString &detail, const QString &save)
+{
+    QMessageBox box(QMessageBox::Warning, title, title);
+    box.setInformativeText(detail);
+    QPushButton *saveButton = box.addButton(save, QMessageBox::AcceptRole);
+    const QPushButton *discardButton =
+        box.addButton(QCoreApplication::translate("stasis::ui", "不保存"), QMessageBox::DestructiveRole);
+    box.addButton(QCoreApplication::translate("stasis::ui", "取消"), QMessageBox::RejectRole);
+    box.setDefaultButton(saveButton);
+    box.exec();
+    if (box.clickedButton() == saveButton)
+        return SaveChoice::Save;
+    return box.clickedButton() == discardButton ? SaveChoice::Discard : SaveChoice::Cancel;
+}
+
 } // namespace stasis::ui

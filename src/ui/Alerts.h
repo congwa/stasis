@@ -12,4 +12,13 @@ void showWarning(const QString &title, const QString &detail);
 // 问用户要不要继续，继续的按钮上写着 action。用户点了它返回 true，点“取消”或按 Esc 返回 false。
 bool confirm(const QString &title, const QString &detail, const QString &action);
 
+enum class SaveChoice {
+    Save,
+    Discard,
+    Cancel,
+};
+
+// 问用户要不要保存，保存的按钮上写着 save。按 Esc 和点“取消”一样。
+SaveChoice askToSave(const QString &title, const QString &detail, const QString &save);
+
 } // namespace stasis::ui

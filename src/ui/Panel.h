@@ -33,6 +33,14 @@ bool coversPanel(const QRect &area, const QWidget *window);
 // 面板里的图标按钮。按钮不接收键盘焦点，截图窗口的快捷键始终可用。
 QToolButton *createPanelButton(QWidget *parent);
 
+// 写着 text 的按钮或勾选框。macOS 的控件四周有空白，算进大小里才能和其他内容对齐。
+template <typename Button> Button *createAlignedButton(const QString &text, QWidget *parent)
+{
+    auto *button = new Button(text, parent);
+    button->setAttribute(Qt::WA_LayoutUsesWidgetRect);
+    return button;
+}
+
 // 面板里分隔两组控件的竖线。
 QWidget *createPanelSeparator(QWidget *parent);
 

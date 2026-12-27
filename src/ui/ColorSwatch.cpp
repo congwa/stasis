@@ -12,6 +12,7 @@ namespace {
 
 constexpr int kSwatchSize = 24;
 constexpr qreal kDotRadius = 8;
+constexpr int kCheckerCell = 4;
 
 } // namespace
 
@@ -58,7 +59,7 @@ void ColorSwatch::paintEvent(QPaintEvent *)
 
     if (!m_custom) {
         painter.setPen(QPen(withOpacity(colors.text, 0.157), 1));
-        painter.setBrush(m_toDisplay.map(m_color));
+        painter.setBrush(m_color.alpha() == 0 ? checkerboard(kCheckerCell) : QBrush(m_toDisplay.map(m_color)));
         painter.drawEllipse(center, kDotRadius, kDotRadius);
         return;
     }

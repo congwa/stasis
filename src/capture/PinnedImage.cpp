@@ -6,6 +6,7 @@
 #include "capture/PropertyBar.h"
 #include "capture/Shortcuts.h"
 #include "capture/ToolState.h"
+#include "collage/CollageWindow.h"
 #include "output/ImageOutput.h"
 #include "platform/Windowing.h"
 #include "ui/Icon.h"
@@ -105,6 +106,7 @@ PinnedImage::PinnedImage(const QImage &image, const QPoint &topLeft, const QRect
     m_menu.addSeparator();
     m_menu.addAction(tr("复制图片"), this, [this] { copyScreenshot(result(), m_place, this); });
     QAction *saveAction = m_menu.addAction({}, this, &PinnedImage::save);
+    m_menu.addAction(tr("加入拼图"), this, [this] { collage::showCollage({result()}); });
     m_menu.addSeparator();
     m_menu.addAction(tr("水平翻转"), this, [this] { transform(QTransform::fromScale(-1, 1)); });
     m_menu.addAction(tr("垂直翻转"), this, [this] { transform(QTransform::fromScale(1, -1)); });
@@ -419,7 +421,7 @@ void PinnedImage::transform(const QTransform &transform)
 {
     m_original = m_original.transformed(transform);
     m_pixels = transform.mapRect(QRect(QPoint(), m_pixels)).size();
-    m_shown = ScaledImage(m_original);
+    m_shown = ui::ScaledImage(m_original);
 
     // 变换以后图片的左上角仍然是原点。
     const QRectF turned = transform.mapRect(QRectF(QPointF(), m_place.size()));

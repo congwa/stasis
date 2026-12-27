@@ -2,6 +2,8 @@
 
 #include <QColorSpace>
 #include <QColorTransform>
+#include <QPainter>
+#include <QPixmap>
 #include <QRegularExpression>
 
 #include <algorithm>
@@ -12,6 +14,17 @@ QColor withOpacity(QColor color, qreal opacity)
 {
     color.setAlphaF(opacity);
     return color;
+}
+
+QBrush checkerboard(int cell)
+{
+    QPixmap pattern(2 * cell, 2 * cell);
+    pattern.fill(Qt::white);
+    QPainter painter(&pattern);
+    painter.fillRect(0, 0, cell, cell, Qt::lightGray);
+    painter.fillRect(cell, cell, cell, cell, Qt::lightGray);
+    painter.end();
+    return pattern;
 }
 
 std::optional<QColor> parseColor(QStringView text)

@@ -137,6 +137,15 @@ struct ScrollingPage {
     }
 };
 
+// 拼图用的图片，和截图一样是 32 位像素。每个像素的颜色都不同，seed 不同的图片没有相同的颜色。
+QImage collagePicture(const QSize &size, int seed);
+
+// 只有一种颜色的图片，在画布和列表里容易找到。
+QImage solidPicture(const QSize &size, const QColor &color);
+
+// 把 images 从上到下靠左放在白色背景上，之间空 gap 个像素。
+QImage stackedPictures(const QList<QImage> &images, int gap = 0);
+
 // 屏幕上的 area 在导出的图片里的内容。
 QImage partOf(const QImage &image, const QRect &area);
 
