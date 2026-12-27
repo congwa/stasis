@@ -24,6 +24,7 @@ private slots:
     void shortcutCanBeCleared();
     void changingShortcutCanBeCanceled();
     void captureShortcutCanBeChanged();
+    void fullScreenCaptureNeedsShortcutFromUser();
     void shiftedDigitIsShownAsDigit();
     void defaultShortcutsCanBeRestored();
     void swappedGlobalShortcutsCanBeRestored();
@@ -406,6 +407,19 @@ void ShortcutTest::captureShortcutCanBeChanged()
     QTest::keyClick(m_settings->windowHandle(), Qt::Key_J);
     QCOMPARE(registeredShortcut(captureCommand()), QKeySequence(Qt::Key_F1));
     QCOMPARE(Shortcuts::shared()->shortcut(captureCommand()), QKeySequence(Qt::Key_F1));
+}
+
+void ShortcutTest::fullScreenCaptureNeedsShortcutFromUser()
+{
+    openSettings();
+    // 不占用按键，用户需要时自己设置。
+    QCOMPARE(shownShortcut("全屏截图"), "未设置");
+    QCOMPARE(registeredShortcut(fullScreenCommand()), QKeySequence());
+    changeShortcut("全屏截图", Qt::Key_F2);
+    QCOMPARE(shownShortcut("全屏截图"), "F2");
+    QCOMPARE(registeredShortcut(fullScreenCommand()), QKeySequence(Qt::Key_F2));
+    restoreDefaultShortcuts("恢复默认");
+    QCOMPARE(shownShortcut("全屏截图"), "未设置");
 }
 
 void ShortcutTest::shiftedDigitIsShownAsDigit()

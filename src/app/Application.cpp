@@ -35,7 +35,10 @@ Application::Application(QObject *parent)
 {
     ui::applySavedColorScheme();
     const platform::GlobalHotkey *captureHotkey = m_globalShortcuts->hotkey(captureCommand());
-    connect(captureHotkey, &platform::GlobalHotkey::activated, this, &Application::startCapture);
+    const auto startRegion = [this] { startCapture(&CaptureSession::start); };
+    connect(captureHotkey, &platform::GlobalHotkey::activated, this, startRegion);
+    connect(m_globalShortcuts->hotkey(fullScreenCommand()), &platform::GlobalHotkey::activated, this,
+            [this] { startCapture(&CaptureSession::startFullScreen); });
     connect(m_globalShortcuts->hotkey(pinCopiedCommand()), &platform::GlobalHotkey::activated, this,
             &Application::pinCopied);
     connect(m_updater, &update::Updater::restartRequested, this, [this] {
@@ -46,7 +49,7 @@ Application::Application(QObject *parent)
             connect(collage::collageWindow(), &QObject::destroyed, this, &Application::restart);
     });
 
-    QAction *captureAction = m_menu.addAction(captureCommand().name, this, &Application::startCapture);
+    QAction *captureAction = m_menu.addAction(captureCommand().name, this, startRegion);
     connect(&m_menu, &QMenu::aboutToShow, captureAction, [captureAction, captureHotkey] {
 #ifdef Q_OS_WIN
         // 菜单按快捷键自己写的文字里，Windows 徽标键是 Meta。制表符后面的文字显示在快捷键的位置。
@@ -86,9 +89,9 @@ Application::Application(QObject *parent)
     m_trayIcon.setContextMenu(&m_menu);
 #ifdef Q_OS_WIN
     // Windows 上只有右键打开菜单。
-    connect(&m_trayIcon, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
+    connect(&m_trayIcon, &QSystemTrayIcon::activated, this, [startRegion](QSystemTrayIcon::ActivationReason reason) {
         if (reason == QSystemTrayIcon::Trigger)
-            startCapture();
+            startRegion();
     });
 #endif
     m_trayIcon.show();
@@ -182,7 +185,7 @@ void Application::showRecording(RecordingState state)
     m_trayIcon.setToolTip(state == RecordingState::Recording ? tr("Stasis 正在录屏") : QStringLiteral("Stasis"));
 }
 
-void Application::startCapture()
+void Application::startCapture(const std::function<void(CaptureSession *)> &start)
 {
     // 拼图窗口等的对话框开着时，其他窗口收不到鼠标和键盘，截图界面会盖住整个屏幕又没法操作。
     if (m_capturing || m_prompting || output::isAskingAboutUnsaved() || QGuiApplication::modalWindow())
@@ -193,7 +196,7 @@ void Application::startCapture()
     }
 
     setCapturing(true);
-    platform::captureScreens(QGuiApplication::screens(), [this](platform::ScreenCaptureResult result) {
+    platform::captureScreens(QGuiApplication::screens(), [this, start](platform::ScreenCaptureResult result) {
         if (!result.error.isEmpty()) {
             setCapturing(false);
             showWarning(tr("截图失败"), result.error);
@@ -206,7 +209,7 @@ void Application::startCapture()
         });
         connect(m_session, &CaptureSession::closed, m_session, &QObject::deleteLater);
         connect(m_session, &CaptureSession::recordingChanged, this, &Application::showRecording);
-        m_session->start();
+        start(m_session);
     });
 }
 

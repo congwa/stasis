@@ -8,6 +8,8 @@
 #include <QPointer>
 #include <QSystemTrayIcon>
 
+#include <functional>
+
 namespace stasis {
 
 class CaptureSession;
@@ -33,7 +35,8 @@ public:
     explicit Application(QObject *parent = nullptr);
     ~Application() override;
 
-    void startCapture();
+    // 截下屏幕，再用 start 打开截图界面。
+    void startCapture(const std::function<void(CaptureSession *)> &start);
     // 退出时先存好正在录的内容。
     bool eventFilter(QObject *object, QEvent *event) override;
 

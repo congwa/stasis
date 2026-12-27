@@ -30,6 +30,7 @@ private slots:
     void rightClickKeepsLongImage();
     void doubleClickCopies();
     void onlyOneScreenHasSelection();
+    void fullScreenCaptureTakesScreenUnderMouse();
 };
 
 void SelectionTest::exportKeepsScreenPixels()
@@ -536,6 +537,22 @@ void SelectionTest::onlyOneScreenHasSelection()
     drag(second, {100, 80}, {400, 300});
     QVERIFY(second->hasSelection());
     QVERIFY(!m_overlay->hasSelection());
+}
+
+void SelectionTest::fullScreenCaptureTakesScreenUnderMouse()
+{
+    const QList<platform::ScreenFrame> screens{gradientFrame(), plainFrame({kScreenSize.width(), 0})};
+    for (const platform::ScreenFrame &screen : screens) {
+        QCursor::setPos(screen.geometry.center());
+        open(screens, {}, &CaptureSession::startFullScreen);
+        CaptureOverlay *selected = screen.geometry == m_overlay->geometry() ? m_overlay : secondOverlay();
+        QCOMPARE(selected->selection(), QRect({}, kScreenSize));
+        // 已经选好，可以标注，也可以直接按回车复制。
+        QVERIFY(selected->findChild<CaptureToolbar *>()->isVisible());
+        QVERIFY(QTest::qWaitForWindowActive(selected));
+        QTest::keyClick(selected, Qt::Key_Return);
+        QCOMPARE(difference(QGuiApplication::clipboard()->image(), screen.image), "");
+    }
 }
 
 static const bool registered = registerTest<SelectionTest>();

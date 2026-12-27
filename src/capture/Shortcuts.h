@@ -25,6 +25,7 @@ struct Command {
 };
 
 const Command &captureCommand();
+const Command &fullScreenCommand();
 const Command &pinCopiedCommand();
 const Command &longCaptureCommand();
 const Command &recordCommand();

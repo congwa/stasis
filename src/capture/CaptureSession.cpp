@@ -191,15 +191,20 @@ void CaptureSession::start()
 
     // 让鼠标所在屏幕的窗口接收键盘输入。
     const QPoint cursor = QCursor::pos();
-    const auto it =
-        std::ranges::find_if(m_overlays, [&](const auto &overlay) { return overlay->geometry().contains(cursor); });
-    if (it != m_overlays.end()) {
-        (*it)->activateWindow();
+    if (CaptureOverlay *overlay = overlayAt(cursor)) {
+        overlay->activateWindow();
         // 鼠标还没动就显示预览和放大镜。
         m_picker->pointAt(cursor);
         if (m_magnifier)
-            m_magnifier->pointAt(it->get(), (*it)->mapFromGlobal(cursor));
+            m_magnifier->pointAt(overlay, overlay->mapFromGlobal(cursor));
     }
+}
+
+void CaptureSession::startFullScreen()
+{
+    start();
+    if (CaptureOverlay *overlay = overlayAt(QCursor::pos()))
+        select(overlay, overlay->rect());
 }
 
 bool CaptureSession::keepRecording()
@@ -211,6 +216,21 @@ CaptureOverlay *CaptureSession::selectedOverlay() const
 {
     const auto it = std::ranges::find_if(m_overlays, [](const auto &overlay) { return overlay->hasSelection(); });
     return it != m_overlays.end() ? it->get() : nullptr;
+}
+
+CaptureOverlay *CaptureSession::overlayAt(const QPoint &pos) const
+{
+    const auto it =
+        std::ranges::find_if(m_overlays, [&pos](const auto &overlay) { return overlay->geometry().contains(pos); });
+    return it != m_overlays.end() ? it->get() : nullptr;
+}
+
+void CaptureSession::select(CaptureOverlay *overlay, const QRect &selection)
+{
+    // 选区在另一块屏幕上时，也能在这里画出看不见的标注，不能带进新的选区。
+    overlay->clearSelection();
+    overlay->setSelection(selection);
+    overlay->activateWindow();
 }
 
 void CaptureSession::updateActions()
@@ -297,11 +317,7 @@ void CaptureSession::showMoment(qsizetype index)
 
 void CaptureSession::restoreSelection()
 {
-    CaptureOverlay *overlay = m_overlays[m_lastScreen].get();
-    // 选区在另一块屏幕上时，也能在这里画出看不见的标注，不能带进恢复的选区。
-    overlay->clearSelection();
-    overlay->setSelection(m_lastSelection);
-    overlay->activateWindow();
+    select(m_overlays[m_lastScreen].get(), m_lastSelection);
 }
 
 void CaptureSession::togglePointer()

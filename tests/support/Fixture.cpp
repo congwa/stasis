@@ -194,10 +194,11 @@ void Fixture::cleanup()
              qPrintable("显示之前没有用 platform::prepare…Window() 设置层级：" + unprepared.join(", ")));
 }
 
-void Fixture::open(const QList<platform::ScreenFrame> &frames, const QList<platform::ScreenWindow> &windows)
+void Fixture::open(const QList<platform::ScreenFrame> &frames, const QList<platform::ScreenWindow> &windows,
+                   const std::function<void(CaptureSession *)> &start)
 {
     m_session = std::make_unique<CaptureSession>(frames, windows, m_history);
-    m_session->start();
+    start(m_session.get());
     for (QWidget *window : QApplication::topLevelWidgets()) {
         // 前一次截图的窗口可能还在淡出，已经禁用。
         if (auto *overlay = qobject_cast<CaptureOverlay *>(window);

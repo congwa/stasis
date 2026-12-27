@@ -48,6 +48,19 @@ const Command &captureCommand()
     return command;
 }
 
+const Command &fullScreenCommand()
+{
+    static const Command command{
+        .settingsKey = QStringLiteral("fullScreen"),
+        .name = tr("全屏截图"),
+        .icon = QStringLiteral(":/icons/full-screen.svg"),
+        .defaultShortcut = {},
+        .detail = {},
+        .isGlobal = true,
+    };
+    return command;
+}
+
 const Command &pinCopiedCommand()
 {
     static const Command command{
@@ -158,7 +171,7 @@ Command toolCommand(const ToolSpec &spec)
 
 QList<Command> globalCommands()
 {
-    return {captureCommand(), pinCopiedCommand()};
+    return {captureCommand(), fullScreenCommand(), pinCopiedCommand()};
 }
 
 QList<Command> toolCommands()

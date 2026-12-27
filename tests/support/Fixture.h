@@ -187,7 +187,8 @@ protected:
     void everyVariant_data();
     // 选区的边、角和内部，以及拖动以后的选区。
     void selectionEdges_data();
-    void open(const QList<platform::ScreenFrame> &frames, const QList<platform::ScreenWindow> &windows = {});
+    void open(const QList<platform::ScreenFrame> &frames, const QList<platform::ScreenWindow> &windows = {},
+              const std::function<void(CaptureSession *)> &start = &CaptureSession::start);
     // 默认用白色屏幕，测试像素马赛克时用渐变色，便于检查取色位置。
     void openWithSelection(const platform::ScreenFrame &frame = plainFrame());
     CaptureToolbar *toolbar() const { return m_view->findChild<CaptureToolbar *>(); }

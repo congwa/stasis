@@ -34,6 +34,8 @@ public:
     ~CaptureSession() override;
 
     void start();
+    // 同上，已经选中鼠标所在的整块屏幕。
+    void startFullScreen();
     // 正在录屏时停下来保存，存好以后发出 finished()。返回有没有在录，包括已经停下、还没有存好的。
     bool keepRecording();
 
@@ -47,6 +49,10 @@ signals:
 
 private:
     CaptureOverlay *selectedOverlay() const;
+    // 盖在屏幕的 pos 处的截图窗口，没有时为空。
+    CaptureOverlay *overlayAt(const QPoint &pos) const;
+    // 还没有选区时，选中 overlay 上的 selection。
+    void select(CaptureOverlay *overlay, const QRect &selection);
     void updateActions();
     // 后退一步：有选区时放弃它，回到识别窗口的阶段，否则退出截图。pos 是鼠标在屏幕上的位置。
     // 选区里有标注或长图时不放弃，正在滚动的只停下来。
