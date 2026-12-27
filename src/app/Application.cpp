@@ -196,6 +196,11 @@ void Application::startCapture(const std::function<void(CaptureSession *)> &star
     }
 
     setCapturing(true);
+    captureScreens(start);
+}
+
+void Application::captureScreens(const std::function<void(CaptureSession *)> &start)
+{
     platform::captureScreens(QGuiApplication::screens(), [this, start](platform::ScreenCaptureResult result) {
         if (!result.error.isEmpty()) {
             setCapturing(false);
@@ -208,6 +213,10 @@ void Application::startCapture(const std::function<void(CaptureSession *)> &star
             setCapturing(false);
         });
         connect(m_session, &CaptureSession::closed, m_session, &QObject::deleteLater);
+        connect(m_session, &CaptureSession::delayEnded, this, [this](const QRect &screen, const QRect &selection) {
+            std::exchange(m_session, nullptr)->deleteLater();
+            captureScreens([screen, selection](CaptureSession *session) { session->startWith(screen, selection); });
+        });
         connect(m_session, &CaptureSession::recordingChanged, this, &Application::showRecording);
         start(m_session);
     });

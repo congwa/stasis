@@ -24,8 +24,6 @@ Qt::KeyboardModifiers currentModifiers()
 // 单独的修饰键和没有名字的键返回 Qt::Key(0)。
 Qt::Key keyOf(UINT code)
 {
-    if (code == VK_ESCAPE)
-        return Qt::Key_Escape;
     // 键盘上回车键印的是 Enter。
     if (code == VK_RETURN)
         return Qt::Key_Enter;

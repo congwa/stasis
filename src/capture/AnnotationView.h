@@ -72,6 +72,8 @@ protected:
     virtual void handlesChanged() { }
     // 显示、隐藏或重新摆放工具栏和二级菜单。
     virtual void updatePanels() = 0;
+    // 现在要显示在工具栏下面的二级菜单，没有时为空。
+    virtual QWidget *openMenu() const;
 
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
@@ -177,7 +179,11 @@ private:
     void recordAdjustment();
     void onToolChanged();
     void onStyleChanged();
+    // 显示 menu，收起另外的二级菜单。为空时都收起。
+    void showMenu(QWidget *menu);
 
+    // 正在显示的二级菜单，没有时为空。
+    QWidget *m_shownMenu = nullptr;
     qreal m_displayScale = 1;
     // 把 sRGB 颜色换算到图片的色彩空间，也就是所在显示器的色彩空间。
     QColorTransform m_toDisplay;

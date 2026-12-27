@@ -100,6 +100,9 @@ void AppearanceTest::panelsFollowAppearance()
         typeKeys("zzqqzz");
         add("没有匹配的字体", fontList());
 
+        clickButton(toolbar(), "延时截图");
+        add("延时截图", m_view->findChild<CaptureToolbar *>("delayMenu"));
+
         const ScrollingPage page({5000, 5000});
         startLongCapture(page);
         add("长截图", scrollWindow("scrollPreview"));

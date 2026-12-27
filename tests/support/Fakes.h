@@ -2,6 +2,7 @@
 
 // 测试用的平台实现和系统外观，只记录调用。
 
+#include "platform/GlobalHotkey.h"
 #include "platform/HttpRequest.h"
 #include "platform/KeyPresses.h"
 #include "platform/LoginItem.h"
@@ -384,4 +385,4 @@ public slots:
 // 被其他程序占用、不能再注册的全局快捷键。
 inline QList<QKeySequence> takenHotkeys;
 // 本程序已经注册的全局快捷键。和 macOS 一样，同一个不能注册两次。
-inline QList<QKeySequence> registeredHotkeys;
+inline QHash<QKeySequence, platform::GlobalHotkey *> registeredHotkeys;

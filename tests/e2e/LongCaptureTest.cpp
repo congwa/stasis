@@ -343,7 +343,7 @@ void LongCaptureTest::longCapturePreviewKeepsClear_data()
     for (const char *direction : {"纵向", "横向"}) {
         QTest::addRow("%s-右边放得下", direction) << QRect(100, 200, 400, 200) << direction << false;
         QTest::addRow("%s-只有左边放得下", direction) << QRect(250, 0, 550, 600) << direction << false;
-        QTest::addRow("%s-只有上面放得下", direction) << QRect(1, 200, 799, 400) << direction << false;
+        QTest::addRow("%s-只有上面放得下", direction) << QRect(1, 300, 799, 300) << direction << false;
         QTest::addRow("%s-占满屏幕", direction) << QRect(1, 0, 799, 600) << direction << true;
     }
 }

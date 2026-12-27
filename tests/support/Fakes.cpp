@@ -98,16 +98,16 @@ GlobalHotkey::GlobalHotkey(QObject *parent)
 
 GlobalHotkey::~GlobalHotkey()
 {
-    registeredHotkeys.removeOne(d->shortcut);
+    registeredHotkeys.remove(d->shortcut);
 }
 
 bool GlobalHotkey::setShortcut(const QKeySequence &shortcut)
 {
-    registeredHotkeys.removeOne(std::exchange(d->shortcut, {}));
-    if (shortcut.isEmpty() || (takenHotkeys + registeredHotkeys).contains(shortcut))
+    registeredHotkeys.remove(std::exchange(d->shortcut, {}));
+    if (shortcut.isEmpty() || takenHotkeys.contains(shortcut) || registeredHotkeys.contains(shortcut))
         return false;
     d->shortcut = shortcut;
-    registeredHotkeys.append(shortcut);
+    registeredHotkeys.insert(shortcut, this);
     return true;
 }
 

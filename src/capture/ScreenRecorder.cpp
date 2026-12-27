@@ -1,5 +1,6 @@
 #include "capture/ScreenRecorder.h"
 
+#include "capture/AreaFrame.h"
 #include "capture/CaptureToolbar.h"
 #include "capture/FloatingWindow.h"
 #include "capture/MouseKeys.h"
@@ -30,8 +31,6 @@
 namespace stasis {
 
 namespace {
-
-constexpr int kFrameWidth = 3;
 
 constexpr auto kFormatKey = "recording/format";
 constexpr auto kSystemAudioKey = "recording/systemAudio";
@@ -66,49 +65,6 @@ struct ScreenRecorder::FormatOption {
     QString name;
     QString suffix;
     QString detail;
-};
-
-// 录制范围的边框，画在范围外面。范围贴着屏幕边缘的那一边画在里面，否则看不见。鼠标的操作都交给下面的程序。
-class ScreenRecorder::Frame : public QWidget {
-public:
-    explicit Frame(const QRect &screen)
-    {
-        makeFloating(this, Qt::WindowTransparentForInput | Qt::WindowDoesNotAcceptFocus);
-        setObjectName(QStringLiteral("recordingFrame"));
-        setGeometry(screen);
-    }
-
-    // canAdjust 是要不要画调整大小的方块。
-    void setArea(const QRect &area, bool canAdjust)
-    {
-        m_area = area;
-        m_canAdjust = canAdjust;
-        update();
-    }
-
-    void setColor(const QColor &color)
-    {
-        m_color = color;
-        update();
-    }
-
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        constexpr QMargins margins(kFrameWidth, kFrameWidth, kFrameWidth, kFrameWidth);
-        const QRect outer = m_area.marginsAdded(margins) & rect();
-        QPainter painter(this);
-        painter.setClipRegion(QRegion(outer) - outer.marginsRemoved(margins));
-        painter.fillRect(outer, m_color);
-        painter.setClipping(false);
-        if (m_canAdjust)
-            paintResizeHandles(painter, m_area);
-    }
-
-private:
-    QRect m_area;
-    bool m_canAdjust = false;
-    QColor m_color = kAccent;
 };
 
 // 盖在录制范围一条边上的透明窗口，拖动它调整范围。范围里面不能有窗口，鼠标才能操作下面的程序，所以每条边各用一个。
@@ -210,9 +166,10 @@ ScreenRecorder::ScreenRecorder(const QRect &screen, const QRect &selection, qrea
     : m_screen(screen)
     , m_selector({QRect(QPoint(), screen.size())})
     , m_scale(scale)
-    , m_frame(std::make_unique<Frame>(screen))
+    , m_frame(std::make_unique<AreaFrame>(screen))
     , m_barWindow(createPanelWindow(QStringLiteral("recordingBar"), Qt::Tool))
 {
+    m_frame->setObjectName(QStringLiteral("recordingFrame"));
     m_selector.setRect(selection);
     while (m_edges.size() < m_selector.edgeAreas().size())
         m_edges.push_back(std::make_unique<Edge>(screen, m_selector, [this] { placeWindows(); }));

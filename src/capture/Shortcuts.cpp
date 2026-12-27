@@ -98,6 +98,18 @@ const Command &recordCommand()
     return command;
 }
 
+const Command &delayedCaptureCommand()
+{
+    static const Command command{
+        .settingsKey = QStringLiteral("delayedCapture"),
+        .name = tr("延时截图"),
+        .icon = QStringLiteral(":/icons/timer.svg"),
+        .defaultShortcut = Qt::Key_T,
+        .detail = tr("倒数几秒，再重新截下选区，可以先打开菜单"),
+    };
+    return command;
+}
+
 const Command &pinCommand()
 {
     static const Command command{
@@ -184,8 +196,8 @@ QList<Command> toolCommands()
 
 QList<Command> outputCommands()
 {
-    return {longCaptureCommand(), recordCommand(), pinCommand(),    extractTextCommand(),
-            saveCommand(),        copyCommand(),   pointerCommand()};
+    return {longCaptureCommand(), recordCommand(), delayedCaptureCommand(), pinCommand(),
+            extractTextCommand(), saveCommand(),   copyCommand(),           pointerCommand()};
 }
 
 Shortcuts *Shortcuts::shared()

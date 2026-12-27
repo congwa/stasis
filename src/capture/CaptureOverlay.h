@@ -70,6 +70,8 @@ public:
                    TargetPicker *picker);
     ~CaptureOverlay() override;
 
+    // 勾选 action 时，工具栏下面显示 items，格式见 CaptureToolbar。只调用一次。
+    void setDelayMenu(QAction *action, const QList<QList<QAction *>> &items);
     // overlays 是画面能和这块屏幕接在一起的全部窗口，包括它自己。选区可以从其中一块屏幕拖到另一块。
     // 全部窗口创建好以后调用一次，之后才能使用。
     void setJoined(const QList<CaptureOverlay *> &overlays);
@@ -79,6 +81,8 @@ public:
     bool hasSelection() const { return m_selector.hasSelection(); }
     // 选区在窗口里的位置，铺到别的屏幕时有一部分在窗口外面。
     QRect selection() const { return m_selector.rect().translated(-m_desktop.topLeft()); }
+    // 选区在这个窗口里的位置，选区可能在接在一起的另一个窗口里。没有铺到这块屏幕时为空。
+    QRect shownSelection() const;
     // 选区没有铺到别的屏幕。
     bool isWithinScreen() const { return m_desktop.contains(m_selector.rect()); }
     // 正在拖出选区，或者拖动它的边或角。
@@ -140,6 +144,7 @@ protected:
     bool dragFrame(QMouseEvent *event) override;
     void releaseFrame(QMouseEvent *event) override;
     void updatePanels() override;
+    QWidget *openMenu() const override;
 
     void paintEvent(QPaintEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
@@ -152,8 +157,6 @@ protected:
 private:
     // 接在一起的窗口里有选区的那个，没有时为空。
     CaptureOverlay *holder() const;
-    // holder() 的选区在这个窗口里的位置，没有铺到这块屏幕时为空。
-    QRect shownSelection() const;
     // 选区铺到的窗口，从左到右排列。
     QList<CaptureOverlay *> covered() const;
     // 选区铺到的窗口里缩放比例最大的。
@@ -222,6 +225,9 @@ private:
     TargetPicker *m_picker = nullptr;
     // 长截图的缩略图，普通截图时隐藏。
     ScrollPreview *m_preview = nullptr;
+    // 延时截图的按钮和它的二级菜单。
+    QAction *m_delayAction = nullptr;
+    CaptureToolbar *m_delayMenu = nullptr;
     // 选区里的二维码，长截图时是整张长图里的。
     QrCodes *m_codes = nullptr;
     // 选区在这个窗口里的部分，没有时为空。

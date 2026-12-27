@@ -53,6 +53,7 @@ const QHash<Qt::Key, UInt32> &carbonKeyCodes()
         {Qt::Key_Period, kVK_ANSI_Period},
         {Qt::Key_Slash, kVK_ANSI_Slash},
         {Qt::Key_Space, kVK_Space},
+        {Qt::Key_Escape, kVK_Escape},
         {Qt::Key_Tab, kVK_Tab},
         {Qt::Key_Return, kVK_Return},
         {Qt::Key_Backspace, kVK_Delete},

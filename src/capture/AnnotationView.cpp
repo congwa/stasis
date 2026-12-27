@@ -35,7 +35,7 @@ namespace stasis {
 namespace {
 
 // 工具栏和下面二级菜单的间距。
-constexpr int kPropertyBarGap = 4;
+constexpr int kMenuGap = 4;
 // 触摸板每滑动这么多像素，粗细改变 1。
 constexpr int kTouchpadPixelsPerWidth = 10;
 // 滚轮每滚一格，遮罩的深浅改变这么多。
@@ -392,27 +392,43 @@ void AnnotationView::showDrawingCursor()
         setCursor(m_drawingCursor);
 }
 
+QWidget *AnnotationView::openMenu() const
+{
+    return m_tools->tool() ? m_propertyBar : nullptr;
+}
+
 QSize AnnotationView::panelsSize() const
 {
     const QSize bar = m_toolbar->size();
-    if (!m_tools->tool())
+    const QWidget *menu = openMenu();
+    if (!menu)
         return bar;
-    return {std::max(bar.width(), m_propertyBar->width()), bar.height() + kPropertyBarGap + m_propertyBar->height()};
+    return {std::max(bar.width(), menu->width()), bar.height() + kMenuGap + menu->height()};
 }
 
 void AnnotationView::placePanels(const QPoint &topLeft)
 {
     const int right = topLeft.x() + panelsSize().width();
     m_toolbar->move(right - m_toolbar->width(), topLeft.y());
-    m_propertyBar->move(right - m_propertyBar->width(), topLeft.y() + m_toolbar->height() + kPropertyBarGap);
     m_toolbar->show();
-    m_propertyBar->setVisible(m_tools->tool().has_value());
+    QWidget *menu = openMenu();
+    if (menu)
+        menu->move(right - menu->width(), topLeft.y() + m_toolbar->height() + kMenuGap);
+    showMenu(menu);
 }
 
 void AnnotationView::hidePanels()
 {
     m_toolbar->hide();
-    m_propertyBar->hide();
+    showMenu(nullptr);
+}
+
+void AnnotationView::showMenu(QWidget *menu)
+{
+    if (QWidget *shown = std::exchange(m_shownMenu, menu); shown && shown != menu)
+        shown->hide();
+    if (menu)
+        menu->show();
 }
 
 void AnnotationView::startEditing()

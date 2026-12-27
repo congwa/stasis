@@ -26,6 +26,7 @@ class QWidget;
 
 namespace stasis {
 
+class AreaFrame;
 class CaptureToolbar;
 
 enum class RecordingState { Stopped, Recording, Paused };
@@ -57,7 +58,6 @@ signals:
     void finished();
 
 private:
-    class Frame;
     class Edge;
     class TimeLabel;
     struct FormatOption;
@@ -110,7 +110,7 @@ private:
     // 录完以后复制，不保存。
     bool m_copies = false;
 
-    std::unique_ptr<Frame> m_frame;
+    std::unique_ptr<AreaFrame> m_frame;
     // 开始录制以后为空，范围不能再变。
     std::vector<std::unique_ptr<Edge>> m_edges;
     // 工具栏在一个透明窗口里。

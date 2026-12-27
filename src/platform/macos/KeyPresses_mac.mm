@@ -34,8 +34,6 @@ std::optional<Qt::Key> keyOf(NSEvent *event)
     if (character.size() == 1 && character[0].isPrint())
         return Qt::Key(character[0].unicode());
     switch (event.keyCode) {
-    case kVK_Escape:
-        return Qt::Key_Escape;
     case kVK_ANSI_KeypadEnter:
         return Qt::Key_Enter;
     default:

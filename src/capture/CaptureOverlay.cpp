@@ -100,6 +100,15 @@ CaptureOverlay::CaptureOverlay(const platform::ScreenFrame &frame, const QList<Q
 
 CaptureOverlay::~CaptureOverlay() = default;
 
+void CaptureOverlay::setDelayMenu(QAction *action, const QList<QList<QAction *>> &items)
+{
+    m_delayAction = action;
+    m_delayMenu = new CaptureToolbar(items, this);
+    m_delayMenu->setObjectName(QStringLiteral("delayMenu"));
+    m_delayMenu->hide();
+    connect(action, &QAction::toggled, this, &CaptureOverlay::updatePanels);
+}
+
 void CaptureOverlay::setJoined(const QList<CaptureOverlay *> &overlays)
 {
     m_joined = overlays;
@@ -610,7 +619,12 @@ void CaptureOverlay::updatePanels()
     // 选了标注工具时不显示，不挡住要画的地方。
     m_codes->place(canvasOffset() + imagePosition(), m_tools->tool() ? QRect() : shown);
     if (m_long)
-        updatePreview(m_tools->tool() ? m_toolbar->geometry() | m_propertyBar->geometry() : m_toolbar->geometry());
+        updatePreview(openMenu() ? m_toolbar->geometry() | openMenu()->geometry() : m_toolbar->geometry());
+}
+
+QWidget *CaptureOverlay::openMenu() const
+{
+    return m_delayAction->isChecked() ? m_delayMenu : AnnotationView::openMenu();
 }
 
 QRect CaptureOverlay::onScreen(const QRect &rect) const

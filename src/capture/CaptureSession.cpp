@@ -3,6 +3,7 @@
 #include "capture/CaptureOverlay.h"
 #include "capture/CaptureToolbar.h"
 #include "capture/CopiedScreenshot.h"
+#include "capture/Countdown.h"
 #include "capture/Magnifier.h"
 #include "capture/PinnedImage.h"
 #include "capture/ScreenRecorder.h"
@@ -23,6 +24,7 @@
 #include <QCursor>
 #include <QDesktopServices>
 #include <QGuiApplication>
+#include <QSettings>
 #include <QUrl>
 #include <QtConcurrentRun>
 
@@ -35,6 +37,8 @@ namespace {
 // 截图界面淡出时每隔多少毫秒变淡一次，一共多少次。
 constexpr int kFadeInterval = 15;
 constexpr int kFadeSteps = 12;
+
+constexpr auto kDelayKey = "delayedCapture/seconds";
 
 } // namespace
 
@@ -101,10 +105,20 @@ CaptureSession::CaptureSession(const QList<platform::ScreenFrame> &frames, const
     m_recordAction = createAction(recordCommand());
     m_recordAction->setCheckable(true);
     connect(m_recordAction, &QAction::toggled, this, &CaptureSession::setRecording);
+    m_delayAction = createAction(delayedCaptureCommand());
+    m_delayAction->setCheckable(true);
+    connect(m_delayAction, &QAction::toggled, this, [this](bool on) {
+        if (!on)
+            return;
+        m_scrollAction->setChecked(false);
+        closeTool();
+    });
     // 选了标注工具就停下来画。
     connect(m_tools, &ToolState::toolChanged, this, [this] {
-        if (m_tools->tool())
-            m_scrollAction->setChecked(false);
+        if (!m_tools->tool())
+            return;
+        m_scrollAction->setChecked(false);
+        m_delayAction->setChecked(false);
     });
     auto *directions = new QActionGroup(this);
     QAction *verticalAction =
@@ -120,7 +134,7 @@ CaptureSession::CaptureSession(const QList<platform::ScreenFrame> &frames, const
             [this](bool checked) { m_scroll->setDirection(checked ? Qt::Horizontal : Qt::Vertical); });
 
     const QList<QList<QAction *>> toolbarItems{
-        {},           {m_scrollAction}, {m_recordAction}, {}, {m_leaveAction}, {m_pinAction},
+        {},           {m_scrollAction}, {m_recordAction}, {m_delayAction}, {}, {m_leaveAction}, {m_pinAction},
         {textAction}, {saveAction},     {m_copyAction},
     };
     m_scrollToolbarItems = m_tools->toolbarItems() + toolbarItems;
@@ -131,10 +145,12 @@ CaptureSession::CaptureSession(const QList<platform::ScreenFrame> &frames, const
         m_magnifier = std::make_unique<Magnifier>();
         connect(m_magnifier.get(), &Magnifier::colorCopied, this, &CaptureSession::finish);
     }
+    const QList<QList<QAction *>> delayMenu = createDelayMenu();
     for (const platform::ScreenFrame &frame : frames) {
         auto &overlay =
             m_overlays.emplace_back(std::make_unique<CaptureOverlay>(frame, toolbarItems, m_tools, m_picker));
         CaptureOverlay *current = overlay.get();
+        current->setDelayMenu(m_delayAction, delayMenu);
         current->addActions(steps);
         current->addActions({m_restoreAction, m_pointerAction});
         connect(current, &CaptureOverlay::selectionStarted, this, [this, current] {
@@ -207,6 +223,55 @@ void CaptureSession::startFullScreen()
         select(overlay, overlay->rect());
 }
 
+void CaptureSession::startWith(const QRect &screen, const QRect &selection)
+{
+    start();
+    const auto it = std::ranges::find(m_overlays, screen, [](const auto &overlay) { return overlay->geometry(); });
+    if (it != m_overlays.end())
+        select(it->get(), selection);
+}
+
+QList<QList<QAction *>> CaptureSession::createDelayMenu()
+{
+    m_delays = new QActionGroup(this);
+    const int saved = QSettings().value(kDelayKey, 5).toInt();
+    QList<QList<QAction *>> items;
+    for (const int seconds : {3, 5, 10, 30}) {
+        QAction *option = m_delays->addAction(tr("%1 秒").arg(seconds));
+        option->setCheckable(true);
+        option->setChecked(seconds == saved);
+        option->setData(seconds);
+        items.append({option});
+    }
+    connect(m_delays, &QActionGroup::triggered, this,
+            [](const QAction *option) { QSettings().setValue(kDelayKey, option->data()); });
+    auto *startAction = new QAction(ui::createIcon(QStringLiteral(":/icons/start.svg")), tr("开始"), this);
+    startAction->setPriority(QAction::HighPriority);
+    startAction->setToolTip(tr("开始倒数，时间到了截下选区"));
+    connect(startAction, &QAction::triggered, this, &CaptureSession::startCountdown);
+    return items << QList<QAction *>{} << QList<QAction *>{startAction};
+}
+
+void CaptureSession::startCountdown()
+{
+    const CaptureOverlay *selected = selectedOverlay();
+    const QRect screen = selected->geometry();
+    const QRect selection = selected->selection();
+    fadeOut();
+    platform::restorePreviousApp();
+    m_countdown = std::make_unique<Countdown>(m_delays->checkedAction()->data().toInt(), screen, selection, this);
+    for (const auto &overlay : m_overlays) {
+        if (const QRect shown = overlay->shownSelection(); overlay.get() != selected && !shown.isEmpty())
+            m_countdown->addScreen(overlay->geometry(), shown);
+    }
+    connect(m_countdown.get(), &Countdown::canceled, this, &CaptureSession::finish);
+    connect(m_countdown.get(), &Countdown::finished, this, [this, screen, selection] {
+        m_countdown->stop();
+        emit delayEnded(screen, selection);
+    });
+    m_countdown->start();
+}
+
 bool CaptureSession::keepRecording()
 {
     return m_recorder && m_recorder->keepRecording();
@@ -263,7 +328,7 @@ void CaptureSession::goBack(const QPoint &pos)
     m_scrollAction->setChecked(false);
     if (overlay->hasWork())
         return;
-    closeTool();
+    closeMenu();
     overlay->clearSelection();
     if (m_scroll && isCurrent()) {
         // 长截图时收起了其他屏幕的窗口。
@@ -271,6 +336,12 @@ void CaptureSession::goBack(const QPoint &pos)
         m_scroll.reset();
     }
     m_picker->pointAt(pos);
+}
+
+void CaptureSession::closeMenu()
+{
+    m_delayAction->setChecked(false);
+    closeTool();
 }
 
 void CaptureSession::closeTool()
@@ -281,7 +352,7 @@ void CaptureSession::closeTool()
 
 const CaptureMoment &CaptureSession::keepMoment()
 {
-    closeTool();
+    closeMenu();
     CaptureMoment &moment = m_moments[m_shown];
     moment.screens.clear();
     for (const auto &overlay : m_overlays)
@@ -343,7 +414,7 @@ void CaptureSession::setScrolling(bool scrolling)
         overlay->activateWindow();
         return;
     }
-    closeTool();
+    closeMenu();
     if (!m_scroll) {
         m_scroll = std::make_unique<ScrollCapture>(overlay->geometry(), overlay->selection(), overlay->imageScale(),
                                                    m_horizontalAction->isChecked() ? Qt::Horizontal : Qt::Vertical,
@@ -375,7 +446,7 @@ void CaptureSession::setRecording(bool recording)
         return;
     }
     m_scrollAction->setChecked(false);
-    closeTool();
+    closeMenu();
     m_recorder = std::make_unique<ScreenRecorder>(overlay->geometry(), overlay->selection(), overlay->imageScale(),
                                                   m_recordAction, m_leaveAction);
     connect(m_recorder.get(), &ScreenRecorder::finished, this, &CaptureSession::finish);
@@ -474,6 +545,8 @@ void CaptureSession::fadeOut()
     }
     if (m_recorder)
         m_recorder->hide();
+    if (m_countdown)
+        m_countdown->stop();
     windows.removeIf([](const QWidget *window) { return !window->isVisible() || !window->isEnabled(); });
     if (windows.isEmpty())
         return;

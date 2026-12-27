@@ -29,6 +29,7 @@ const Command &fullScreenCommand();
 const Command &pinCopiedCommand();
 const Command &longCaptureCommand();
 const Command &recordCommand();
+const Command &delayedCaptureCommand();
 const Command &pinCommand();
 const Command &extractTextCommand();
 const Command &saveCommand();

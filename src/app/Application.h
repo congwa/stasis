@@ -45,6 +45,8 @@ private:
     void restart();
     // 正在录屏时停下来保存，存好以后以 exitCode 结束程序。没有在录时什么也不做，返回 false。
     bool exitAfterRecording(int exitCode);
+    // 不检查现在能不能截图。
+    void captureScreens(const std::function<void(CaptureSession *)> &start);
     void pinCopied();
     void openSettings();
     // 启动以后先完成第一次截图才需要的初始化，不显示任何窗口。

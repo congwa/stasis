@@ -11,9 +11,11 @@
 #include <vector>
 
 class QAction;
+class QActionGroup;
 
 namespace stasis {
 
+class Countdown;
 class Magnifier;
 class ScreenRecorder;
 class ScrollCapture;
@@ -36,6 +38,8 @@ public:
     void start();
     // 同上，已经选中鼠标所在的整块屏幕。
     void startFullScreen();
+    // 同上，已经选中 delayEnded() 给出的区域。那块屏幕已经断开时没有选区。
+    void startWith(const QRect &screen, const QRect &selection);
     // 正在录屏时停下来保存，存好以后发出 finished()。返回有没有在录，包括已经停下、还没有存好的。
     bool keepRecording();
 
@@ -44,6 +48,9 @@ signals:
     void finished();
     // 在 finished() 之后，截图界面已经从屏幕上消失，可以销毁这个对象。
     void closed();
+    // 倒数完了，要重新截屏，再用 startWith() 开始新的截图。之后没有别的信号，可以销毁这个对象。
+    // screen 是显示器在全局坐标系里的位置，selection 从显示器的左上角算起。
+    void delayEnded(const QRect &screen, const QRect &selection);
     // 开始录屏、暂停、继续，或者不再录了。
     void recordingChanged(RecordingState state);
 
@@ -53,10 +60,16 @@ private:
     CaptureOverlay *overlayAt(const QPoint &pos) const;
     // 还没有选区时，选中 overlay 上的 selection。
     void select(CaptureOverlay *overlay, const QRect &selection);
+    // 延时截图的二级菜单，格式见 CaptureToolbar。
+    QList<QList<QAction *>> createDelayMenu();
+    // 收起截图界面，倒数完了重新截下选区。
+    void startCountdown();
     void updateActions();
     // 后退一步：有选区时放弃它，回到识别窗口的阶段，否则退出截图。pos 是鼠标在屏幕上的位置。
     // 选区里有标注或长图时不放弃，正在滚动的只停下来。
     void goBack(const QPoint &pos);
+    // 收起工具栏下面的二级菜单，不管是标注工具的还是延时截图的。
+    void closeMenu();
     void closeTool();
     // 显示的是现在的画面，不是以前的截图。
     bool isCurrent() const { return m_shown == m_moments.size() - 1; }
@@ -99,11 +112,16 @@ private:
     QAction *m_horizontalAction = nullptr;
     // 勾选表示在录屏的界面里。
     QAction *m_recordAction = nullptr;
+    QAction *m_delayAction = nullptr;
+    // 延时截图等几秒。
+    QActionGroup *m_delays = nullptr;
     QAction *m_leaveAction = nullptr;
     // 开始过长截图以后才有。
     std::unique_ptr<ScrollCapture> m_scroll;
     // 在录屏的界面里才有。
     std::unique_ptr<ScreenRecorder> m_recorder;
+    // 开始延时截图以后才有。
+    std::unique_ptr<Countdown> m_countdown;
     CaptureHistory &m_history;
     // 可以来回切换的截图，从旧到新，最后一个是现在的画面。正在显示的那个，离开时才更新。
     QList<CaptureMoment> m_moments;
