@@ -4,6 +4,10 @@
 #include <QRect>
 #include <QString>
 
+#ifdef Q_OS_MACOS
+#include <optional>
+#endif
+
 class QImage;
 
 namespace stasis::ocr {
@@ -28,5 +32,11 @@ QList<Segment> recognizeSegments(const QImage &image);
 
 // 同一行的文字用空格隔开，行按从上到下的顺序，没有文字时返回空字符串。
 QString recognizeText(const QImage &image);
+
+#ifdef Q_OS_MACOS
+// 识别时占用几百 MB 到近 2 GB 内存，macOS 把释放的大块内存一直留在程序里，只有进程结束才收回，所以每次识别都启动
+// 一个单独的进程。main() 一开始就要调用：是用来识别的进程时，在这里识别完，返回退出码；平常启动时返回空的。
+std::optional<int> runRecognizer(int argc, char **argv);
+#endif
 
 } // namespace stasis::ocr

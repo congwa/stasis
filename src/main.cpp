@@ -1,4 +1,5 @@
 #include "app/Application.h"
+#include "ocr/TextRecognizer.h"
 #include "platform/Relaunch.h"
 #include "platform/UpdateInstaller.h"
 
@@ -7,6 +8,10 @@
 
 int main(int argc, char *argv[])
 {
+#ifdef Q_OS_MACOS
+    if (const std::optional<int> exitCode = stasis::ocr::runRecognizer(argc, argv))
+        return *exitCode;
+#endif
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("Stasis"));
     QApplication::setOrganizationName(QStringLiteral("Stasis"));

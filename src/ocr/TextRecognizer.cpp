@@ -16,6 +16,16 @@
 #include <array>
 #include <vector>
 
+#ifdef Q_OS_MACOS
+#include <QCoreApplication>
+#include <QDataStream>
+#include <QFile>
+#include <QProcess>
+
+#include <cstdio>
+#include <stdexcept>
+#endif
+
 // 用 PaddleOCR 的 PP-OCRv6 small 模型：先用检测模型找出每行文字的位置，再用识别模型逐行识别。
 // medium 模型识别屏幕截图没有更准，却要三倍以上的时间。macOS 自带的识别会漏掉并排的整栏文字，长图里大部分认不出。
 // 图片的处理方法和下面的参数来自模型自带的 inference.yml，以及 PaddleX 里对应的实现。
@@ -238,14 +248,14 @@ QRect Segment::rangeBox(qsizetype from, qsizetype to) const
     return {box.x() + left, box.y(), right - left, box.height()};
 }
 
-QList<Segment> recognizeSegments(const QImage &image)
+static QList<Segment> recognizeInThisProcess(const QImage &image)
 {
     QImage source = image.convertToFormat(QImage::Format_RGB32);
     // 后面都按图片自己的像素计算。Retina 截图也不缩小，缩小一半时，终端里成列的小字识别率从 97% 降到 85%。
     source.setDevicePixelRatio(1);
     // Windows 的官方版本默认把使用数据发给微软。创建 Env 时就会发送，要在那之前关掉。这个函数不使用参数。
     Ort::ThrowOnError(Ort::GetApi().DisableTelemetryEvents(nullptr));
-    // 每次识别都重新加载模型，只要 35 毫秒，用完就释放识别时占用的几百 MB 内存。
+    // 每次识别都重新加载模型，只要 35 毫秒，不用一直占着几百 MB 内存。
     const Ort::Env env;
     Ort::Session detection = openModel(env, QStringLiteral("/models/detection.onnx"), Ort::SessionOptions());
     QList<Segment> segments = detectSegments(detection, source);
@@ -264,6 +274,68 @@ QList<Segment> recognizeSegments(const QImage &image)
     segments.removeIf([](const Segment &segment) { return segment.text.trimmed().isEmpty(); });
     return segments;
 }
+
+#ifdef Q_OS_MACOS
+// 第一个参数是它时，这个进程只用来识别文字，后面是图片的宽和高。图片的像素从标准输入读，结果写到标准输出。
+constexpr QLatin1StringView kRecognizerOption("--recognize-text");
+
+static QDataStream &operator<<(QDataStream &stream, const Segment &segment)
+{
+    return stream << segment.box << segment.text << segment.centers << segment.confidence;
+}
+
+static QDataStream &operator>>(QDataStream &stream, Segment &segment)
+{
+    return stream >> segment.box >> segment.text >> segment.centers >> segment.confidence;
+}
+
+QList<Segment> recognizeSegments(const QImage &image)
+{
+    const QImage source = image.convertToFormat(QImage::Format_RGB32);
+    QProcess process;
+    process.start(QCoreApplication::applicationFilePath(),
+                  {kRecognizerOption, QString::number(source.width()), QString::number(source.height())});
+    // 一行一行地送。一次送整张图片时，QProcess 会先复制一份，这份内存也会留在程序里。
+    for (int y = 0; y < source.height(); ++y) {
+        process.write(reinterpret_cast<const char *>(source.constScanLine(y)), source.bytesPerLine());
+        process.waitForBytesWritten(-1);
+    }
+    process.closeWriteChannel();
+    process.waitForFinished(-1);
+
+    QDataStream output(process.readAllStandardOutput());
+    QList<Segment> segments;
+    output >> segments;
+    // 没能启动、内存不够或者中途退出时，读不到完整的结果。
+    if (output.status() != QDataStream::Ok)
+        throw std::runtime_error("text recognizer failed");
+    return segments;
+}
+
+std::optional<int> runRecognizer(int argc, char **argv)
+{
+    if (argc != 4 || argv[1] != kRecognizerOption)
+        return {};
+    QImage image(QByteArrayView(argv[2]).toInt(), QByteArrayView(argv[3]).toInt(), QImage::Format_RGB32);
+    // QFile 从管道里读到一部分就会返回，fread 会等到读满。
+    std::fread(image.bits(), 1, image.sizeInBytes(), stdin);
+    try {
+        const QList<Segment> segments = recognizeInThisProcess(image);
+        QFile file;
+        (void)file.open(stdout, QFile::WriteOnly);
+        QDataStream output(&file);
+        output << segments;
+    } catch (const std::exception &) {
+        return 1;
+    }
+    return 0;
+}
+#else
+QList<Segment> recognizeSegments(const QImage &image)
+{
+    return recognizeInThisProcess(image);
+}
+#endif
 
 QString recognizeText(const QImage &image)
 {

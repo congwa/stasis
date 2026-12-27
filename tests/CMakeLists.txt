@@ -30,21 +30,25 @@ if(WIN32)
 endif()
 
 # 每个测试类单独运行和计时，同时运行几个由 CMakePresets.json 决定。
+set(profiles "${CMAKE_CURRENT_BINARY_DIR}/profiles")
 foreach(source ${test_sources})
     cmake_path(GET source STEM test)
-    set(profile "${CMAKE_CURRENT_BINARY_DIR}/${test}.profraw")
-    list(APPEND profiles "${profile}")
     add_test(NAME e2e_${test} COMMAND StasisE2E ${test})
     set_tests_properties(e2e_${test} PROPERTIES
         TIMEOUT 120
-        ENVIRONMENT "LLVM_PROFILE_FILE=${profile}"
+        # 识别文字时会启动另外的进程，%p 是进程的编号，每个进程各写一份。
+        ENVIRONMENT "LLVM_PROFILE_FILE=${profiles}/${test}-%p.profraw"
         ENVIRONMENT_MODIFICATION "$<$<PLATFORM_ID:Windows>:PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>>"
+        FIXTURES_REQUIRED empty_profiles
         FIXTURES_SETUP profile
     )
 endforeach()
 if(APPLE)
+    # 每次的文件名都不同，先删掉上一次的，否则会算上旧的记录。
+    add_test(NAME empty_profiles COMMAND "${CMAKE_COMMAND}" -E rm -rf "${profiles}")
+    set_tests_properties(empty_profiles PROPERTIES FIXTURES_SETUP empty_profiles)
     add_test(NAME coverage COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/coverage.py"
-        --profiles ${profiles}
+        --profiles "${profiles}"
         --libraries "$<TARGET_FILE:StasisCore>" "$<TARGET_FILE:StasisAnnotation>"
     )
     set_tests_properties(coverage PROPERTIES FIXTURES_REQUIRED profile)

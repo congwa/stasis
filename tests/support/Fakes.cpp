@@ -17,6 +17,16 @@
 #include <memory>
 #include <new>
 
+#ifdef Q_OS_WIN
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+// 要放在 windows.h 后面。
+#include <psapi.h>
+#else
+#include <mach/mach.h>
+#endif
+
 // 整个测试程序都用它们申请和释放内存，包括被测试的代码。
 void *operator new(std::size_t size)
 {
@@ -35,6 +45,29 @@ void operator delete(void *memory) noexcept
 void operator delete(void *memory, std::size_t) noexcept
 {
     std::free(memory);
+}
+
+void setMemoryFull(bool full)
+{
+    memoryFull = full;
+    if (full)
+        qputenv(kMemoryFull, "1");
+    else
+        qunsetenv(kMemoryFull);
+}
+
+int usedMemory()
+{
+#ifdef Q_OS_WIN
+    PROCESS_MEMORY_COUNTERS_EX info{};
+    GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&info), sizeof(info));
+    return int(info.PrivateUsage >> 20);
+#else
+    task_vm_info_data_t info{};
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&info), &count);
+    return int(info.phys_footprint >> 20);
+#endif
 }
 
 namespace stasis::platform {

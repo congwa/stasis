@@ -293,9 +293,9 @@ void SmartMosaicTest::failedSmartMosaicCanBeRetried()
     const QImage blank = exported();
     QVERIFY(openTool(toolSpec(Tool::Mosaic)));
     variantButtons()[1]->click();
-    memoryFull = true;
+    setMemoryFull(true);
     runSmartMosaic();
-    memoryFull = false;
+    setMemoryFull(false);
     QCOMPARE(smartMosaicStatus(), "没能识别文字，请手动打码");
     QCOMPARE(difference(exported(), blank), "");
     runSmartMosaic();

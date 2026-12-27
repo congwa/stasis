@@ -230,8 +230,14 @@ inline bool accessSettingsOpened = false;
 inline QImage writtenAvif;
 // 写 AVIF 时磁盘满了，只写进去一部分。
 inline bool diskFull = false;
-// 内存不足，申请不到大块的内存。
+// 内存不足，申请不到大块的内存。用 setMemoryFull() 修改。
 inline std::atomic<bool> memoryFull = false;
+// 有这个环境变量时，用来识别文字的进程也内存不足。
+inline constexpr const char *kMemoryFull = "STASIS_E2E_MEMORY_FULL";
+void setMemoryFull(bool full);
+
+// 测试程序现在占用的内存，和活动监视器、任务管理器里显示的一样，单位是 MB。
+int usedMemory();
 
 // 开机时会不会自动启动。
 inline platform::LoginItem loginItemState = platform::LoginItem::Off;

@@ -288,10 +288,10 @@ void CoveredTextTest::failedReadingKeepsMosaic()
     openWithSelection(denseFrame());
     const QImage blank = exported();
     openPixels();
-    memoryFull = true;
+    setMemoryFull(true);
     drag(m_overlay, {120, 120}, {590, 320});
     const QImage covered = exported();
-    memoryFull = false;
+    setMemoryFull(false);
     QVERIFY(partOf(covered, kText) != partOf(blank, kText));
     QVERIFY(unevenness(covered) > kRandom);
     QCOMPARE(difference(exported(), covered), "");

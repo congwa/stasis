@@ -200,10 +200,10 @@ void OutputTest::failedTextCopyIsReported()
         dialog->close();
     }});
     QSignalSpy finished(m_session.get(), &CaptureSession::finished);
-    memoryFull = true;
+    setMemoryFull(true);
     clickButton(toolbar(), "OCR 提取文字");
     QVERIFY(finished.wait());
-    memoryFull = false;
+    setMemoryFull(false);
     QCOMPARE(warning, "没能识别文字");
     QCOMPARE(QGuiApplication::clipboard()->text(), "原来的内容");
 }

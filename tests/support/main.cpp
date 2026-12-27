@@ -1,5 +1,7 @@
 #include "support/Fixture.h"
 
+#include "ocr/TextRecognizer.h"
+
 #include <QApplication>
 
 #ifdef Q_OS_WIN
@@ -10,6 +12,12 @@
 
 int main(int argc, char **argv)
 {
+#ifdef Q_OS_MACOS
+    // 识别文字时启动的也是这个程序。
+    memoryFull = qEnvironmentVariableIsSet(kMemoryFull);
+    if (const std::optional<int> exitCode = ocr::runRecognizer(argc, argv))
+        return *exitCode;
+#endif
     qputenv("QT_QPA_PLATFORM", "offscreen");
 #ifdef Q_OS_WIN
     // 没有窗口的程序会被 Windows 11 当成后台程序降速，这里要求按正常速度运行。
