@@ -54,7 +54,7 @@ struct ToolSpec {
     QList<QColor> presetColors = ui::kPresetColorsWithBlackAndWhite;
 };
 
-// 所有工具的说明，顺序和工具栏一致。
+// 所有工具的说明，顺序和默认的工具栏一致。
 const QList<ToolSpec> &toolSpecs();
 const ToolSpec &toolSpec(Tool tool);
 

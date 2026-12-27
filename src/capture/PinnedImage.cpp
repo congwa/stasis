@@ -80,7 +80,8 @@ PinnedImage::PinnedImage(const QImage &image, const QPoint &topLeft, const QRect
     m_finishAction->setShortcuts(kConfirmKeys + kLeaveKeys);
     showShortcutInToolTip(m_finishAction);
     connect(m_finishAction, &QAction::triggered, this, &PinnedImage::finish);
-    setToolbarItems({{}, {m_finishAction}});
+    setToolbarItems(m_tools->toolbarItems()
+                    + QList<QList<QAction *>>{{}, {m_undoAction}, {m_redoAction}, {}, {m_finishAction}});
     setAnnotating(false);
 
     const QSizeF natural = naturalSize();

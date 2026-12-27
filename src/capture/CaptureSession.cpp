@@ -11,6 +11,7 @@
 #include "capture/Shortcuts.h"
 #include "capture/TargetPicker.h"
 #include "capture/ToolState.h"
+#include "capture/ToolbarLayout.h"
 #include "ocr/TextRecognizer.h"
 #include "output/ImageOutput.h"
 #include "platform/OutsideClicks.h"
@@ -29,6 +30,7 @@
 #include <QtConcurrentRun>
 
 #include <algorithm>
+#include <utility>
 
 namespace stasis {
 
@@ -63,7 +65,8 @@ CaptureSession::CaptureSession(const QList<platform::ScreenFrame> &frames, const
     m_picker = new TargetPicker(screens, this);
     m_picker->setWindows(windows);
 
-    m_leaveAction = new QAction(ui::createIcon(QStringLiteral(":/icons/close.svg")), tr("退出截图"), this);
+    m_leaveAction = new QAction(ui::createIcon(leaveButton().icon), leaveButton().name, this);
+    m_leaveAction->setObjectName(leaveButton().id);
     m_leaveAction->setShortcuts(kLeaveKeys);
     showShortcutInToolTip(m_leaveAction);
     connect(m_leaveAction, &QAction::triggered, this, &CaptureSession::finish);
@@ -133,11 +136,21 @@ CaptureSession::CaptureSession(const QList<platform::ScreenFrame> &frames, const
     connect(m_horizontalAction, &QAction::toggled, this,
             [this](bool checked) { m_scroll->setDirection(checked ? Qt::Horizontal : Qt::Vertical); });
 
-    const QList<QList<QAction *>> toolbarItems{
-        {},           {m_scrollAction}, {m_recordAction}, {m_delayAction}, {}, {m_leaveAction}, {m_pinAction},
-        {textAction}, {saveAction},     {m_copyAction},
-    };
-    m_scrollToolbarItems = m_tools->toolbarItems() + toolbarItems;
+    const QList<QAction *> sessionActions = m_selectionActions + QList{m_leaveAction};
+    QList<QList<QAction *>> buttons;
+    for (QAction *action : sessionActions)
+        buttons.append({action});
+    QList<QList<QAction *>> scrollItems = arrangeToolbar(m_tools->toolbarItems() + buttons);
+    // 滚动时要能停下来和换方向，没有放进工具栏时也显示。
+    if (!scrollItems.contains({m_scrollAction}))
+        scrollItems = QList<QList<QAction *>>{{m_scrollAction}, {}} + scrollItems;
+    // 滚动时没有撤销和重做，它们空出来的地方不留多余的分隔线。
+    for (const QList<QAction *> &item : std::as_const(scrollItems)) {
+        if (!item.isEmpty() || (!m_scrollToolbarItems.isEmpty() && !m_scrollToolbarItems.last().isEmpty()))
+            m_scrollToolbarItems.append(item);
+    }
+    if (m_scrollToolbarItems.last().isEmpty())
+        m_scrollToolbarItems.removeLast();
     const auto afterScroll = m_scrollToolbarItems.indexOf({m_scrollAction}) + 1;
     m_scrollToolbarItems.insert(afterScroll, {m_horizontalAction});
     m_scrollToolbarItems.insert(afterScroll, {verticalAction});
@@ -147,12 +160,11 @@ CaptureSession::CaptureSession(const QList<platform::ScreenFrame> &frames, const
     }
     const QList<QList<QAction *>> delayMenu = createDelayMenu();
     for (const platform::ScreenFrame &frame : frames) {
-        auto &overlay =
-            m_overlays.emplace_back(std::make_unique<CaptureOverlay>(frame, toolbarItems, m_tools, m_picker));
+        auto &overlay = m_overlays.emplace_back(std::make_unique<CaptureOverlay>(frame, buttons, m_tools, m_picker));
         CaptureOverlay *current = overlay.get();
         current->setDelayMenu(m_delayAction, delayMenu);
-        current->addActions(steps);
-        current->addActions({m_restoreAction, m_pointerAction});
+        // 没有放进工具栏的，快捷键也能用。
+        current->addActions(sessionActions + steps + QList{m_restoreAction, m_pointerAction});
         connect(current, &CaptureOverlay::selectionStarted, this, [this, current] {
             for (const auto &other : m_overlays) {
                 if (other.get() != current)
@@ -418,7 +430,8 @@ void CaptureSession::setScrolling(bool scrolling)
     if (!m_scroll) {
         m_scroll = std::make_unique<ScrollCapture>(overlay->geometry(), overlay->selection(), overlay->imageScale(),
                                                    m_horizontalAction->isChecked() ? Qt::Horizontal : Qt::Vertical,
-                                                   m_scrollToolbarItems);
+                                                   m_scrollToolbarItems,
+                                                   m_tools->actions() + m_selectionActions + QList{m_leaveAction});
         connect(m_scroll.get(), &ScrollCapture::pinRequested, m_pinAction, &QAction::trigger);
         connect(m_scroll.get(), &ScrollCapture::backRequested, this, [this](const QPoint &pos) {
             // 滚动时右键点的是下面的程序，它可能在前台，还会弹出自己的菜单。

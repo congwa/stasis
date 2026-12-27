@@ -7,8 +7,10 @@
 #include "settings/GeneralPage.h"
 #include "settings/Icon.h"
 #include "settings/MosaicPage.h"
+#include "settings/PageLayout.h"
 #include "settings/RecordingPage.h"
 #include "settings/ShortcutsPage.h"
+#include "settings/ToolbarPage.h"
 #include "settings/UpdatePage.h"
 #include "ui/Colors.h"
 
@@ -27,7 +29,6 @@ namespace stasis::settings {
 namespace {
 
 constexpr int kMenuWidth = 160;
-constexpr int kPageWidth = 460;
 constexpr int kMinHeight = 320;
 constexpr int kMenuMargin = 10;
 constexpr int kMenuItemHeight = 32;
@@ -87,6 +88,8 @@ SettingsWindow::SettingsWindow(GlobalShortcuts *globalShortcuts, CaptureHistory 
     pages->addWidget(new ShortcutsPage(globalShortcuts));
     new QListWidgetItem(QIcon(QStringLiteral(":/icons/capture.svg")), tr("截图"), menu);
     pages->addWidget(new CapturePage(history));
+    new QListWidgetItem(QIcon(QStringLiteral(":/icons/toolbar.svg")), tr("工具栏"), menu);
+    pages->addWidget(new ToolbarPage);
     new QListWidgetItem(QIcon(QStringLiteral(":/icons/smart-mosaic.svg")), tr("智能打码"), menu);
     pages->addWidget(new MosaicPage);
     new QListWidgetItem(QIcon(QStringLiteral(":/icons/record.svg")), tr("录屏"), menu);

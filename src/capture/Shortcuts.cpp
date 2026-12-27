@@ -265,6 +265,7 @@ QString Shortcuts::useOf(const QKeySequence &shortcut, const Command &command) c
 QAction *Shortcuts::createAction(const Command &command, QObject *parent, const QList<QKeySequence> &fixed) const
 {
     auto *action = new QAction(ui::createIcon(command.icon), command.name, parent);
+    action->setObjectName(command.settingsKey);
     // 一直按着时只执行一次，否则工具会反复打开又收起。
     action->setAutoRepeat(false);
     const auto update = [this, action, command, fixed] {

@@ -42,7 +42,7 @@ protected:
     // image 的缩放比例就是所在显示器的。windowType 是窗口的类型，窗口总是没有边框，显示在其他窗口上面。
     AnnotationView(const QImage &image, ToolState *tools, Qt::WindowFlags windowType);
 
-    // 工具栏依次是标注工具、撤销和重做、items。items 的格式见 CaptureToolbar，这些动作的快捷键在这个窗口里始终可用。
+    // 工具栏显示 items，格式见 CaptureToolbar。标注工具、撤销和重做没有显示时，快捷键在这个窗口里也能用。
     // 只在构造时调用一次。
     void setToolbarItems(const QList<QList<QAction *>> &items);
 
@@ -136,6 +136,8 @@ protected:
     ToolState *m_tools = nullptr;
     CaptureToolbar *m_toolbar = nullptr;
     PropertyBar *m_propertyBar = nullptr;
+    QAction *m_undoAction = nullptr;
+    QAction *m_redoAction = nullptr;
     // 按下鼠标时在画布上的位置。
     QPointF m_pressPos;
     ui::WheelSteps m_wheel;
@@ -189,8 +191,6 @@ private:
     QColorTransform m_toDisplay;
     // 编辑文字的输入框。它用着标注里的文档，所以要先于 m_annotations 销毁。
     std::unique_ptr<ui::TextEditor> m_editor;
-    QAction *m_undoAction = nullptr;
-    QAction *m_redoAction = nullptr;
     // 正在识别像素马赛克盖住的文字。
     QFuture<QList<CoveredText>> m_reading;
     // 运行时，样式接着变算同一步。

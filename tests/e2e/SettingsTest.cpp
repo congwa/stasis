@@ -266,7 +266,7 @@ void SettingsTest::settingsAreGrouped()
 {
     openSettings();
     const auto *menu = m_settings->findChild<QListWidget *>();
-    QCOMPARE(menu->count(), 8);
+    QCOMPARE(menu->count(), 9);
     QCOMPARE(menu->currentItem()->text(), "快捷键");
     QVERIFY(menu->mapTo(m_settings.get(), menu->rect().topRight()).x()
             < shortcutRow("截图")->mapTo(m_settings.get(), QPoint()).x());

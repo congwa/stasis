@@ -118,7 +118,7 @@ private:
 };
 
 ScrollCapture::ScrollCapture(const QRect &screen, const QRect &selection, qreal scale, Qt::Orientation direction,
-                             const QList<QList<QAction *>> &toolbarItems)
+                             const QList<QList<QAction *>> &toolbarItems, const QList<QAction *> &shortcuts)
     : m_screen(screen)
     , m_selection(selection)
     , m_scale(scale)
@@ -139,6 +139,7 @@ ScrollCapture::ScrollCapture(const QRect &screen, const QRect &selection, qreal 
     };
     m_startHandle = createHandle(QStringLiteral("scrollStart"), true);
     m_endHandle = createHandle(QStringLiteral("scrollEnd"), false);
+    m_toolbarWindow->addActions(shortcuts);
     MouseKeys::enableIn(m_toolbarWindow.get());
 }
 

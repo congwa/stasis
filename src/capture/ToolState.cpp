@@ -4,6 +4,7 @@
 #include "annotation/NumberAnnotation.h"
 #include "annotation/TextAnnotation.h"
 #include "capture/Shortcuts.h"
+#include "capture/ToolbarLayout.h"
 
 #include <QAction>
 #include <QActionGroup>
@@ -154,15 +155,18 @@ void ToolState::setEnabled(bool enabled)
 
 QList<QList<QAction *>> ToolState::toolbarItems() const
 {
-    return {
-        {action(Tool::Arrow), action(Tool::Line)},
-        {action(Tool::Rectangle), action(Tool::Ellipse), action(Tool::Spotlight)},
-        {action(Tool::Text)},
-        {action(Tool::Number)},
-        {action(Tool::Pen)},
-        {action(Tool::Highlighter)},
-        {action(Tool::Mosaic)},
-    };
+    QList<QList<QAction *>> items;
+    for (const QList<Tool> &group : toolGroups()) {
+        QList<QAction *> &item = items.emplaceBack();
+        for (const Tool tool : group)
+            item.append(action(tool));
+    }
+    return items;
+}
+
+QList<QAction *> ToolState::actions() const
+{
+    return m_actionGroup->actions();
 }
 
 void ToolState::setStyle(const annotation::Style &style)

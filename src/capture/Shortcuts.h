@@ -39,7 +39,7 @@ const Command &pointerCommand();
 Command toolCommand(const ToolSpec &spec);
 // 不在工具栏上，用全局快捷键执行的功能。
 QList<Command> globalCommands();
-// 选好区域以后的全部功能，顺序和工具栏一致。显示鼠标指针不在工具栏上，排在最后，框选前也能用。
+// 选好区域以后的全部功能，顺序和默认的工具栏一致。显示鼠标指针不在工具栏上，排在最后，框选前也能用。
 QList<Command> toolCommands();
 QList<Command> outputCommands();
 
@@ -76,7 +76,7 @@ public:
     QString useOf(const QKeySequence &shortcut, const Command &command) const;
 
     // 新建执行 command 的动作，名称、图标和快捷键都按 command 设置，用户改了快捷键以后跟着变。
-    // fixed 是另外几个固定的快捷键。
+    // objectName 是 command 的 settingsKey。fixed 是另外几个固定的快捷键。
     QAction *createAction(const Command &command, QObject *parent, const QList<QKeySequence> &fixed = {}) const;
 
 signals:

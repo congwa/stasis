@@ -43,9 +43,9 @@ class ScrollCapture : public QObject {
 
 public:
     // screen 是显示器在全局坐标系里的位置，selection 从显示器的左上角算起，scale 是屏幕的缩放比例。
-    // toolbarItems 见 CaptureToolbar。
+    // toolbarItems 见 CaptureToolbar。shortcuts 是滚动时能用快捷键执行的动作，不管有没有显示在工具栏里。
     ScrollCapture(const QRect &screen, const QRect &selection, qreal scale, Qt::Orientation direction,
-                  const QList<QList<QAction *>> &toolbarItems);
+                  const QList<QList<QAction *>> &toolbarItems, const QList<QAction *> &shortcuts);
     ~ScrollCapture() override;
 
     // 显示窗口，开始或接着截取。

@@ -8,6 +8,7 @@
 #include "capture/ScrollStitcher.h"
 #include "capture/TargetPicker.h"
 #include "capture/ToolState.h"
+#include "capture/ToolbarLayout.h"
 
 #include <QColorSpace>
 #include <QFontMetrics>
@@ -68,7 +69,7 @@ platform::ImagePatch trimmed(const platform::ImagePatch &patch, const QImage &sc
 
 } // namespace
 
-CaptureOverlay::CaptureOverlay(const platform::ScreenFrame &frame, const QList<QList<QAction *>> &toolbarItems,
+CaptureOverlay::CaptureOverlay(const platform::ScreenFrame &frame, const QList<QList<QAction *>> &buttons,
                                ToolState *tools, TargetPicker *picker)
     : AnnotationView(frame.image, tools, Qt::Window | Qt::NoDropShadowWindowHint)
     , m_desktop(platform::placeOnDesktop(frame))
@@ -82,7 +83,8 @@ CaptureOverlay::CaptureOverlay(const platform::ScreenFrame &frame, const QList<Q
     // 固定尺寸，否则在屏幕边缘按下鼠标时，macOS 会缩放这个窗口。
     setFixedSize(frame.geometry.size());
     move(frame.geometry.topLeft());
-    setToolbarItems(toolbarItems);
+    setToolbarItems(
+        arrangeToolbar(tools->toolbarItems() + QList<QList<QAction *>>{{m_undoAction}, {m_redoAction}} + buttons));
 
     m_labelFont = font();
     m_labelFont.setPixelSize(12);

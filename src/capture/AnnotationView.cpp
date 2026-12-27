@@ -10,6 +10,7 @@
 #include "capture/PropertyBar.h"
 #include "capture/Shortcuts.h"
 #include "capture/ToolState.h"
+#include "capture/ToolbarLayout.h"
 #include "platform/Windowing.h"
 #include "ui/Colors.h"
 #include "ui/Icon.h"
@@ -66,15 +67,16 @@ AnnotationView::AnnotationView(const QImage &image, ToolState *tools, Qt::Window
     connect(deleteAction, &QAction::triggered, this, &AnnotationView::deleteSelectedAnnotation);
     addAction(deleteAction);
 
-    const auto createAction = [this](const QString &icon, const QString &text, QKeySequence::StandardKey shortcut) {
-        auto *action = new QAction(ui::createIcon(icon), text, this);
+    const auto createAction = [this](const ToolbarButton &button, QKeySequence::StandardKey shortcut) {
+        auto *action = new QAction(ui::createIcon(button.icon), button.name, this);
+        action->setObjectName(button.id);
         action->setShortcuts(shortcut);
         showShortcutInToolTip(action);
         action->setEnabled(false);
         return action;
     };
-    m_undoAction = createAction(QStringLiteral(":/icons/undo.svg"), tr("撤销"), QKeySequence::Undo);
-    m_redoAction = createAction(QStringLiteral(":/icons/redo.svg"), tr("重做"), QKeySequence::Redo);
+    m_undoAction = createAction(undoButton(), QKeySequence::Undo);
+    m_redoAction = createAction(redoButton(), QKeySequence::Redo);
     connect(m_undoAction, &QAction::triggered, this, &AnnotationView::undo);
     connect(m_redoAction, &QAction::triggered, this, &AnnotationView::redo);
 
@@ -121,11 +123,11 @@ AnnotationView::~AnnotationView() = default;
 
 void AnnotationView::setToolbarItems(const QList<QList<QAction *>> &items)
 {
-    const QList<QList<QAction *>> all =
-        m_tools->toolbarItems() + QList<QList<QAction *>>{{}, {m_undoAction}, {m_redoAction}} + items;
-    for (const QList<QAction *> &item : all)
+    addActions(m_tools->actions());
+    addActions({m_undoAction, m_redoAction});
+    for (const QList<QAction *> &item : items)
         addActions(item);
-    m_toolbar = new CaptureToolbar(all, this);
+    m_toolbar = new CaptureToolbar(items, this);
     m_toolbar->hide();
 }
 

@@ -6,7 +6,7 @@
 #include <QFontDatabase>
 #include <QSignalSpy>
 
-// 延时截图：选好区域，在工具栏里选等几秒，倒数以后再截那里的画面。
+// 延时截图：选好区域，按快捷键后选等几秒，倒数以后再截那里的画面。
 class DelayedCaptureTest : public Fixture {
     Q_OBJECT
 
@@ -31,10 +31,12 @@ private:
         auto *menu = m_view->findChild<CaptureToolbar *>("delayMenu");
         return menu->isVisible() ? menu : nullptr;
     }
+    // 打开或收起选秒数的二级菜单。默认的工具栏里没有它的按钮。
+    void toggleDelayMenu() const { QTest::keyClick(m_view, Qt::Key_T); }
     // 从选好区域的截图界面开始倒数。鼠标留在“开始”上，和用户点它时一样。
     void startCountdown(const QString &seconds = "5 秒") const
     {
-        clickButton(toolbar(), "延时截图");
+        toggleDelayMenu();
         QVERIFY(delayMenu());
         clickButton(delayMenu(), seconds);
         pointAt(buttonIn(delayMenu(), "开始"));
@@ -96,7 +98,7 @@ void DelayedCaptureTest::secondsCanBeChosen()
         }
         return names.join(' ');
     };
-    QTest::keyClick(m_overlay, Qt::Key_T);
+    toggleDelayMenu();
     QVERIFY(delayMenu());
     QCOMPARE(chosen(), "5 秒");
     for (const int seconds : {3, 10, 30}) {
@@ -112,7 +114,7 @@ void DelayedCaptureTest::secondsCanBeChosen()
         QCOMPARE(ended.count(), 1);
         // 下次还是这个时间。
         openWithSelection();
-        clickButton(toolbar(), "延时截图");
+        toggleDelayMenu();
         QCOMPARE(chosen(), name);
     }
 }
@@ -121,7 +123,7 @@ void DelayedCaptureTest::menuTakesTurnsWithTools()
 {
     QVERIFY(!delayMenu());
     QVERIFY(openTool(toolSpec(Tool::Arrow)));
-    clickButton(toolbar(), "延时截图");
+    toggleDelayMenu();
     QVERIFY(delayMenu());
     QVERIFY(!propertyBar()->isVisible());
     QVERIFY(m_overlay->rect().contains(delayMenu()->geometry()));
@@ -135,23 +137,23 @@ void DelayedCaptureTest::menuTakesTurnsWithTools()
     QVERIFY(openTool(toolSpec(Tool::Arrow)));
     QVERIFY(!delayMenu());
     QVERIFY(propertyBar()->isVisible());
-    // 再点一次收起来。
-    clickButton(toolbar(), "延时截图");
+    // 再按一次收起来。
+    toggleDelayMenu();
     QVERIFY(delayMenu());
-    clickButton(toolbar(), "延时截图");
+    toggleDelayMenu();
     QVERIFY(!delayMenu());
     QVERIFY(!propertyBar()->isVisible());
 
     // 从长截图里也能打开。
     startLongCapture(ScrollingPage({5000, 5000}));
-    clickButton(scrollToolbar(), "延时截图");
+    QTest::keyClick(scrollToolbar(), Qt::Key_T);
     QVERIFY(!scrollToolbar());
     QVERIFY(delayMenu());
 }
 
 void DelayedCaptureTest::menuFollowsSelection()
 {
-    clickButton(toolbar(), "延时截图");
+    toggleDelayMenu();
     QTest::mouseClick(m_overlay, Qt::RightButton, {}, kSelection.center());
     QVERIFY(!m_overlay->hasSelection());
     QVERIFY(!delayMenu());

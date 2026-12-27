@@ -32,8 +32,10 @@ public:
     // 能不能用按钮和快捷键打开工具。没有可以画标注的地方时要停用。
     void setEnabled(bool enabled);
 
-    // 全部工具按工具栏里的顺序分组，格式见 CaptureToolbar。截图和贴图的工具栏都用它。
+    // 全部工具的按钮，格式见 CaptureToolbar。截图和贴图的工具栏都用它。
     QList<QList<QAction *>> toolbarItems() const;
+    // 全部工具的动作。
+    QList<QAction *> actions() const;
 
     // 下面这些只在选中了工具时调用，读写的是当前工具的样式。
     const annotation::Style &style() const { return m_styles.at(*m_tool); }

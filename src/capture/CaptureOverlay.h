@@ -64,9 +64,9 @@ public:
         const QImage &screen() const { return longView ? longView->screen : image; }
     };
 
-    // toolbarItems 见 setToolbarItems()。
+    // buttons 是标注工具、撤销和重做以外可以放进工具栏的按钮，见 arrangeToolbar()。
     // tools 是所有截图窗口共用的标注工具状态，picker 是共用的智能窗口识别。
-    CaptureOverlay(const platform::ScreenFrame &frame, const QList<QList<QAction *>> &toolbarItems, ToolState *tools,
+    CaptureOverlay(const platform::ScreenFrame &frame, const QList<QList<QAction *>> &buttons, ToolState *tools,
                    TargetPicker *picker);
     ~CaptureOverlay() override;
 

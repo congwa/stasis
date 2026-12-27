@@ -75,6 +75,9 @@ void AppearanceTest::panelsFollowAppearance()
             button->menu()->close();
             m_view->activateWindow();
         }
+        QTest::keyClick(m_view, Qt::Key_T);
+        QVERIFY(m_view->findChild<CaptureToolbar *>("delayMenu")->isVisible());
+        add("延时截图", m_view->findChild<CaptureToolbar *>("delayMenu"));
         for (const ToolSpec &spec : toolSpecs()) {
             QVERIFY(openTool(spec));
             // 有的样式不能调粗细，滑杆和数值是停用的。
@@ -99,9 +102,6 @@ void AppearanceTest::panelsFollowAppearance()
         add("字体", fontList());
         typeKeys("zzqqzz");
         add("没有匹配的字体", fontList());
-
-        clickButton(toolbar(), "延时截图");
-        add("延时截图", m_view->findChild<CaptureToolbar *>("delayMenu"));
 
         const ScrollingPage page({5000, 5000});
         startLongCapture(page);

@@ -13,6 +13,7 @@ namespace stasis::settings {
 
 // 设置窗口右边各个页面共用的外观。
 
+inline constexpr int kPageWidth = 460;
 inline constexpr int kMargin = 20;
 inline constexpr int kSpacing = 8;
 // 两组内容之间，在 kSpacing 之外再空开的距离。
