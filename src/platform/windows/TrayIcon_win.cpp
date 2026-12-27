@@ -20,6 +20,8 @@ namespace {
 constexpr auto kThemeKey = LR"(Software\Microsoft\Windows\CurrentVersion\Themes\Personalize)";
 // 任务栏的图标在 100% 缩放时是 16 像素，在 400% 时是 64 像素。
 constexpr int kLargestIcon = 64;
+// 图案在 24×24 的画布里占的范围。四周的空白是给 macOS 的菜单栏留的，任务栏的图标要占满才和其他程序的一样大。
+constexpr QRectF kPattern(2.667, 2.667, 18.666, 18.666);
 
 // 任务栏和程序窗口的深浅可以分开设置，Qt 只提供后者。
 bool isTaskbarLight()
@@ -51,15 +53,18 @@ QWinEventNotifier *watchTaskbar(QObject *parent, std::function<void()> changed)
     return notifier;
 }
 
-// 黑色换成白色，其他颜色不变。
-QIcon whiteIcon(const QString &path)
+// 黑色换成在任务栏上看得清的颜色，其他颜色不变。
+QIcon taskbarIcon(const QString &path)
 {
     QByteArray svg = QResource(path).uncompressedData();
-    svg.replace("black", "white");
+    if (!isTaskbarLight())
+        svg.replace("black", "white");
+    QSvgRenderer renderer(svg);
+    renderer.setViewBox(kPattern);
     QPixmap pixmap(kLargestIcon, kLargestIcon);
     pixmap.fill(Qt::transparent);
     QPainter painter(&pixmap);
-    QSvgRenderer(svg).render(&painter);
+    renderer.render(&painter);
     painter.end();
     return pixmap;
 }
@@ -70,7 +75,7 @@ void setTrayIcon(QSystemTrayIcon *tray, const QString &path, bool /*isMask*/)
 {
     static QPointer<QWinEventNotifier> watcher;
     delete watcher;
-    const auto show = [tray, path] { tray->setIcon(isTaskbarLight() ? QIcon(path) : whiteIcon(path)); };
+    const auto show = [tray, path] { tray->setIcon(taskbarIcon(path)); };
     watcher = watchTaskbar(tray, show);
     show();
 }
