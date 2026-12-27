@@ -15,7 +15,7 @@ struct QrCode {
     QString text;
 };
 
-// 找出 image 里的二维码，不联网。可以在任何线程调用。
+// 找出 image 里的二维码。可以在任何线程调用。
 QList<QrCode> findQrCodes(const QImage &image);
 
 } // namespace stasis::ocr
