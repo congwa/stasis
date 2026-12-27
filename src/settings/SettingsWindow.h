@@ -3,6 +3,7 @@
 #include <QWidget>
 
 class QListWidget;
+class QListWidgetItem;
 
 namespace stasis {
 class CaptureHistory;
@@ -31,6 +32,8 @@ protected:
 
 private:
     QListWidget *m_menu = nullptr;
+    // 左边菜单里的“更新”。
+    QListWidgetItem *m_updates = nullptr;
 };
 
 } // namespace stasis::settings

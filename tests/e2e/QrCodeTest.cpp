@@ -2,40 +2,8 @@
 
 #include <QApplication>
 #include <QClipboard>
-#include <QDesktopServices>
 #include <QScrollBar>
 #include <QSignalSpy>
-
-namespace {
-
-// 代替浏览器打开网址。
-class FakeBrowser : public QObject {
-    Q_OBJECT
-
-public:
-    FakeBrowser()
-    {
-        for (const QString &scheme : {"http", "https"})
-            QDesktopServices::setUrlHandler(scheme, this, "open");
-    }
-    ~FakeBrowser() override
-    {
-        for (const QString &scheme : {"http", "https"})
-            QDesktopServices::unsetUrlHandler(scheme);
-    }
-
-    QList<QUrl> opened;
-
-public slots:
-    void open(const QUrl &url)
-    {
-        // 先回到原来的程序，浏览器才能留在最前面。
-        QVERIFY(previousAppRestored);
-        opened.append(url);
-    }
-};
-
-} // namespace
 
 // 识别二维码。
 class QrCodeTest : public Fixture {
@@ -268,6 +236,8 @@ void QrCodeTest::qrLinkCanBeOpened()
     QSignalSpy finished(m_session.get(), &CaptureSession::finished);
     clickButton(qrCard(), "打开链接");
     QCOMPARE(browser.opened, QList{url});
+    // 先回到原来的程序，浏览器才能留在最前面。
+    QVERIFY(browser.wasAppRestored);
     QCOMPARE(finished.count(), 1);
     QTRY_VERIFY(!m_overlay->isVisible());
     QCOMPARE(QGuiApplication::clipboard()->text(), "原来的内容");

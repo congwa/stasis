@@ -11,6 +11,7 @@
 #include "platform/UpdateInstaller.h"
 #include "platform/WindowDetection.h"
 
+#include <QDesktopServices>
 #include <QSet>
 #include <QTest>
 #include <QTimer>
@@ -341,6 +342,34 @@ struct FakeInstaller : platform::UpdateInstaller {
     QString version;
     std::function<void(const QString &)> done;
     int installs = 0;
+};
+
+// 代替浏览器打开网址。
+class FakeBrowser : public QObject {
+    Q_OBJECT
+
+public:
+    FakeBrowser()
+    {
+        for (const QString &scheme : {"http", "https"})
+            QDesktopServices::setUrlHandler(scheme, this, "open");
+    }
+    ~FakeBrowser() override
+    {
+        for (const QString &scheme : {"http", "https"})
+            QDesktopServices::unsetUrlHandler(scheme);
+    }
+
+    QList<QUrl> opened;
+    // 打开上一个网址时，有没有先回到用户原来的程序。
+    bool wasAppRestored = false;
+
+public slots:
+    void open(const QUrl &url)
+    {
+        opened.append(url);
+        wasAppRestored = previousAppRestored;
+    }
 };
 
 // 被其他程序占用、不能再注册的全局快捷键。

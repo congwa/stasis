@@ -213,7 +213,8 @@ set_source_files_properties(
 )
 
 file(GLOB icons CONFIGURE_DEPENDS RELATIVE "${CMAKE_SOURCE_DIR}" resources/icons/*.svg)
-qt_add_resources(StasisCore resources PREFIX / BASE resources FILES ${icons})
+# Stasis.ico 显示在设置的“关于”里。
+qt_add_resources(StasisCore resources PREFIX / BASE resources FILES ${icons} resources/Stasis.ico)
 
 # 文字识别的模型，一共 31 MB，第一次配置时下载，编译进程序里。地址里写明版本，内容不会变。
 function(add_ocr_model name repository revision file hash)

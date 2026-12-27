@@ -120,7 +120,7 @@ def check_source(path, preset_colors):
         if icon != literal and not (ROOT / "resources" / icon).exists():
             report(path, text, match.start(), f"找不到图标 resources/{icon}，界面上会显示为空白")
         # 设置窗口给图标整体着色，白色会和旁边的颜色染成一样。
-        elif icon != literal and (layer == "settings" or text[: match.start()].endswith(".icon = QStringLiteral(")):
+        elif icon.endswith(".svg") and (layer == "settings" or text[: match.start()].endswith(".icon = QStringLiteral(")):
             if "#fff" in (ROOT / "resources" / icon).read_text():
                 report(path, text, match.start(), f"设置窗口也用 resources/{icon}，里面不能有 #fff，会糊成一块")
 

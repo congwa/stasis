@@ -35,6 +35,7 @@ private slots:
     void appearanceCanBeChosen();
     void openingAtLoginCanBeChosen();
     void openingAtLoginMayFail();
+    void aboutShowsProject();
     void wordingSuitsTheSystem();
     void settingsAreReadable_data();
     void settingsAreReadable();
@@ -265,7 +266,7 @@ void SettingsTest::settingsAreGrouped()
 {
     openSettings();
     const auto *menu = m_settings->findChild<QListWidget *>();
-    QCOMPARE(menu->count(), 7);
+    QCOMPARE(menu->count(), 8);
     QCOMPARE(menu->currentItem()->text(), "快捷键");
     QVERIFY(menu->mapTo(m_settings.get(), menu->rect().topRight()).x()
             < shortcutRow("截图")->mapTo(m_settings.get(), QPoint()).x());
@@ -425,6 +426,39 @@ void SettingsTest::openingAtLoginMayFail()
     loginItemError = "签名无效";
     QVERIFY(clickAndAnswer("好").contains("签名无效"));
     QVERIFY(!button->isChecked());
+}
+
+// “关于”里写着版本和项目的地址，点链接在浏览器里打开。
+void SettingsTest::aboutShowsProject()
+{
+    openSettingsPage("关于");
+    // 显示着的写着 text 的文字，没有时为空。显示不全的不算。
+    const auto shown = [this](const QString &text) -> QLabel * {
+        for (QLabel *label : m_settings->findChildren<QLabel *>()) {
+            if (label->isVisible() && label->text().contains(text) && label->width() >= label->sizeHint().width())
+                return label;
+        }
+        return nullptr;
+    };
+    QVERIFY(shown("版本 0.1.0"));
+
+    // 图标是深色的底，中间是白色的画面。
+    const QImage icon = m_settings->findChild<QLabel *>("appIcon")->grab().toImage();
+    QVERIFY(qGray(icon.pixel(icon.rect().center())) > 200);
+    QVERIFY(qGray(icon.pixel(icon.width() / 2, icon.height() / 8)) < 80);
+
+    FakeBrowser browser;
+    for (const auto &[text, url] : {
+             std::pair("github.com/lainbo/stasis<", "https://github.com/lainbo/stasis"),
+             std::pair("MIT", "https://github.com/lainbo/stasis/blob/main/LICENSE"),
+             std::pair("查看列表", "https://github.com/lainbo/stasis#许可证"),
+         }) {
+        QLabel *link = shown(text);
+        QVERIFY2(link, text);
+        browser.opened.clear();
+        QTest::mouseClick(link, Qt::LeftButton);
+        QCOMPARE(browser.opened, QList{QUrl(url)});
+    }
 }
 
 // 界面上不出现只有另一个系统才有的键和说法。

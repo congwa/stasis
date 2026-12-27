@@ -1,6 +1,7 @@
 #include "settings/SettingsWindow.h"
 
 #include "platform/Windowing.h"
+#include "settings/AboutPage.h"
 #include "settings/AppearancePage.h"
 #include "settings/CapturePage.h"
 #include "settings/GeneralPage.h"
@@ -94,8 +95,10 @@ SettingsWindow::SettingsWindow(GlobalShortcuts *globalShortcuts, CaptureHistory 
     pages->addWidget(new AppearancePage);
     new QListWidgetItem(QIcon(QStringLiteral(":/icons/general.svg")), tr("通用"), menu);
     pages->addWidget(new GeneralPage);
-    new QListWidgetItem(QIcon(QStringLiteral(":/icons/update.svg")), tr("更新"), menu);
+    m_updates = new QListWidgetItem(QIcon(QStringLiteral(":/icons/update.svg")), tr("更新"), menu);
     pages->addWidget(new UpdatePage(updater));
+    new QListWidgetItem(QIcon(QStringLiteral(":/icons/about.svg")), tr("关于"), menu);
+    pages->addWidget(new AboutPage);
     menu->setCurrentRow(0);
     m_menu = menu;
 
@@ -113,7 +116,7 @@ SettingsWindow::SettingsWindow(GlobalShortcuts *globalShortcuts, CaptureHistory 
 
 void SettingsWindow::showUpdates()
 {
-    m_menu->setCurrentRow(m_menu->count() - 1);
+    m_menu->setCurrentItem(m_updates);
 }
 
 void SettingsWindow::closeEvent(QCloseEvent *event)
