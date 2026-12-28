@@ -369,6 +369,7 @@ void CollageTest::collageIsSaved()
     QCOMPARE(title, "保存拼图");
     const QRegularExpression name("^拼图 \\d{4}-\\d\\d-\\d\\d \\d\\d\\.\\d\\d\\.\\d\\d\\.png$");
     QVERIFY2(name.match(QFileInfo(path).fileName()).hasMatch(), qPrintable(path));
+    QThreadPool::globalInstance()->waitForDone();
     QCOMPARE(difference(QImage(path), stackedPictures(kPictures)), "");
     QVERIFY(collageButton("已保存"));
     QTRY_VERIFY(collageButton("保存图片…"));
@@ -479,6 +480,7 @@ void CollageTest::closingAsksToSave()
     QCOMPARE(shown, "保存这张拼图吗？\n不保存的话，关掉以后就找不回来了。");
     QCOMPARE(frontLeft, closes);
     QTRY_COMPARE(collage::collageWindow() == nullptr, closes);
+    QThreadPool::globalInstance()->waitForDone();
     if (saves)
         QCOMPARE(difference(QImage(path), stackedPictures(kPictures)), "");
     if (closes)

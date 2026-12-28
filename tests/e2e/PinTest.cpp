@@ -448,6 +448,7 @@ void PinTest::pinMenuCopiesAndSaves()
     });
     choosePinMenu(pin, "保存图片…");
     QVERIFY(QTest::qWaitFor([&] { return previousAppRestored; }));
+    QThreadPool::globalInstance()->waitForDone();
     QImage saved = QImage(path).convertToFormat(image.format());
     saved.setDevicePixelRatio(kScale);
     QCOMPARE(saved, image);

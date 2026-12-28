@@ -35,6 +35,9 @@ private slots:
     void copyAndSave();
     void saveCanBeCanceled();
     void failedSaveCanBeRetried();
+    void savingDoesNotWait_data();
+    void savingDoesNotWait();
+    void lateFailureCanBeRetried();
     void imageCanBeSavedInEachFormat_data();
     void imageCanBeSavedInEachFormat();
     void savedJpgHasUsualSuffix();
@@ -289,6 +292,7 @@ void OutputTest::failedSaveCanBeRetried()
     clickButton(toolbar(), "保存");
     setWritable(locked.path(), true);
     QCOMPARE(finished.count(), 1);
+    QThreadPool::globalInstance()->waitForDone();
     QVERIFY2(warning.startsWith("无法保存截图") && warning.contains(QDir::toNativeSeparators(locked.path())),
              qPrintable(warning));
     // 不用再选一次格式。
@@ -303,6 +307,94 @@ void OutputTest::failedSaveCanBeRetried()
     open({plainFrame()});
     showEarlier();
     QCOMPARE(difference(exported(), image), "");
+}
+
+void OutputTest::savingDoesNotWait_data()
+{
+    QTest::addColumn<QByteArray>("existing");
+    QTest::newRow("新文件") << QByteArray();
+    QTest::newRow("替换已有的文件") << QByteArray("原来的文件");
+}
+
+// 写大图片要好几秒，选好位置就能开始下一次截图。写完之前没有新文件，要替换的文件保持原样，不会拿到残缺的图片。
+void OutputTest::savingDoesNotWait()
+{
+    QFETCH(QByteArray, existing);
+    const QTemporaryDir directory;
+    const QString path = directory.filePath("截图.png");
+    if (!existing.isEmpty()) {
+        QFile file(path);
+        QVERIFY(file.open(QFile::WriteOnly));
+        file.write(existing);
+    }
+    const auto isUntouched = [&] {
+        QFile file(path);
+        return existing.isEmpty() ? !file.exists() : file.open(QFile::ReadOnly) && file.readAll() == existing;
+    };
+    openWithSelection(gradientFrame());
+    const QImage image = exported();
+    answerDialogs({[&](QDialog *dialog) {
+        auto *files = qobject_cast<QFileDialog *>(dialog);
+        // 用户同意了替换已有的文件。
+        files->setOption(QFileDialog::DontConfirmOverwrite);
+        files->findChild<QLineEdit *>("fileNameEdit")->setText(path);
+        QMetaObject::invokeMethod(files, "accept");
+    }});
+    QSignalSpy finished(m_session.get(), &CaptureSession::finished);
+    BusyThreads busy;
+    clickButton(toolbar(), "保存");
+    QCOMPARE(finished.count(), 1);
+    QVERIFY(isUntouched());
+    openWithSelection(grayFrame());
+    QTest::keyClick(m_overlay, Qt::Key_Return);
+    QVERIFY(isUntouched());
+    busy.release();
+    QImage saved = QImage(path).convertToFormat(image.format());
+    saved.setDevicePixelRatio(kScale);
+    QCOMPARE(difference(saved, image), "");
+}
+
+// 选好位置以后文件夹又写不进去了（例如移动硬盘拔掉了），截图不丢，可以另选位置。
+void OutputTest::lateFailureCanBeRetried()
+{
+    QTemporaryDir removed;
+    QTemporaryDir directory;
+    const QImage image = exported();
+    QString warning;
+    QStringList names;
+    answerDialogs({[&](QDialog *dialog) {
+                       auto *files = qobject_cast<QFileDialog *>(dialog);
+                       files->setDirectory(removed.path());
+                       QTest::keyClicks(fileTypes(files), "WebP");
+                       names.append(fileName(files));
+                       QMetaObject::invokeMethod(files, "accept");
+                   },
+                   [&](QDialog *dialog) {
+                       auto *box = qobject_cast<QMessageBox *>(dialog);
+                       warning = box->text() + box->informativeText();
+                       box->close();
+                   },
+                   [&](QDialog *dialog) {
+                       auto *files = qobject_cast<QFileDialog *>(dialog);
+                       names.append(fileName(files));
+                       files->setDirectory(directory.path());
+                       QMetaObject::invokeMethod(files, "accept");
+                   }});
+    BusyThreads busy;
+    clickButton(toolbar(), "保存");
+    QVERIFY(removed.remove());
+    previousAppRestored = false;
+    busy.release();
+    QTRY_VERIFY(previousAppRestored);
+    QThreadPool::globalInstance()->waitForDone();
+    QVERIFY2(warning.startsWith("无法保存截图") && warning.contains(QDir::toNativeSeparators(removed.path())),
+             qPrintable(warning));
+    // 名字和格式都不用再选一次。
+    QCOMPARE(names, QStringList(2, names.first()));
+    QVERIFY2(names.first().endsWith(".webp"), qPrintable(names.first()));
+    QImage saved = QImage(directory.filePath(names.first())).convertToFormat(image.format());
+    saved.setDevicePixelRatio(kScale);
+    QCOMPARE(difference(saved, image), "");
 }
 
 void OutputTest::imageCanBeSavedInEachFormat_data()

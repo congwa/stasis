@@ -536,7 +536,7 @@ void CaptureSession::saveSelection()
     // 对话框开着时，页面还能在下面滚动。
     if (m_scroll)
         m_scroll->stop();
-    // 截图界面留在对话框下面，保存完才淡出。
+    // 截图界面留在对话框下面，选好位置才淡出。
     auto raiser = platform::raiseDialogs();
     const bool isSaved = output::saveImage(image);
     raiser.reset();

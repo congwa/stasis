@@ -776,6 +776,7 @@ void Fixture::saveWith(const std::function<void(QFileDialog *)> &finish)
     // 保存对话框会一直等到用户操作，所以先安排好怎样结束它。
     QTimer::singleShot(0, this, [&] { finish(qobject_cast<QFileDialog *>(QApplication::activeModalWidget())); });
     QTest::keySequence(scrollToolbar() ? static_cast<QWidget *>(scrollToolbar()) : m_overlay, QKeySequence::Save);
+    QThreadPool::globalInstance()->waitForDone();
 }
 
 QString Fixture::openedTool() const

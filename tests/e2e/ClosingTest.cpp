@@ -143,7 +143,7 @@ void ClosingTest::captureStaysUntilSaved_data()
     QTest::newRow("长截图") << true;
 }
 
-// 点了保存马上弹出对话框，截图界面在它下面保持原样，存好以后才淡出。
+// 点了保存马上弹出对话框，截图界面在它下面保持原样，选好位置以后才淡出。
 void ClosingTest::captureStaysUntilSaved()
 {
     QFETCH(bool, isLong);

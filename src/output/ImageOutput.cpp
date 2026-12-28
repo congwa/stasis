@@ -4,6 +4,7 @@
 #include "platform/ImageWriting.h"
 #include "platform/Windowing.h"
 
+#include <QBuffer>
 #include <QClipboard>
 #include <QColorSpace>
 #include <QCoreApplication>
@@ -42,15 +43,16 @@ constexpr int kAvifMaxSide = kUnlimited;
 
 using platform::tr;
 
-// 后台没能写入的图片。
-struct Unsaved {
+// 交给后台写入的图片。
+struct SavingImage {
     QImage image;
     QString kind;
-    // 原来要写到哪里。
     QString path;
+    ImageFormat format;
 };
 
-QList<Unsaved> unsavedImages;
+// 后台没能写入的。
+QList<SavingImage> unsavedImages;
 bool isCapturing = false;
 bool isAsking = false;
 
@@ -90,16 +92,35 @@ QString newImageName(const QString &kind)
     return kind + QDateTime::currentDateTime().toString(QStringLiteral("' 'yyyy-MM-dd HH.mm.ss"));
 }
 
+// 图片要先编码好，再交给这里一次写完，编码期间文件夹里没有残缺的图片。
+bool writeData(const QByteArray &data, const QString &path)
+{
+    QFile file(path);
+    return !data.isEmpty() && file.open(QFile::WriteOnly) && file.write(data) == data.size() && file.flush();
+}
+
 bool writeImage(const QImage &image, const QString &path, const ImageFormat &format)
 {
     // Qt 没有写 AVIF 的插件。
     if (format.suffix == QStringLiteral("avif"))
         return platform::writeAvif(image, path);
-    QFile file(path);
-    QImageWriter writer(&file, format.suffix.toLatin1());
+    QByteArray data;
+    QBuffer buffer(&data);
+    QImageWriter writer(&buffer, format.suffix.toLatin1());
     writer.setQuality(format.quality);
-    // QImageWriter 不检查最后一段有没有写进去，磁盘满了也可能说写成了。
-    return writer.write(image) && file.flush();
+    return writer.write(image) && writeData(data, path);
+}
+
+// 能不能写入 path。已有的文件不变，没有这个文件时也不留下空的。
+bool canWrite(const QString &path)
+{
+    QFile file(path);
+    const bool isNew = !file.exists();
+    if (!file.open(QFile::Append))
+        return false;
+    if (isNew)
+        file.remove();
+    return true;
 }
 
 // 写进 path，已经有同名的文件时在名字后面加数字，返回有没有写成。
@@ -121,16 +142,28 @@ bool writeNewImage(const QImage &image, const QString &path, const ImageFormat &
     return false;
 }
 
-// 弹出保存对话框，先填好文件名 name，按用户选的格式保存。没能写入时提示原因，让用户另选位置，直到存好或者取消。
-// 返回有没有保存。
-bool saveWithDialog(const QImage &image, const QString &kind, const QString &name)
+void askAboutUnsaved();
+
+// 在后台运行 write，它返回有没有写成。没能写入时让用户另选位置。
+void saveInBackground(const SavingImage &saving, bool (*write)(const QImage &, const QString &, const ImageFormat &))
+{
+    QtConcurrent::run(write, saving.image, saving.path, saving.format).then(qApp, [saving](bool saved) {
+        if (saved)
+            return;
+        unsavedImages.append(saving);
+        askAboutUnsaved();
+    });
+}
+
+// 弹出保存对话框，先填好文件名 name，选中 format，再按用户选的在后台保存。选的位置不能写入时提示原因，
+// 让用户另选，直到选好或者取消。返回有没有选好。
+bool saveWithDialog(const QImage &image, const QString &kind, const QString &name, const ImageFormat *format)
 {
     QStringList filters;
-    for (const ImageFormat &format : imageFormats()) {
-        if (canHold(format, image))
-            filters.append(filterOf(format));
+    for (const ImageFormat &option : imageFormats()) {
+        if (canHold(option, image))
+            filters.append(filterOf(option));
     }
-    const ImageFormat *format = &formatFor(image);
     while (true) {
         QString filter = filterOf(*format);
         const QString chosen = askSavePath(tr("保存%1").arg(kind), QStringLiteral("%1.%2").arg(name, format->suffix),
@@ -139,8 +172,10 @@ bool saveWithDialog(const QImage &image, const QString &kind, const QString &nam
             return false;
         format = &*std::ranges::find(imageFormats(), filter, filterOf);
         const QString path = withUsualSuffix(chosen);
-        if (writeImage(image, path, *format))
+        if (canWrite(path)) {
+            saveInBackground({image, kind, path, *format}, writeImage);
             return true;
+        }
         showSaveError(tr("无法保存%1").arg(kind), path);
     }
 }
@@ -154,25 +189,20 @@ void askAboutUnsaved()
     platform::activateApp();
     // 对话框开着时，可能又有图片没能写入。
     while (!unsavedImages.isEmpty()) {
-        const Unsaved unsaved = unsavedImages.takeFirst();
+        const SavingImage unsaved = unsavedImages.takeFirst();
         showSaveError(tr("无法保存%1").arg(unsaved.kind), unsaved.path);
-        saveWithDialog(unsaved.image, unsaved.kind, QFileInfo(unsaved.path).completeBaseName());
+        saveWithDialog(unsaved.image, unsaved.kind, QFileInfo(unsaved.path).completeBaseName(), &unsaved.format);
     }
     platform::restorePreviousApp();
     isAsking = false;
 }
 
-void saveInBackground(const QImage &image, const QString &kind)
+void saveDirectly(const QImage &image, const QString &kind)
 {
     const ImageFormat &format = formatFor(image);
     const QString path =
         QDir(imageDirectory()).filePath(QStringLiteral("%1.%2").arg(newImageName(kind), format.suffix));
-    QtConcurrent::run(writeNewImage, image, path, format).then(qApp, [image, kind, path](bool saved) {
-        if (saved)
-            return;
-        unsavedImages.append({image, kind, path});
-        askAboutUnsaved();
-    });
+    saveInBackground({image, kind, path, format}, writeNewImage);
 }
 
 } // namespace
@@ -288,15 +318,15 @@ void setImageDirectory(const QString &directory)
 bool saveImage(const QImage &image, const QString &kind)
 {
     if (!savesDirectly())
-        return saveWithDialog(image, kind, newImageName(kind));
-    saveInBackground(image, kind);
+        return saveWithDialog(image, kind, newImageName(kind), &formatFor(image));
+    saveDirectly(image, kind);
     return true;
 }
 
 void saveCopiedImage(const QImage &image)
 {
     if (savesCopies())
-        saveInBackground(image, tr("截图"));
+        saveDirectly(image, tr("截图"));
 }
 
 void setCapturing(bool capturing)

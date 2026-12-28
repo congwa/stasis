@@ -205,7 +205,7 @@ protected:
     QWidget *openColorPicker() const { return openColorPicker(propertyBar()); }
     // 打开二级菜单里的选色面板，输入 color 后按回车。
     void typeColor(const QString &color) const;
-    // 打开保存对话框，按 finish 的方式结束它。
+    // 打开保存对话框，按 finish 的方式结束它，等文件写完。
     void saveWith(const std::function<void(QFileDialog *)> &finish);
     // 像用户那样从工具栏打开工具。工具栏里没有这个工具时返回 false。
     bool openTool(const ToolSpec &spec);

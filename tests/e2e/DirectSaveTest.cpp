@@ -351,6 +351,7 @@ void DirectSaveTest::unsavedImageCanBeSavedElsewhere()
     appActivated = false;
     previousAppRestored = false;
     QTRY_VERIFY(previousAppRestored);
+    QThreadPool::globalInstance()->waitForDone();
     setWritable(locked.path(), true);
     QVERIFY(inFront);
     QCOMPARE(warnings.size(), 2);
