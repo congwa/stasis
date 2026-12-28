@@ -74,6 +74,32 @@ const Command &pinCopiedCommand()
     return command;
 }
 
+const Command &restoreSelectionCommand()
+{
+    static const Command command{
+        .settingsKey = QStringLiteral("restoreSelection"),
+        .name = tr("恢复上次的选区"),
+        .icon = QStringLiteral(":/icons/restore-selection.svg"),
+        .defaultShortcut = Qt::Key_Space,
+        .detail = {},
+        .worksBeforeSelection = true,
+    };
+    return command;
+}
+
+const Command &windowsOnlyCommand()
+{
+    static const Command command{
+        .settingsKey = QStringLiteral("windowsOnly"),
+        .name = tr("只识别整个窗口"),
+        .icon = QStringLiteral(":/icons/window.svg"),
+        .defaultShortcut = Qt::Key_Tab,
+        .detail = {},
+        .worksBeforeSelection = true,
+    };
+    return command;
+}
+
 const Command &longCaptureCommand()
 {
     static const Command command{
@@ -166,6 +192,7 @@ const Command &pointerCommand()
         .icon = QStringLiteral(":/icons/pointer.svg"),
         .defaultShortcut = Qt::Key_QuoteLeft,
         .detail = {},
+        .worksBeforeSelection = true,
     };
     return command;
 }
@@ -184,6 +211,11 @@ Command toolCommand(const ToolSpec &spec)
 QList<Command> globalCommands()
 {
     return {captureCommand(), fullScreenCommand(), pinCopiedCommand()};
+}
+
+QList<Command> selectingCommands()
+{
+    return {restoreSelectionCommand(), windowsOnlyCommand()};
 }
 
 QList<Command> toolCommands()
@@ -236,7 +268,6 @@ QString Shortcuts::useOf(const QKeySequence &shortcut, const Command &command) c
              std::pair(kConfirmKeys, copyCommand().name),
              std::pair(kEarlierKeys, tr("上一次截图")),
              std::pair(kLaterKeys, tr("下一次截图")),
-             std::pair(kRestoreKeys, tr("恢复上次的选区")),
              std::pair(kDeleteKeys, tr("删除标注")),
              std::pair(QKeySequence::keyBindings(QKeySequence::Undo), tr("撤销")),
              std::pair(QKeySequence::keyBindings(QKeySequence::Redo), tr("重做")),
@@ -244,18 +275,17 @@ QString Shortcuts::useOf(const QKeySequence &shortcut, const Command &command) c
         if (keys.contains(shortcut))
             return use;
     }
-    // 显示鼠标指针在框选前也能用，不能占用放大镜和窗口识别的按键。其他功能选好区域以后才有效，不冲突。
-    if (command.settingsKey == pointerCommand().settingsKey) {
+    // 框选前也能用的功能不能占用放大镜的按键。其他功能选好区域以后才有效，不冲突。
+    if (command.worksBeforeSelection) {
         for (const auto &[key, use] : {
                  std::pair(Qt::Key_C, tr("复制颜色")),
                  std::pair(Qt::Key_P, tr("切换坐标的起点")),
-                 std::pair(Qt::Key_Tab, tr("切换只识别窗口")),
              }) {
             if (shortcut == QKeySequence(key) || shortcut == QKeySequence(Qt::ShiftModifier | key))
                 return use;
         }
     }
-    for (const Command &other : globalCommands() + toolCommands() + outputCommands()) {
+    for (const Command &other : globalCommands() + selectingCommands() + toolCommands() + outputCommands()) {
         if (other.settingsKey != command.settingsKey && this->shortcut(other) == shortcut)
             return other.name;
     }

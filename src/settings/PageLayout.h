@@ -36,6 +36,8 @@ public:
 
     // 里面的内容加进这个布局。
     QVBoxLayout *contentLayout() const;
+    // 滚动到能看见 row 的地方，它可以是刚加进来或刚变高的一行。
+    void scrollTo(QWidget *row);
 
     QSize sizeHint() const override;
 };

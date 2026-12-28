@@ -273,9 +273,9 @@ void SettingsTest::settingsAreGrouped()
 
     const QSize size = m_settings->size();
     const auto shows = [this](bool capture, bool tools) {
-        return std::ranges::all_of(
-                   QStringList{"截图", "固定剪贴板里的图片", "长截图", "固定在屏幕", "OCR 提取文字", "保存", "复制"},
-                   [&](const QString &name) { return showsShortcut(name) == capture; })
+        return std::ranges::all_of(QStringList{"截图", "固定剪贴板里的图片", "恢复上次的选区", "只识别整个窗口",
+                                               "长截图", "固定在屏幕", "OCR 提取文字", "保存", "复制"},
+                                   [&](const QString &name) { return showsShortcut(name) == capture; })
             && std::ranges::all_of(toolSpecs(),
                                    [&](const ToolSpec &spec) { return showsShortcut(spec.name) == tools; });
     };
@@ -308,26 +308,31 @@ void SettingsTest::settingsFitOnScreen()
     openSettings();
     const QRect usable = m_settings->screen()->availableGeometry();
     QVERIFY(usable.contains(m_settings->frameGeometry()));
-    const QSize size = m_settings->size();
     for (const auto &[tab, last] : {std::pair("截图", "显示鼠标指针"), std::pair("标注", "马赛克")}) {
         openTab(tab);
         const auto areas = m_settings->findChildren<QScrollArea *>();
         QScrollArea *area = *std::ranges::find_if(areas, &QWidget::isVisible);
-        // 平时不用滚动，在下面显示一行说明时也不用。
-        m_settings->resize(size);
+        // 屏幕够高时不用滚动，在下面显示一行说明时也不用。
+        m_settings->resize(m_settings->sizeHint());
         QCoreApplication::processEvents();
         startChanging(last);
         QTest::keyClick(m_settings->windowHandle(), Qt::Key_W);
         QVERIFY(!shortcutProblem(last).isEmpty());
         QCoreApplication::processEvents();
         QVERIFY(area->widget()->height() <= area->viewport()->height());
-        // 窗口很矮时可以滚动到最后一项，不需要左右滚动。
+        QTest::keyClick(m_settings->windowHandle(), Qt::Key_Escape);
+        // 放不下时可以滚动到最后一项，不需要左右滚动。
         m_settings->resize(m_settings->minimumSize());
         QCoreApplication::processEvents();
         QVERIFY(area->widget()->height() > area->viewport()->height());
         QVERIFY(area->widget()->width() <= area->viewport()->width());
-        area->ensureWidgetVisible(shortcutRow(last));
-        QVERIFY(!shortcutRow(last)->visibleRegion().isEmpty());
+        area->ensureWidgetVisible(shortcutRow(last), 0, 0);
+        // 这时按了不能用的键，下面的说明也看得到。
+        startChanging(last);
+        QTest::keyClick(m_settings->windowHandle(), Qt::Key_W);
+        QCoreApplication::processEvents();
+        const auto *problem = shortcutRow(last)->findChild<QLabel *>("problem");
+        QCOMPARE(problem->visibleRegion(), QRegion(problem->rect()));
     }
 }
 

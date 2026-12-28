@@ -95,10 +95,13 @@ CaptureSession::CaptureSession(const QList<platform::ScreenFrame> &frames, const
     };
     const QList<QAction *> steps{createStep(tr("上一次截图"), kEarlierKeys, -1),
                                  createStep(tr("下一次截图"), kLaterKeys, 1)};
-    m_restoreAction = new QAction(tr("恢复上次的选区"), this);
-    m_restoreAction->setShortcuts(kRestoreKeys);
-    m_restoreAction->setAutoRepeat(false);
+    m_restoreAction = Shortcuts::shared()->createAction(restoreSelectionCommand(), this);
     connect(m_restoreAction, &QAction::triggered, this, &CaptureSession::restoreSelection);
+    m_windowsOnlyAction = Shortcuts::shared()->createAction(windowsOnlyCommand(), this);
+    connect(m_windowsOnlyAction, &QAction::triggered, this, [this] {
+        if (!m_picker->target().isEmpty())
+            m_picker->toggleElements();
+    });
     m_pointerAction = Shortcuts::shared()->createAction(pointerCommand(), this);
     connect(m_pointerAction, &QAction::triggered, this, &CaptureSession::togglePointer);
 
@@ -164,7 +167,7 @@ CaptureSession::CaptureSession(const QList<platform::ScreenFrame> &frames, const
         CaptureOverlay *current = overlay.get();
         current->setDelayMenu(m_delayAction, delayMenu);
         // 没有放进工具栏的，快捷键也能用。
-        current->addActions(sessionActions + steps + QList{m_restoreAction, m_pointerAction});
+        current->addActions(sessionActions + steps + QList{m_restoreAction, m_windowsOnlyAction, m_pointerAction});
         connect(current, &CaptureOverlay::selectionStarted, this, [this, current] {
             for (const auto &other : m_overlays) {
                 if (other.get() != current)
@@ -319,6 +322,7 @@ void CaptureSession::updateActions()
         m_magnifier->setActive(!hasSelection || overlay->isResizingSelection());
     m_tools->setEnabled(hasSelection);
     m_restoreAction->setEnabled(!hasSelection && !m_lastSelection.isEmpty());
+    m_windowsOnlyAction->setEnabled(!hasSelection);
     for (QAction *action : m_selectionActions)
         action->setEnabled(hasSelection);
     // 滚动截取和录屏只能在一块屏幕里进行。

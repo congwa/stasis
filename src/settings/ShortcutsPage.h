@@ -3,6 +3,7 @@
 #include <QList>
 #include <QWidget>
 
+class QStackedWidget;
 class QTabBar;
 class QVBoxLayout;
 
@@ -29,10 +30,14 @@ private:
     void change(ShortcutRow *row, const QKeySequence &shortcut);
     // shortcut 不能用在 command 上的原因，可以用时为空。
     QString problemWith(const Command &command, const QKeySequence &shortcut) const;
+    // row 在现在的标签页里。
+    void showProblem(ShortcutRow *row, const QString &problem);
     void restoreDefaults();
 
     GlobalShortcuts *m_globalShortcuts = nullptr;
     QTabBar *m_tabs = nullptr;
+    // 每个标签页的内容，都是 ScrollingContent。
+    QStackedWidget *m_stack = nullptr;
     QList<ShortcutRow *> m_rows;
 };
 

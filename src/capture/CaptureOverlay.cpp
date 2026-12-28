@@ -12,7 +12,6 @@
 
 #include <QColorSpace>
 #include <QFontMetrics>
-#include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPaintEvent>
 #include <QPainter>
@@ -596,14 +595,6 @@ void CaptureOverlay::wheelEvent(QWheelEvent *event)
         m_picker->changeLevel(m_wheel.add(event, kTouchpadPixelsPerLevel));
     else
         AnnotationView::wheelEvent(event);
-}
-
-void CaptureOverlay::keyPressEvent(QKeyEvent *event)
-{
-    if (event->key() == Qt::Key_Tab && !m_picker->target().isEmpty())
-        m_picker->toggleElements();
-    else
-        AnnotationView::keyPressEvent(event);
 }
 
 void CaptureOverlay::updatePanels()

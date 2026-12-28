@@ -4,7 +4,6 @@
 #include "settings/PageLayout.h"
 
 #include <QApplication>
-#include <QEvent>
 #include <QFontDatabase>
 #include <QGridLayout>
 #include <QLabel>
@@ -87,10 +86,8 @@ void MosaicPage::addRule()
     const auto empty = std::ranges::find_if(m_fields, [](const QLineEdit *field) { return field->text().isEmpty(); });
     QLineEdit *field = empty == m_fields.end() ? addRow({}) : *empty;
     field->setFocus();
-    // 新的一行排好位置以后才能滚动到它。
-    QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
     // 传输入框时只保证光标露出来，框的下边缘可能被挡住，所以传整行。
-    m_content->ensureWidgetVisible(field->parentWidget());
+    m_content->scrollTo(field->parentWidget());
 }
 
 QLineEdit *MosaicPage::addRow(const QString &rule)

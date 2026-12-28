@@ -22,11 +22,17 @@ struct Command {
     QString detail;
     // 快捷键在任何程序里都有效，其余的只在截图界面里有效。
     bool isGlobal = false;
+    // 还没有选区时也有效，其余的选好区域以后才有效。
+    bool worksBeforeSelection = false;
 };
 
 const Command &captureCommand();
 const Command &fullScreenCommand();
 const Command &pinCopiedCommand();
+// 用户常常一开始截图就按，手快会连按几下，所以有选区以后也不能用来做别的。
+const Command &restoreSelectionCommand();
+// 在识别界面元素和只识别整个窗口之间切换。
+const Command &windowsOnlyCommand();
 const Command &longCaptureCommand();
 const Command &recordCommand();
 const Command &delayedCaptureCommand();
@@ -39,6 +45,8 @@ const Command &pointerCommand();
 Command toolCommand(const ToolSpec &spec);
 // 不在工具栏上，用全局快捷键执行的功能。
 QList<Command> globalCommands();
+// 不在工具栏上，只在还没有选区时有效的功能。
+QList<Command> selectingCommands();
 // 选好区域以后的全部功能，顺序和默认的工具栏一致。显示鼠标指针不在工具栏上，排在最后，框选前也能用。
 QList<Command> toolCommands();
 QList<Command> outputCommands();
@@ -55,8 +63,6 @@ inline const QList<QKeySequence> kConfirmKeys{Qt::Key_Return, Qt::Key_Enter};
 // 回到上一次和下一次截图，是键盘上印着 < 和 > 的键，按不按 Shift 都可以。
 inline const QList<QKeySequence> kEarlierKeys{Qt::Key_Comma, Qt::ShiftModifier | Qt::Key_Comma};
 inline const QList<QKeySequence> kLaterKeys{Qt::Key_Period, Qt::ShiftModifier | Qt::Key_Period};
-// 恢复上次的选区，还没有选区时才有效。用户常常一开始截图就按，手快会连按几下，所以有选区以后也不能用来做别的。
-inline const QList<QKeySequence> kRestoreKeys{Qt::Key_Space};
 // Mac 键盘上的 delete 键在 Qt 里是 Backspace。
 inline const QList<QKeySequence> kDeleteKeys{Qt::Key_Backspace, Qt::Key_Delete};
 

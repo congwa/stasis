@@ -4,6 +4,7 @@
 #include "ui/Colors.h"
 
 #include <QCheckBox>
+#include <QCoreApplication>
 #include <QDir>
 #include <QFileDialog>
 #include <QGraphicsOpacityEffect>
@@ -61,6 +62,13 @@ ScrollingContent::ScrollingContent()
 QVBoxLayout *ScrollingContent::contentLayout() const
 {
     return static_cast<QVBoxLayout *>(widget()->layout());
+}
+
+void ScrollingContent::scrollTo(QWidget *row)
+{
+    // 内容重新排好位置以后才能滚动到它。
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
+    ensureWidgetVisible(row);
 }
 
 QSize ScrollingContent::sizeHint() const

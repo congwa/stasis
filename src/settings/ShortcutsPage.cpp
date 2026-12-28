@@ -60,6 +60,7 @@ QString takenProblem(const QKeySequence &shortcut)
 ShortcutsPage::ShortcutsPage(GlobalShortcuts *globalShortcuts)
     : m_globalShortcuts(globalShortcuts)
     , m_tabs(new TabBar(this))
+    , m_stack(new QStackedWidget(this))
 {
     auto *restoreButton = new QPushButton(tr("全部恢复默认"), this);
     restoreButton->setObjectName("restoreDefaults");
@@ -68,16 +69,18 @@ ShortcutsPage::ShortcutsPage(GlobalShortcuts *globalShortcuts)
     header->addWidget(m_tabs);
     header->addSpacing(kSpacing);
 
-    auto *stack = new QStackedWidget(this);
     const auto addTab = [&](const QString &name) {
         auto *content = new ScrollingContent;
         m_tabs->addTab(name);
-        stack->addWidget(content);
+        m_stack->addWidget(content);
         return content->contentLayout();
     };
     QVBoxLayout *capture = addTab(tr("截图"));
     capture->addWidget(createHeading(tr("全局快捷键"), 1, this));
     addGroup(capture, tr("在任何程序里都能用"), globalCommands());
+    capture->addSpacing(kGroupSpacing);
+    capture->addWidget(createHeading(tr("框选区域"), 1, this));
+    addGroup(capture, tr("还没有选好截图区域时可用"), selectingCommands());
     capture->addSpacing(kGroupSpacing);
     capture->addWidget(createHeading(tr("处理截图"), 1, this));
     addGroup(capture, tr("选好截图区域后可用，显示鼠标指针在框选前也能用"), outputCommands());
@@ -87,8 +90,8 @@ ShortcutsPage::ShortcutsPage(GlobalShortcuts *globalShortcuts)
     tools->addStretch();
     // 点标签时接收焦点，正在等用户按键的框就会取消。
     m_tabs->setFocusPolicy(Qt::StrongFocus);
-    connect(m_tabs, &QTabBar::currentChanged, stack, &QStackedWidget::setCurrentIndex);
-    layout()->addWidget(stack);
+    connect(m_tabs, &QTabBar::currentChanged, m_stack, &QStackedWidget::setCurrentIndex);
+    layout()->addWidget(m_stack);
 
     const auto updateRestoreButton = [this, restoreButton] {
         restoreButton->setEnabled(std::ranges::any_of(m_rows, [](const ShortcutRow *row) {
@@ -124,7 +127,7 @@ void ShortcutsPage::addGroup(QVBoxLayout *layout, const QString &detail, const Q
 void ShortcutsPage::change(ShortcutRow *row, const QKeySequence &shortcut)
 {
     if (const QString problem = problemWith(row->command(), shortcut); !problem.isEmpty())
-        row->showProblem(problem);
+        showProblem(row, problem);
     else
         row->accept(shortcut);
 }
@@ -148,6 +151,12 @@ QString ShortcutsPage::problemWith(const Command &command, const QKeySequence &s
     return {};
 }
 
+void ShortcutsPage::showProblem(ShortcutRow *row, const QString &problem)
+{
+    row->showProblem(problem);
+    static_cast<ScrollingContent *>(m_stack->currentWidget())->scrollTo(row);
+}
+
 void ShortcutsPage::restoreDefaults()
 {
     if (!ui::confirm(tr("全部恢复默认？"), tr("截图和标注的快捷键都会变回默认的，不能撤销。"), tr("恢复默认")))
@@ -156,9 +165,9 @@ void ShortcutsPage::restoreDefaults()
     for (const Command &command : m_globalShortcuts->registerAll()) {
         const auto row = std::ranges::find(m_rows, command.settingsKey,
                                            [](const ShortcutRow *each) { return each->command().settingsKey; });
-        (*row)->showProblem(takenProblem(command.defaultShortcut));
         // 用户可能在别的标签页里点的。
         m_tabs->setCurrentIndex(0);
+        showProblem(*row, takenProblem(command.defaultShortcut));
     }
 }
 

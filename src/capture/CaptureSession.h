@@ -104,6 +104,7 @@ private:
     // 有选区时才能用的动作。
     QList<QAction *> m_selectionActions;
     QAction *m_restoreAction = nullptr;
+    QAction *m_windowsOnlyAction = nullptr;
     QAction *m_pointerAction = nullptr;
     // 勾选表示正在滚动截取。
     QAction *m_scrollAction = nullptr;

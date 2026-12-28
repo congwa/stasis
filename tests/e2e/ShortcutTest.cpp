@@ -19,6 +19,8 @@ private slots:
     void shortcutsWorkWhileScrolling();
     void shortcutsWorkOnlyWhileAnnotatingPin();
     void shortcutCanBeChanged();
+    void restoreShortcutCanBeChanged();
+    void windowsOnlyShortcutCanBeChanged();
     void unusableShortcutsAreExplained_data();
     void unusableShortcutsAreExplained();
     void shortcutCanBeCleared();
@@ -246,6 +248,53 @@ void ShortcutTest::shortcutCanBeChanged()
     }
 }
 
+void ShortcutTest::restoreShortcutCanBeChanged()
+{
+    QTest::keyClick(m_overlay, Qt::Key_Return);
+    openSettings();
+    QCOMPARE(shownShortcut("恢复上次的选区"), "Space");
+    changeShortcut("恢复上次的选区", Qt::Key_X);
+    QCOMPARE(shownShortcut("恢复上次的选区"), "X");
+    open({plainFrame()});
+    QTest::keyClick(m_overlay, Qt::Key_Space);
+    QVERIFY(!m_overlay->hasSelection());
+    QTest::keyClick(m_overlay, Qt::Key_X);
+    QCOMPARE(m_overlay->selection(), kSelection);
+
+    // 空出来的空格可以给别的功能用，之后不能再改回来。
+    openSettings();
+    changeShortcut("箭头", Qt::Key_Space);
+    QCOMPARE(shownShortcut("箭头"), "Space");
+    changeShortcut("恢复上次的选区", Qt::Key_Space);
+    QCOMPARE(shortcutProblem("恢复上次的选区"), "Space 已用于“箭头”，请换一个");
+    openWithSelection();
+    QTest::keyClick(m_overlay, Qt::Key_Space);
+    QCOMPARE(openedTool(), "箭头");
+
+    openSettings();
+    restoreDefaultShortcuts("恢复默认");
+    QCOMPARE(shownShortcut("恢复上次的选区"), "Space");
+    open({plainFrame()});
+    QTest::keyClick(m_overlay, Qt::Key_Space);
+    QCOMPARE(m_overlay->selection(), kSelection);
+}
+
+void ShortcutTest::windowsOnlyShortcutCanBeChanged()
+{
+    openSettings();
+    QCOMPARE(shownShortcut("只识别整个窗口"), nativeKeys("⇥"));
+    changeShortcut("只识别整个窗口", Qt::Key_X);
+    QCOMPARE(shownShortcut("只识别整个窗口"), "X");
+    QCursor::setPos(kInPost);
+    open({plainFrame()}, kWindows);
+    hover(m_overlay, kInPost);
+    FakeFinder::current->answer(kPostElements);
+    QTest::keyClick(m_overlay, Qt::Key_Tab);
+    QCOMPARE(brightArea(), kPostText);
+    QTest::keyClick(m_overlay, Qt::Key_X);
+    QCOMPARE(brightArea(), kVisibleBackWindow);
+}
+
 void ShortcutTest::unusableShortcutsAreExplained_data()
 {
     QTest::addColumn<QString>("name");
@@ -267,11 +316,17 @@ void ShortcutTest::unusableShortcutsAreExplained_data()
     add("以前的截图，按住 Shift", "箭头", Qt::Key_Period, Qt::ShiftModifier, "⇧ . 已用于“下一次截图”，请换一个");
     add("恢复选区", "箭头", Qt::Key_Space, {}, "Space 已用于“恢复上次的选区”，请换一个");
     add("重做", "箭头", Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier, "⇧ ⌘ Z 已用于“重做”，请换一个");
-    // 显示鼠标指针在框选前也能用，不能占用那时的键。
+    // 这几个在框选前也能用，不能占用那时的键。
+    add("只识别窗口，复制颜色", "只识别整个窗口", Qt::Key_C, {}, "C 已用于“复制颜色”，请换一个");
+    add("只识别窗口，恢复选区", "只识别整个窗口", Qt::Key_Space, {}, "Space 已用于“恢复上次的选区”，请换一个");
+    add("恢复选区，复制颜色", "恢复上次的选区", Qt::Key_C, {}, "C 已用于“复制颜色”，请换一个");
+    add("恢复选区，切换坐标", "恢复上次的选区", Qt::Key_P, {}, "P 已用于“切换坐标的起点”，请换一个");
+    add("恢复选区，只识别窗口", "恢复上次的选区", Qt::Key_Tab, {}, "⇥ 已用于“只识别整个窗口”，请换一个");
+    add("恢复选区，别的功能", "恢复上次的选区", Qt::Key_L, {}, "L 已用于“长截图”，请换一个");
     add("复制颜色", "显示鼠标指针", Qt::Key_C, {}, "C 已用于“复制颜色”，请换一个");
     add("复制颜色，按住 Shift", "显示鼠标指针", Qt::Key_C, Qt::ShiftModifier, "⇧ C 已用于“复制颜色”，请换一个");
     add("切换坐标", "显示鼠标指针", Qt::Key_P, {}, "P 已用于“切换坐标的起点”，请换一个");
-    add("只识别窗口", "显示鼠标指针", Qt::Key_Tab, {}, "⇥ 已用于“切换只识别窗口”，请换一个");
+    add("只识别窗口", "显示鼠标指针", Qt::Key_Tab, {}, "⇥ 已用于“只识别整个窗口”，请换一个");
     // 单独一个字母会让用户在别的程序里打不出这个字母。
     add("截图只有字母", "截图", Qt::Key_X, {}, "要加上 ⌘、⌃ 或 ⌥，否则会影响打字");
     add("截图只加 Shift", "截图", Qt::Key_X, Qt::ShiftModifier, "要加上 ⌘、⌃ 或 ⌥，否则会影响打字");
