@@ -117,8 +117,8 @@ void SettingsTest::ownRulesCoverText()
         // 不区分大小写。
         {"借出设备 ", "EMP-204815", " 已经还给公司了"},
         // 几对括号都盖住，括号外面的留着。
-        {"下周从", "上海", "到广州出差三天"},
-        {"下周从上海到", "广州", "出差，一共三天"},
+        {"下周从", "苏州", "到广州出差三天"},
+        {"下周从苏州到", "广州", "出差，一共三天"},
         {"联系邮箱 ", "zhang.wei@example.com", " 用于接收各种通知"},
     };
     const auto place = [](qsizetype line) { return QPoint(120, 110 + int(line) * 30); };

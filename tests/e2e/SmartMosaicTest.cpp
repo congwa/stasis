@@ -45,6 +45,8 @@ class SmartMosaicTest : public Fixture {
 
 private slots:
     void smartMosaicCoversPrivateContent();
+    void smartMosaicCoversProvinces_data();
+    void smartMosaicCoversProvinces();
     void smartMosaicLeavesOtherTextAlone();
 #ifdef Q_OS_WIN
     void smartMosaicCoversContacts_data();
@@ -109,6 +111,41 @@ void SmartMosaicTest::smartMosaicCoversPrivateContent()
     QCOMPARE(difference(exported(), covered), "");
 }
 
+void SmartMosaicTest::smartMosaicCoversProvinces_data()
+{
+    QTest::addColumn<QStringList>("names");
+    QTest::newRow("简称，北方") << QStringList{"北京", "天津", "河北",   "山西", "内蒙古", "辽宁",
+                                               "吉林", "山东", "黑龙江", "河南", "陕西",   "甘肃"};
+    QTest::newRow("简称，南方") << QStringList{"上海", "江苏", "浙江", "安徽", "福建", "江西",
+                                               "湖北", "湖南", "广东", "海南", "重庆", "四川"};
+    QTest::newRow("简称，其他") << QStringList{"广西", "贵州", "云南", "西藏", "青海",
+                                               "宁夏", "新疆", "香港", "澳门", "台湾"};
+    QTest::newRow("全称和别称") << QStringList{
+        "北京市",         "广东省",           "内蒙古自治区",     "内蒙",     "广西壮族自治区", "西藏自治区",
+        "宁夏回族自治区", "新疆维吾尔自治区", "新疆生产建设兵团", "新疆兵团", "香港特别行政区", "澳门特区",
+        "台湾省",
+    };
+    QTest::newRow("繁体") << QStringList{"內蒙古自治區",   "遼寧省", "黑龍江省", "江蘇省", "廣東省",
+                                         "重慶市",         "貴州省", "雲南省",   "陝西省", "甘肅省",
+                                         "香港特別行政區", "澳門",   "臺灣"};
+}
+
+// 省级行政区的名字，连同后面的“省”“自治区”等一起盖住。
+void SmartMosaicTest::smartMosaicCoversProvinces()
+{
+    QFETCH(const QStringList, names);
+    QList<SecretLine> lines;
+    for (const QString &name : names)
+        lines.append({"他的籍贯是", name, "，已经登记过了"});
+    openWithSelection(secretFrame(lines));
+    const QImage blank = exported();
+    QVERIFY(openTool(toolSpec(Tool::Mosaic)));
+    variantButtons()[1]->click();
+    runSmartMosaic();
+    QCOMPARE(smartMosaicStatus(), QString("盖住了 %1 处，漏掉的点一下补上").arg(names.size()));
+    verifyOnlySecretsCovered(lines, blank, exported());
+}
+
 void SmartMosaicTest::smartMosaicLeavesOtherTextAlone()
 {
     openWithSelection(textFrame({
@@ -120,6 +157,9 @@ void SmartMosaicTest::smartMosaicLeavesOtherTextAlone()
         {{120, 230}, "本机地址 127.0.0.1:8080，尺寸 1920 x 1080"},
         {{120, 260}, "const token = readToken2(input); 忘记密码？"},
         {{120, 290}, "password: string; 新iPhone 的 risk-assessment-framework-v2"},
+        // 相邻的两个词连起来恰好是省名。
+        {{120, 320}, "线上海报和网上海量素材，隆重庆祝开业，每天津贴 50 元"},
+        {{120, 350}, "把东西藏在抽屉里，为了幸福建设家园"},
     }));
     const QImage blank = exported();
     runSmartMosaic();
@@ -163,7 +203,7 @@ void SmartMosaicTest::smartMosaicCoversContacts()
 void SmartMosaicTest::smartMosaicLeavesTextLikeContactsAlone()
 {
     openWithSelection(textFrame({
-        {{120, 110}, "上海市今天天气很好，全省各市县的道路畅通"},
+        {{120, 110}, "杭州市今天天气很好，全省各市县的道路畅通"},
         {{120, 140}, "地铁10号线国贸站，从安全通道3号门出去"},
         {{120, 170}, "按照市政府100号文件办理，请到3号窗口"},
         {{120, 200}, "端口 8080-9090，价格 3000-4000 元"},

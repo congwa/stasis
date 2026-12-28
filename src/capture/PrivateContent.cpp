@@ -22,7 +22,7 @@ constexpr int kVerticalMarginRatio = 12;
 // 二维码的四周多盖边长的几分之一。
 constexpr int kCodeMarginRatio = 30;
 
-// 按格式就能认出来的信息。有捕获组时只盖住捕获组。文字来自图片识别，字母 O 可能被认成数字 0。
+// 按格式或名称就能认出来的信息。有捕获组时只盖住捕获组。文字来自图片识别，字母 O 可能被认成数字 0。
 const QList<QRegularExpression> &patterns()
 {
     static const QList<QRegularExpression> patterns{
@@ -46,6 +46,14 @@ const QList<QRegularExpression> &patterns()
         QRegularExpression(QStringLiteral(
             R"((?i)(?:passw[o0]rd|passwd|secret|t[o0]ken|api[_\-]?key)["']?\s*[:=：]\s*(?=[!-~]*\d)(?![\w.]+\(.*\))([!-~]{4,}))")),
         QRegularExpression(QStringLiteral(R"((?:密码|口令)\s*[:：]\s*([!-~]{4,}))")),
+        // 省级行政区，连同后面的“省”“自治区”“生产建设兵团”等。开头几个是相邻的词连起来恰好有省名，跳过。
+        QRegularExpression(QStringLiteral(
+            R"((?:[线網网線以]上海[报報量]|隆重[庆慶]祝|每天津[贴貼]|幸福建|东西藏|東西藏)(*SKIP)(*FAIL)|)"
+            R"((?:北京|天津|上海|重[庆慶]|河[北南]|山[西东東]|[辽遼][宁寧]|吉林|黑[龙龍]江|江[苏蘇西]|浙江|)"
+            R"(安徽|福建|湖[北南]|[广廣][东東西]|海南|四川|[贵貴]州|[云雲]南|[陕陝]西|甘[肃肅]|青海|)"
+            R"([内內]蒙古?|西藏|[宁寧]夏|新疆|香港|澳[门門]|[台臺][湾灣]))"
+            R"((?:[省市]|(?:[壮壯]族|回族|[维維]吾[尔爾])?自治[区區]|特(?:[别別]行政)?[区區]|)"
+            R"((?:(?:生[产產])?建[设設])?兵[团團])?)")),
     };
     return patterns;
 }
