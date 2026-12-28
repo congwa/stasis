@@ -138,7 +138,7 @@ Stasis 是一个截图工具，常驻在 macOS 的菜单栏或 Windows 的任务
 | 直接保存，不弹出对话框 | 点保存按钮、按 `Cmd+S`，或者在固定的图片上选“保存图片”、在图片拼接窗口里点“保存图片”，都直接存进这个文件夹 |
 | 复制时也保存一份 | 截图时点复制按钮、按 `Cmd+C`、回车或双击选区，图片复制到剪贴板，同时存一份 |
 
-截图界面马上关闭，文件在后台写，大图片存成 WebP 可能要好几秒，这时可以开始下一次截图。存好后不提示。已经有同名的文件时，在名字后面加上 `(2)` 这样的数字。文件夹写不进去时（例如移动硬盘拔掉了），会提示并让你另选位置。
+截图界面马上关闭，文件在后台写，5K 全屏最多 2 秒左右，这时可以开始下一次截图。存好后不提示。已经有同名的文件时，在名字后面加上 `(2)` 这样的数字。文件夹写不进去时（例如移动硬盘拔掉了），会提示并让你另选位置。
 
 ### 保存的格式
 
@@ -149,7 +149,7 @@ Stasis 是一个截图工具，常驻在 macOS 的菜单栏或 Windows 的任务
 | 格式 | 说明 |
 |---|---|
 | PNG | 画面没有损失，哪里都能打开 |
-| WebP | 画面没有损失，文件比 PNG 小，文字和纯色多的截图能小好几倍。照片多的大图要压缩几秒，例如 5K 全屏约 4 秒。不记录缩放比例，Retina 截图在预览里会显示得大一倍。宽和高最多 16383 像素，更长的长截图不能选它，默认是 WebP 时改用 PNG |
+| WebP | 画面没有损失，文件比 PNG 小，文字和纯色多的截图能小好几倍。仔细压缩超过 2 秒时（例如照片多的 5K 全屏）改用快的压缩，纯照片的文件会大一成左右，文字和照片混在一起的可能大一倍多。不记录缩放比例，Retina 截图在预览里会显示得大一倍。宽和高最多 16383 像素，更长的长截图不能选它，默认是 WebP 时改用 PNG |
 | JPG | 画面稍有损失，哪里都能打开。文字多的截图存成 JPG 比 PNG 还大。宽和高最多 65500 像素 |
 | AVIF | 画面稍有损失，照片多时文件最小，彩色的小字边缘会有一点模糊。旧的软件可能打不开 |
 
@@ -333,7 +333,7 @@ brew bundle
 cmake --workflow --preset debug
 ```
 
-第一次构建时，会从 Hugging Face 下载文字识别的模型（31 MB），从 GitHub 下载运行模型的 ONNX Runtime（33 MB），还会下载录制 WebM 用的 SVT-AV1 和 libwebm、识别二维码用的 ZXing-C++ 的源代码并编译，都会校验内容。
+第一次构建时，会从 Hugging Face 下载文字识别的模型（31 MB），从 GitHub 下载运行模型的 ONNX Runtime（33 MB），还会下载录制 WebM 用的 SVT-AV1 和 libwebm、识别二维码用的 ZXing-C++、保存 WebP 用的 libwebp 的源代码并编译，都会校验内容。
 
 检查包括代码约定（`scripts/lint.py`）、截图界面的端到端测试（`tests/e2e`），以及测试有没有运行到全部界面代码（`tests/coverage.py`）。测试在后台运行，不占用屏幕，也不改动剪贴板和已保存的设置。
 
@@ -437,4 +437,4 @@ tccutil reset ScreenCapture com.stasis.Stasis
 
 ## 许可证
 
-Stasis 以 [MIT 许可证](LICENSE) 发布。程序动态链接 Qt 6，Qt 按 LGPLv3 授权使用。文字识别用的是飞桨 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 的 PP-OCRv6 模型（Apache-2.0）和 [ONNX Runtime](https://github.com/microsoft/onnxruntime)（MIT）。录制 WebM 用的是 [SVT-AV1](https://gitlab.com/AOMediaCodec/SVT-AV1)（BSD-3-Clause-Clear）和 [libwebm](https://github.com/webmproject/libwebm)（BSD-3-Clause），Windows 版还用到 [Opus](https://opus-codec.org)（BSD-3-Clause）。识别二维码用的是 [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp)（Apache-2.0）。
+Stasis 以 [MIT 许可证](LICENSE) 发布。程序动态链接 Qt 6，Qt 按 LGPLv3 授权使用。文字识别用的是飞桨 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 的 PP-OCRv6 模型（Apache-2.0）和 [ONNX Runtime](https://github.com/microsoft/onnxruntime)（MIT）。录制 WebM 用的是 [SVT-AV1](https://gitlab.com/AOMediaCodec/SVT-AV1)（BSD-3-Clause-Clear）和 [libwebm](https://github.com/webmproject/libwebm)（BSD-3-Clause），Windows 版还用到 [Opus](https://opus-codec.org)（BSD-3-Clause）。识别二维码用的是 [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp)（Apache-2.0）。保存 WebP 用的是 [libwebp](https://chromium.googlesource.com/webm/libwebp)（BSD-3-Clause）。

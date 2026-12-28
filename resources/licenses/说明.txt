@@ -23,6 +23,10 @@ libwebm（BSD-3-Clause，附带专利许可）
   全文见 libwebm.txt。
   https://github.com/webmproject/libwebm
 
+libwebp（BSD-3-Clause，附带专利许可）
+  全文见 libwebp.txt。
+  https://chromium.googlesource.com/webm/libwebp
+
 Opus（BSD-3-Clause，只有 Windows 版用到）
   全文见 Opus.txt。
   https://opus-codec.org

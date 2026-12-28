@@ -32,7 +32,7 @@ struct ImageFormat {
     QString detail;
     // 图片的宽和高最多多少像素。
     int maxSide;
-    // 交给 QImageWriter 的画质，-1 是它的默认值。
+    // 交给 QImageWriter 的画质。WebP 和 AVIF 不由它写，填 -1。
     int quality;
 };
 

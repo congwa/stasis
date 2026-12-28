@@ -53,7 +53,7 @@ endif()
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Concurrent Svg Widgets)
 qt_standard_project_setup()
-# 保存 WebP 用的插件，缺少时程序照样能构建，只是保存会失败。
+# 打开 WebP 图片用的插件，缺少时程序照样能构建，只是打不开。
 if(NOT TARGET Qt6::QWebpPlugin)
     message(FATAL_ERROR "找不到 Qt 的 WebP 插件，运行 brew bundle 安装 qtimageformats。")
 endif()
@@ -111,8 +111,13 @@ FetchContent_Declare(zxing
     URL_HASH SHA256=b862b3207e482f9259be0f9bde70c009e632969d0caf35807143c80153182dfb
     SOURCE_SUBDIR core
 )
+# 保存 WebP 用的编码器，第一次配置时下载源码，编译进程序里。
+FetchContent_Declare(webp
+    URL https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz
+    URL_HASH SHA256=e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564
+)
 block()
-    # 不优化时编码跟不上屏幕，识别二维码也慢，所以 Debug 构建里也用优化过的。
+    # 不优化时编码跟不上屏幕，识别二维码和保存图片也慢，所以 Debug 构建里也用优化过的。
     set(CMAKE_BUILD_TYPE Release)
     set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
     set(CMAKE_AUTOMOC OFF)
@@ -130,7 +135,11 @@ block()
         set(ZXING_ENABLE_${format} OFF)
     endforeach()
     set(ZXING_WRITERS OLD)
-    FetchContent_MakeAvailable(svtav1 zxing)
+    # 只用编码的库，不要它的命令行工具。
+    foreach(tool ANIM_UTILS CWEBP DWEBP GIF2WEBP IMG2WEBP VWEBP WEBPINFO WEBPMUX EXTRAS)
+        set(WEBP_BUILD_${tool} OFF)
+    endforeach()
+    FetchContent_MakeAvailable(svtav1 zxing webp)
 endblock()
 # 它自己的 CMakeLists.txt 会改掉整个项目的编译选项，所以只下载，在这里编译用到的文件。
 FetchContent_Declare(libwebm
@@ -196,7 +205,7 @@ file(GLOB core_sources CONFIGURE_DEPENDS
 qt_add_library(StasisCore STATIC ${core_sources})
 target_link_libraries(StasisCore
     PUBLIC StasisAnnotation Qt6::Widgets
-    PRIVATE Qt6::Concurrent Qt6::Svg onnxruntime SvtAv1Enc webm ZXing
+    PRIVATE Qt6::Concurrent Qt6::Svg libwebpmux onnxruntime SvtAv1Enc webm webp ZXing
 )
 # 长截图和录屏每秒要处理几十帧画面，文字识别要逐个像素处理图片。不优化时慢好几倍，所以 Debug 构建里也优化。
 set_source_files_properties(

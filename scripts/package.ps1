@@ -28,6 +28,7 @@ Copy-Item $deps\onnxruntime-src\ThirdPartyNotices.txt "$licenses\ONNXRuntime-Thi
 Copy-Item $deps\opus-src\COPYING "$licenses\Opus.txt"
 Get-Content $deps\svtav1-src\LICENSE.md, $deps\svtav1-src\LICENSE-BSD2.md, $deps\svtav1-src\PATENTS.md | Set-Content "$licenses\SVT-AV1.txt"
 Get-Content $deps\libwebm-src\LICENSE.TXT, $deps\libwebm-src\PATENTS.TXT | Set-Content "$licenses\libwebm.txt"
+Get-Content $deps\webp-src\COPYING, $deps\webp-src\PATENTS | Set-Content "$licenses\libwebp.txt"
 foreach ($module in 'qtbase', 'qtimageformats', 'qtsvg') {
     Copy-Item "$qt\sbom\$module-6.12.1.spdx" "$licenses\$module.spdx"
 }

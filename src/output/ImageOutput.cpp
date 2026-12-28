@@ -1,6 +1,7 @@
 #include "output/ImageOutput.h"
 
 #include "output/SaveDialog.h"
+#include "output/WebpEncoder.h"
 #include "platform/ImageWriting.h"
 #include "platform/Windowing.h"
 
@@ -104,6 +105,9 @@ bool writeImage(const QImage &image, const QString &path, const ImageFormat &for
     // Qt 没有写 AVIF 的插件。
     if (format.suffix == QStringLiteral("avif"))
         return platform::writeAvif(image, path);
+    // Qt 写 WebP 时不能选压缩得多仔细，照片多的大图片要好几秒。
+    if (format.suffix == QStringLiteral("webp"))
+        return writeData(encodedWebp(image), path);
     QByteArray data;
     QBuffer buffer(&data);
     QImageWriter writer(&buffer, format.suffix.toLatin1());
@@ -265,8 +269,8 @@ const QList<ImageFormat> &imageFormats()
     static const QList<ImageFormat> formats{
         // 只影响压缩得多紧，画面都没有损失。照片多的图片比默认值快 5 倍，文件大一成。
         {QStringLiteral("png"), QStringLiteral("PNG"), tr("画面没有损失，哪里都能打开"), kUnlimited, 75},
-        // 100 表示无损。文字多的截图用有损压缩，文件反而更大。
-        {QStringLiteral("webp"), QStringLiteral("WebP"), tr("画面没有损失，文件比 PNG 小"), 16383, 100},
+        // 用无损压缩。文字多的截图用有损压缩，文件反而更大。
+        {QStringLiteral("webp"), QStringLiteral("WebP"), tr("画面没有损失，文件比 PNG 小"), 16383, -1},
         // 高于 90 时才保留全部颜色，否则彩色的文字会发糊。
         {QStringLiteral("jpg"), QStringLiteral("JPG"), tr("画面稍有损失，哪里都能打开"), 65500, 92},
         {QStringLiteral("avif"), QStringLiteral("AVIF"), tr("画面稍有损失，照片多时文件最小"), kAvifMaxSide, -1},

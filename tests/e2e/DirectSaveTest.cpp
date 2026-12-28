@@ -29,6 +29,7 @@ private slots:
     void directSavingDoesNotWait();
     void photoIsSavedQuickly_data();
     void photoIsSavedQuickly();
+    void smallWebpIsCompressedMost();
     void directlySavedCaptureIsKept();
     void tooLongImageIsSavedDirectly();
     void pinIsSavedDirectly();
@@ -285,6 +286,7 @@ void DirectSaveTest::photoIsSavedQuickly_data()
     // 交给 Qt 保存时的画质，压缩得最仔细，也没有损失。
     QTest::addColumn<int>("quality");
     QTest::newRow("PNG") << QSize(2000, 1500) << -1;
+    QTest::newRow("WebP") << QSize(5120, 2880) << 100;
 }
 
 // 照片多的图片，仔细压缩要好几秒。压缩得快一些，画面仍然没有损失，文件只大一点。
@@ -326,6 +328,28 @@ void DirectSaveTest::photoIsSavedQuickly()
     const qint64 fileSize = QFileInfo(path).size();
     const qint64 usualSize = QFileInfo(usual).size();
     QVERIFY2(fileSize < usualSize * 1.3, qPrintable(QString("%1 %2").arg(fileSize).arg(usualSize)));
+}
+
+// 很快就能压缩完的图片，存成 WebP 时压缩到最小。透明的部分和颜色都不变。
+void DirectSaveTest::smallWebpIsCompressedMost()
+{
+    chooseOption("截图", "WebP");
+    turnOnSaving(kSaveDirectly);
+    openCollage({gradientFrame().image, plainFrame().image.copy(0, 0, 300, 200)});
+    QTest::mouseClick(colorButtons(collage::collageWindow())[0], Qt::LeftButton);
+    const QImage image = copiedCollage();
+    QCOMPARE(image.pixelColor(image.width() - 1, image.height() - 1).alpha(), 0);
+    pressInCollage(QKeySequence::Save);
+    QCOMPARE(savedImages().size(), 1);
+    const QString path = QDir(m_imageDir).filePath(savedImages().first());
+    const QImage saved(path);
+    QCOMPARE(saved.colorSpace(), QColorSpace(QColorSpace::DisplayP3));
+    QCOMPARE(difference(saved.convertToFormat(image.format()), image), "");
+    const QString smallest = m_dataDir.filePath("仔细压缩");
+    QVERIFY(saved.save(smallest, "WebP", 100));
+    const qint64 fileSize = QFileInfo(path).size();
+    const qint64 smallestSize = QFileInfo(smallest).size();
+    QVERIFY2(fileSize <= smallestSize * 1.01, qPrintable(QString("%1 %2").arg(fileSize).arg(smallestSize)));
 }
 
 void DirectSaveTest::directlySavedCaptureIsKept()
