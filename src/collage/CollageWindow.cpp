@@ -65,7 +65,7 @@ constexpr auto kDirectoryKey = "collage/lastDirectory";
 
 QString withShortcut(const QString &name, const QKeySequence &shortcut)
 {
-    return name + u'\t' + ui::nativeShortcutText(shortcut);
+    return name + u'\t' + ui::shortcutText(shortcut);
 }
 
 QStringList localFiles(const QMimeData &data)

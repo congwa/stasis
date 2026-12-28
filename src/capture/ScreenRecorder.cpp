@@ -313,8 +313,7 @@ void ScreenRecorder::createOptions()
             [this] { QSettings().setValue(kClickEffectKey, int(clickEffect())); });
 
     m_keysAction = createOption(tr("按键"), QStringLiteral(":/icons/keyboard.svg"),
-                                tr("在录屏的左下角显示按下的键，比如 %1")
-                                    .arg(QKeySequence(QKeySequence::Copy).toString(QKeySequence::NativeText)));
+                                tr("在录屏的左下角显示按下的键，比如 %1").arg(ui::shortcutText(QKeySequence::Copy)));
     m_keysAction->setChecked(settings.value(kKeysKey).toBool() && platform::hasKeyPressAccess());
     connect(m_keysAction, &QAction::triggered, this, &ScreenRecorder::setKeysOn);
 }

@@ -327,7 +327,7 @@ void CollageTest::changesAreUndone()
     collage::showCollage({kPictures[1]});
     auto *undo = buttonIn(collage::collageWindow(), "撤销");
     auto *redo = buttonIn(collage::collageWindow(), "重做");
-    QCOMPARE(undo->toolTip(), "撤销\t" + QKeySequence(QKeySequence::Undo).toString(QKeySequence::NativeText));
+    QCOMPARE(undo->toolTip(), nativeKeys("撤销\tCmd+Z"));
     QVERIFY(undo->isEnabled() && !redo->isEnabled());
     clickButton(collage::collageWindow(), "撤销");
     QCOMPARE(difference(copiedCollage(), kPictures[0]), "");

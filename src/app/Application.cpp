@@ -51,13 +51,14 @@ Application::Application(QObject *parent)
 
     QAction *captureAction = m_menu.addAction(captureCommand().name, this, startRegion);
     connect(&m_menu, &QMenu::aboutToShow, captureAction, [captureAction, captureHotkey] {
+        const QString shortcut = ui::shortcutText(captureHotkey->shortcut());
 #ifdef Q_OS_WIN
         // 菜单按快捷键自己写的文字里，Windows 徽标键是 Meta。制表符后面的文字显示在快捷键的位置。
-        captureAction->setText(captureCommand().name + u'\t' + ui::nativeShortcutText(captureHotkey->shortcut()));
+        captureAction->setText(captureCommand().name + u'\t' + shortcut);
 #else
-        // 只用来在菜单里显示全局快捷键，按键由 GlobalHotkey 处理。
-        captureAction->setShortcutContext(Qt::WidgetShortcut);
-        captureAction->setShortcut(captureHotkey->shortcut());
+        // macOS 的菜单只会用符号显示快捷键，所以写在名称后面。
+        captureAction->setText(shortcut.isEmpty() ? captureCommand().name
+                                                  : tr("%1（%2）").arg(captureCommand().name, shortcut));
 #endif
     });
     m_menu.addAction(tr("图片拼接…"), qApp, [] { collage::showCollage(); });

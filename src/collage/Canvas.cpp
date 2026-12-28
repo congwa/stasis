@@ -5,6 +5,7 @@
 #include "collage/Snapping.h"
 #include "platform/Windowing.h"
 #include "ui/Colors.h"
+#include "ui/ShortcutField.h"
 
 #include <QApplication>
 #include <QColorSpace>
@@ -571,8 +572,7 @@ void Canvas::paintHint(QPainter &painter) const
     painter.setFont(smaller);
     painter.setPen(ui::withOpacity(text, 0.5));
     painter.drawText(lower, Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap,
-                     tr("也可以按 %1 粘贴，或者点左边的“添加图片”")
-                         .arg(QKeySequence(QKeySequence::Paste).toString(QKeySequence::NativeText)));
+                     tr("也可以按 %1 粘贴，或者点左边的“添加图片”").arg(ui::shortcutText(QKeySequence::Paste)));
 }
 
 void Canvas::paintImage(QPainter &painter, const QImage &image, const QSize &size, const QRectF &target)

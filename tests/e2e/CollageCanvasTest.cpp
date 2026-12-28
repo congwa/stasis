@@ -197,8 +197,7 @@ void CollageCanvasTest::emptyCanvasTellsHowToAddImages()
         contrasts.append(backdrop.lightness() - darkest);
     };
     isLine({0, 0, 600, 250}, "把图片拖到这里", 1);
-    const QString paste = QKeySequence(QKeySequence::Paste).toString(QKeySequence::NativeText);
-    isLine({0, 250, 600, 250}, QString("也可以按 %1 粘贴，或者点左边的“添加图片”").arg(paste), 0.85);
+    isLine({0, 250, 600, 250}, nativeKeys("也可以按 Cmd+V 粘贴，或者点左边的“添加图片”"), 0.85);
     QCOMPARE(contrasts.size(), 2);
     // 第二行淡一些。
     QVERIFY(contrasts[1] > 60);

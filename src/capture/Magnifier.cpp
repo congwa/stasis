@@ -85,8 +85,7 @@ Magnifier::Magnifier()
     layout->setAlignment(colorRow, Qt::AlignHCenter);
     m_originHint = new QLabel;
     m_originHint->setObjectName(QStringLiteral("originHint"));
-    const QString shift = QKeySequence(Qt::Key_Shift).toString(QKeySequence::NativeText);
-    for (QLabel *hint : {new QLabel(tr("%1: 切换 HEX/RGB").arg(shift)), new QLabel(tr("C: 复制颜色")), m_originHint})
+    for (QLabel *hint : {new QLabel(tr("Shift: 切换 HEX/RGB")), new QLabel(tr("C: 复制颜色")), m_originHint})
         layout->addWidget(hint, 0, Qt::AlignHCenter);
     setFixedSize(kLens.width() + kBorder * 2, layout->sizeHint().height());
 }

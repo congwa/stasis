@@ -227,7 +227,7 @@ void CollageListTest::hoveredImageIsRemoved()
     QCursor::setPos(collageList()->mapToGlobal(rowCenter(1)));
     QTRY_VERIFY(rowButton({}));
     QCOMPARE(rowButton({})->y() / 96, 1);
-    QCOMPARE(rowButton({})->toolTip(), nativeKeys("删除\t⌫"));
+    QCOMPARE(rowButton({})->toolTip(), nativeKeys("删除\tDelete"));
     QCursor::setPos(collageList()->mapToGlobal(rowCenter(4)));
     QTRY_VERIFY(!rowButton({}));
 

@@ -75,7 +75,7 @@ QImage arranged(const QSize &size, const QColor &background, const QList<std::pa
 QString rearrangeQuestion(const QString &arrangement)
 {
     return QString("改成“%1”？\n所有图片会重新排列，你调好的样子会变。改错了可以按 %2 撤销。")
-        .arg(arrangement, QKeySequence(QKeySequence::Undo).toString(QKeySequence::NativeText));
+        .arg(arrangement, nativeKeys("Cmd+Z"));
 }
 
 QImage shrunk(const QImage &image, const QSize &size)

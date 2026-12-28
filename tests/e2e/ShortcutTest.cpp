@@ -1,4 +1,5 @@
 #include "support/Fixture.h"
+#include "ui/ShortcutField.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -21,6 +22,7 @@ private slots:
     void shortcutCanBeChanged();
     void restoreShortcutCanBeChanged();
     void windowsOnlyShortcutCanBeChanged();
+    void longShortcutsFitInField();
     void unusableShortcutsAreExplained_data();
     void unusableShortcutsAreExplained();
     void shortcutCanBeCleared();
@@ -215,12 +217,12 @@ void ShortcutTest::shortcutCanBeChanged()
     for (const ToolSpec &spec : toolSpecs())
         QCOMPARE(shownShortcut(spec.name), spec.defaultShortcut.toString(QKeySequence::NativeText));
     QCOMPARE(shownShortcut("长截图"), "L");
-    QCOMPARE(shownShortcut("保存"), nativeKeys("⌘ S"));
+    QCOMPARE(shownShortcut("保存"), nativeKeys("Cmd+S"));
 
     changeShortcut("箭头", Qt::Key_J);
     QCOMPARE(shownShortcut("箭头"), "J");
     changeShortcut("长截图", Qt::Key_L, Qt::ControlModifier | Qt::ShiftModifier);
-    QCOMPARE(shownShortcut("长截图"), nativeKeys("⇧ ⌘ L"));
+    QCOMPARE(shownShortcut("长截图"), nativeKeys("Cmd+Shift+L"));
     changeShortcut("复制", Qt::Key_Y);
     QCOMPARE(shortcutProblem("复制"), "");
 
@@ -282,7 +284,7 @@ void ShortcutTest::restoreShortcutCanBeChanged()
 void ShortcutTest::windowsOnlyShortcutCanBeChanged()
 {
     openSettings();
-    QCOMPARE(shownShortcut("只识别整个窗口"), nativeKeys("⇥"));
+    QCOMPARE(shownShortcut("只识别整个窗口"), nativeKeys("Tab"));
     changeShortcut("只识别整个窗口", Qt::Key_X);
     QCOMPARE(shownShortcut("只识别整个窗口"), "X");
     QCursor::setPos(kInPost);
@@ -295,6 +297,21 @@ void ShortcutTest::windowsOnlyShortcutCanBeChanged()
     QCOMPARE(brightArea(), kVisibleBackWindow);
 }
 
+// 修饰键全按着时，框里也放得下，两边留出空隙。
+void ShortcutTest::longShortcutsFitInField()
+{
+    openSettings();
+    changeShortcut("截图", Qt::Key_F12, Qt::MetaModifier | Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier);
+    QCOMPARE(shownShortcut("截图"), nativeKeys("Ctrl+Cmd+Opt+Shift+F12"));
+    auto *field = shortcutRow("截图")->findChild<ui::ShortcutField *>();
+    const QImage image = field->grab().toImage();
+    const int middle = image.height() / 2;
+    for (const int x : {4, 5, image.width() - 6, image.width() - 5}) {
+        for (int y = middle - 6; y <= middle + 6; ++y)
+            QCOMPARE(image.pixelColor(x, y), image.pixelColor(4, middle));
+    }
+}
+
 void ShortcutTest::unusableShortcutsAreExplained_data()
 {
     QTest::addColumn<QString>("name");
@@ -305,34 +322,34 @@ void ShortcutTest::unusableShortcutsAreExplained_data()
                         const char *problem) { QTest::newRow(row) << name << key << modifiers << nativeKeys(problem); };
     const Qt::KeyboardModifiers global = captureCommand().defaultShortcut[0].keyboardModifiers();
     add("别的功能", "箭头", Qt::Key_L, {}, "L 已用于“长截图”，请换一个");
-    add("开始截图", "箭头", Qt::Key_A, global, "⌃ ⌥ A 已用于“截图”，请换一个");
+    add("开始截图", "箭头", Qt::Key_A, global, "Ctrl+Opt+A 已用于“截图”，请换一个");
     add("移动鼠标", "箭头", Qt::Key_W, {}, "W 已用于“移动鼠标”，请换一个");
-    add("移动鼠标，方向键", "箭头", Qt::Key_Up, Qt::KeypadModifier, "↑ 已用于“移动鼠标”，请换一个");
-    add("移动鼠标，按住 Shift", "箭头", Qt::Key_D, Qt::ShiftModifier, "⇧ D 已用于“移动鼠标”，请换一个");
-    add("回车", "箭头", Qt::Key_Return, {}, "↵ 已用于“复制”，请换一个");
-    add("删除", "箭头", Qt::Key_Backspace, {}, "⌫ 已用于“删除标注”，请换一个");
-    add("撤销", "箭头", Qt::Key_Z, Qt::ControlModifier, "⌘ Z 已用于“撤销”，请换一个");
+    add("移动鼠标，方向键", "箭头", Qt::Key_Up, Qt::KeypadModifier, "Up 已用于“移动鼠标”，请换一个");
+    add("移动鼠标，按住 Shift", "箭头", Qt::Key_D, Qt::ShiftModifier, "Shift+D 已用于“移动鼠标”，请换一个");
+    add("回车", "箭头", Qt::Key_Return, {}, "Return 已用于“复制”，请换一个");
+    add("删除", "箭头", Qt::Key_Backspace, {}, "Delete 已用于“删除标注”，请换一个");
+    add("撤销", "箭头", Qt::Key_Z, Qt::ControlModifier, "Cmd+Z 已用于“撤销”，请换一个");
     add("以前的截图", "箭头", Qt::Key_Comma, {}, ", 已用于“上一次截图”，请换一个");
-    add("以前的截图，按住 Shift", "箭头", Qt::Key_Period, Qt::ShiftModifier, "⇧ . 已用于“下一次截图”，请换一个");
+    add("以前的截图，按住 Shift", "箭头", Qt::Key_Period, Qt::ShiftModifier, "Shift+. 已用于“下一次截图”，请换一个");
     add("恢复选区", "箭头", Qt::Key_Space, {}, "Space 已用于“恢复上次的选区”，请换一个");
-    add("重做", "箭头", Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier, "⇧ ⌘ Z 已用于“重做”，请换一个");
+    add("重做", "箭头", Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier, "Cmd+Shift+Z 已用于“重做”，请换一个");
     // 这几个在框选前也能用，不能占用那时的键。
     add("只识别窗口，复制颜色", "只识别整个窗口", Qt::Key_C, {}, "C 已用于“复制颜色”，请换一个");
     add("只识别窗口，恢复选区", "只识别整个窗口", Qt::Key_Space, {}, "Space 已用于“恢复上次的选区”，请换一个");
     add("恢复选区，复制颜色", "恢复上次的选区", Qt::Key_C, {}, "C 已用于“复制颜色”，请换一个");
     add("恢复选区，切换坐标", "恢复上次的选区", Qt::Key_P, {}, "P 已用于“切换坐标的起点”，请换一个");
-    add("恢复选区，只识别窗口", "恢复上次的选区", Qt::Key_Tab, {}, "⇥ 已用于“只识别整个窗口”，请换一个");
+    add("恢复选区，只识别窗口", "恢复上次的选区", Qt::Key_Tab, {}, "Tab 已用于“只识别整个窗口”，请换一个");
     add("恢复选区，别的功能", "恢复上次的选区", Qt::Key_L, {}, "L 已用于“长截图”，请换一个");
     add("复制颜色", "显示鼠标指针", Qt::Key_C, {}, "C 已用于“复制颜色”，请换一个");
-    add("复制颜色，按住 Shift", "显示鼠标指针", Qt::Key_C, Qt::ShiftModifier, "⇧ C 已用于“复制颜色”，请换一个");
+    add("复制颜色，按住 Shift", "显示鼠标指针", Qt::Key_C, Qt::ShiftModifier, "Shift+C 已用于“复制颜色”，请换一个");
     add("切换坐标", "显示鼠标指针", Qt::Key_P, {}, "P 已用于“切换坐标的起点”，请换一个");
-    add("只识别窗口", "显示鼠标指针", Qt::Key_Tab, {}, "⇥ 已用于“只识别整个窗口”，请换一个");
+    add("只识别窗口", "显示鼠标指针", Qt::Key_Tab, {}, "Tab 已用于“只识别整个窗口”，请换一个");
     // 单独一个字母会让用户在别的程序里打不出这个字母。
-    add("截图只有字母", "截图", Qt::Key_X, {}, "要加上 ⌘、⌃ 或 ⌥，否则会影响打字");
-    add("截图只加 Shift", "截图", Qt::Key_X, Qt::ShiftModifier, "要加上 ⌘、⌃ 或 ⌥，否则会影响打字");
-    add("固定剪贴板里的图片只有字母", "固定剪贴板里的图片", Qt::Key_X, {}, "要加上 ⌘、⌃ 或 ⌥，否则会影响打字");
-    add("两个全局快捷键相同", "固定剪贴板里的图片", Qt::Key_A, global, "⌃ ⌥ A 已用于“截图”，请换一个");
-    add("截图被占用", "截图", Qt::Key_X, Qt::ControlModifier, "⌘ X 不能用，可能被其他程序占用了，请换一个");
+    add("截图只有字母", "截图", Qt::Key_X, {}, "要加上 Cmd、Ctrl 或 Opt，否则会影响打字");
+    add("截图只加 Shift", "截图", Qt::Key_X, Qt::ShiftModifier, "要加上 Cmd、Ctrl 或 Opt，否则会影响打字");
+    add("固定剪贴板里的图片只有字母", "固定剪贴板里的图片", Qt::Key_X, {}, "要加上 Cmd、Ctrl 或 Opt，否则会影响打字");
+    add("两个全局快捷键相同", "固定剪贴板里的图片", Qt::Key_A, global, "Ctrl+Opt+A 已用于“截图”，请换一个");
+    add("截图被占用", "截图", Qt::Key_X, Qt::ControlModifier, "Cmd+X 不能用，可能被其他程序占用了，请换一个");
 }
 
 void ShortcutTest::unusableShortcutsAreExplained()
@@ -350,8 +367,8 @@ void ShortcutTest::unusableShortcutsAreExplained()
     QCOMPARE(shownShortcut(name), "按下新的快捷键");
     QTest::keyClick(m_settings->windowHandle(), Qt::Key_J, Qt::ControlModifier);
     QCOMPARE(shortcutProblem(name), "");
-    QCOMPARE(shownShortcut(name), nativeKeys("⌘ J"));
-    QVERIFY(before != nativeKeys("⌘ J"));
+    QCOMPARE(shownShortcut(name), nativeKeys("Cmd+J"));
+    QVERIFY(before != nativeKeys("Cmd+J"));
 }
 
 void ShortcutTest::shortcutCanBeCleared()
@@ -410,7 +427,7 @@ void ShortcutTest::changingShortcutCanBeCanceled()
     startChanging("保存");
     QCOMPARE(shownShortcut("长截图"), "L");
     QTest::keyClick(m_settings->windowHandle(), Qt::Key_Escape);
-    QCOMPARE(shownShortcut("保存"), nativeKeys("⌘ S"));
+    QCOMPARE(shownShortcut("保存"), nativeKeys("Cmd+S"));
 
     // 只按住修饰键时继续等。
     startChanging("长截图");
@@ -423,7 +440,7 @@ void ShortcutTest::changingShortcutCanBeCanceled()
     QCOMPARE(shownShortcut("长截图"), "按下新的快捷键");
     QTest::keyClick(m_settings->windowHandle(), Qt::Key_W, Qt::ControlModifier);
     QVERIFY(m_settings->isVisible());
-    QCOMPARE(shownShortcut("长截图"), nativeKeys("⌘ W"));
+    QCOMPARE(shownShortcut("长截图"), nativeKeys("Cmd+W"));
     startChanging("长截图");
     QTest::keyClick(m_settings->windowHandle(), Qt::Key_L);
     // 按原来的键等于没有改。
@@ -439,19 +456,19 @@ void ShortcutTest::changingShortcutCanBeCanceled()
 void ShortcutTest::captureShortcutCanBeChanged()
 {
     openSettings();
-    QCOMPARE(shownShortcut("截图"), nativeKeys("⌃ ⌥ A"));
-    QCOMPARE(shownShortcut("固定剪贴板里的图片"), nativeKeys("⌃ ⌥ V"));
+    QCOMPARE(shownShortcut("截图"), nativeKeys("Ctrl+Opt+A"));
+    QCOMPARE(shownShortcut("固定剪贴板里的图片"), nativeKeys("Ctrl+Opt+V"));
     startChanging("截图");
     // 等用户按键时全部停用，否则按下现在的快捷键会开始截图，也录不到。
     QCOMPARE(registeredShortcut(captureCommand()), QKeySequence());
     QCOMPARE(registeredShortcut(pinCopiedCommand()), QKeySequence());
     QTest::keyClick(m_settings->windowHandle(), Qt::Key_4, Qt::ControlModifier | Qt::AltModifier);
-    QCOMPARE(shownShortcut("截图"), nativeKeys("⌥ ⌘ 4"));
+    QCOMPARE(shownShortcut("截图"), nativeKeys("Cmd+Opt+4"));
     QCOMPARE(registeredShortcut(captureCommand()), QKeySequence(Qt::ControlModifier | Qt::AltModifier | Qt::Key_4));
     QCOMPARE(registeredShortcut(pinCopiedCommand()), pinCopiedCommand().defaultShortcut);
     // Qt 把 Windows 徽标键叫作 Meta，用户看到的是 Win。
     changeShortcut("截图", Qt::Key_A, Qt::MetaModifier | Qt::ControlModifier);
-    QCOMPARE(shownShortcut("截图"), nativeKeys("⌃ ⌘ A"));
+    QCOMPARE(shownShortcut("截图"), nativeKeys("Ctrl+Cmd+A"));
     // F1 这样的键不会打出文字，可以单独用。
     changeShortcut("截图", Qt::Key_F1);
     QCOMPARE(shownShortcut("截图"), "F1");
@@ -482,7 +499,7 @@ void ShortcutTest::shiftedDigitIsShownAsDigit()
     openSettings();
     // 按住 Shift 再按 1，系统报告的是“!”。
     changeShortcut("箭头", Qt::Key_Exclam, Qt::ShiftModifier);
-    QCOMPARE(shownShortcut("箭头"), nativeKeys("⇧ 1"));
+    QCOMPARE(shownShortcut("箭头"), nativeKeys("Shift+1"));
 }
 
 void ShortcutTest::restoreDefaultShortcuts(const QString &choice)
@@ -515,7 +532,7 @@ void ShortcutTest::defaultShortcutsCanBeRestored()
     QCOMPARE(shownShortcut("箭头"), "J");
     restoreDefaultShortcuts("恢复默认");
     QCOMPARE(shownShortcut("箭头"), "1");
-    QCOMPARE(shownShortcut("截图"), nativeKeys("⌃ ⌥ A"));
+    QCOMPARE(shownShortcut("截图"), nativeKeys("Ctrl+Opt+A"));
     QCOMPARE(registeredShortcut(captureCommand()), captureCommand().defaultShortcut);
     QVERIFY(!button->isEnabled());
 }
@@ -546,8 +563,8 @@ void ShortcutTest::takenDefaultGlobalShortcutIsReported()
     restoreDefaultShortcuts("恢复默认");
     QCOMPARE(shownShortcut("箭头"), "1");
     // 刚才在“标注”里，切回来才看得到原因。
-    QCOMPARE(shownShortcut("截图"), nativeKeys("⌃ ⌥ A"));
-    QCOMPARE(shortcutProblem("截图"), nativeKeys("⌃ ⌥ A 不能用，可能被其他程序占用了，请换一个"));
+    QCOMPARE(shownShortcut("截图"), nativeKeys("Ctrl+Opt+A"));
+    QCOMPARE(shortcutProblem("截图"), nativeKeys("Ctrl+Opt+A 不能用，可能被其他程序占用了，请换一个"));
     QCOMPARE(shortcutProblem("固定剪贴板里的图片"), "");
     QCOMPARE(registeredShortcut(captureCommand()), QKeySequence());
     changeShortcut("截图", Qt::Key_F1);

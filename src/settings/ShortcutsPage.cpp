@@ -139,7 +139,7 @@ QString ShortcutsPage::problemWith(const Command &command, const QKeySequence &s
     if (command.isGlobal && !(shortcut[0].keyboardModifiers() & ~Qt::ShiftModifier)
         && !isFunctionKey(shortcut[0].key())) {
 #ifdef Q_OS_MACOS
-        return tr("要加上 ⌘、⌃ 或 ⌥，否则会影响打字");
+        return tr("要加上 Cmd、Ctrl 或 Opt，否则会影响打字");
 #else
         return tr("要加上 Ctrl 或 Alt，否则会影响打字");
 #endif

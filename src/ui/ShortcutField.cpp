@@ -5,7 +5,8 @@
 
 #include <QKeyEvent>
 #include <QPainter>
-#include <QRegularExpression>
+
+#include <algorithm>
 
 namespace stasis::ui {
 
@@ -13,19 +14,25 @@ namespace {
 
 constexpr QSize kSize(128, 26);
 constexpr qreal kRadius = 6;
+constexpr int kPadding = 6;
 
 } // namespace
 
-QString nativeShortcutText(const QKeySequence &shortcut)
-{
-    // Qt 把 Windows 徽标键叫作 Meta。macOS 上的写法里没有这个词。
-    return shortcut.toString(QKeySequence::NativeText).replace(QStringLiteral("Meta+"), QStringLiteral("Win+"));
-}
-
 QString shortcutText(const QKeySequence &shortcut)
 {
-    static const QRegularExpression modifier(QStringLiteral("([⌃⌥⇧⌘])(?=.)"));
-    return nativeShortcutText(shortcut).replace(modifier, QStringLiteral("\\1 "));
+#ifdef Q_OS_MACOS
+    // Qt 按 Windows 的键盘起名：Command 键叫 Ctrl，Control 键叫 Meta，印着 delete 的键叫 Backspace。
+    // 换的顺序不能变，否则换好的名字会再换一次。
+    return shortcut.toString(QKeySequence::PortableText)
+        .replace(QStringLiteral("Ctrl+"), QStringLiteral("Cmd+"))
+        .replace(QStringLiteral("Meta+"), QStringLiteral("Ctrl+"))
+        .replace(QStringLiteral("Alt+"), QStringLiteral("Opt+"))
+        .replace(QStringLiteral("Del"), QStringLiteral("Fwd Del"))
+        .replace(QStringLiteral("Backspace"), QStringLiteral("Delete"));
+#else
+    // Qt 把 Windows 徽标键叫作 Meta。
+    return shortcut.toString(QKeySequence::NativeText).replace(QStringLiteral("Meta+"), QStringLiteral("Win+"));
+#endif
 }
 
 ShortcutField::ShortcutField(QWidget *parent)
@@ -113,7 +120,11 @@ void ShortcutField::paintEvent(QPaintEvent *)
     const qreal inset = border / 2;
     painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), kRadius, kRadius);
     painter.setPen(withOpacity(text, m_recording || m_shortcut.isEmpty() ? 0.6 : 1));
-    painter.drawText(rect(), Qt::AlignCenter, this->text());
+    // 按着三四个修饰键的快捷键太长，缩小到放得下。字号越小字距越宽，只改字号仍然可能超出，所以整个缩小。
+    const qreal textWidth = QFontMetricsF(font()).horizontalAdvance(this->text());
+    const qreal scale = std::min((width() - 2 * kPadding) / textWidth, 1.0);
+    painter.scale(scale, scale);
+    painter.drawText(QRectF(0, 0, width() / scale, height() / scale), Qt::AlignCenter, this->text());
 }
 
 void ShortcutField::updateText()

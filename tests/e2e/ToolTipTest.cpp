@@ -84,7 +84,7 @@ void ToolTipTest::toolTipsExplainButtons()
     QVERIFY(isBelow(longCapture));
     const QToolButton *leave = buttonIn(toolbar(), "退出截图");
     pointAt(leave);
-    QTRY_COMPARE_WITH_TIMEOUT(toolTipTexts(), QStringList({"退出截图", nativeKeys("⎋")}), 300);
+    QTRY_COMPARE_WITH_TIMEOUT(toolTipTexts(), QStringList({"退出截图", "Esc"}), 300);
     QVERIFY(isBelow(leave));
 
     // 移到没有提示的地方就收起。

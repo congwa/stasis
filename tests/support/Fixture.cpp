@@ -31,12 +31,10 @@
 QString nativeKeys(QString text)
 {
 #ifdef Q_OS_WIN
-    for (const auto &[symbols, names] :
-         {std::pair("⌘、⌃ 或 ⌥", "Ctrl 或 Alt"), std::pair("⌃ ⌥ ", "Ctrl+Alt+"), std::pair("⌥ ⌘ ", "Ctrl+Alt+"),
-          std::pair("⌃ ⌘ ", "Win+Ctrl+"), std::pair("⇧ ⌘ ", "Ctrl+Shift+"), std::pair("⌘ ", "Ctrl+"),
-          std::pair("⇧ ", "Shift+"), std::pair("↵", "Return"), std::pair("⌫", "Backspace"), std::pair("↑", "Up"),
-          std::pair("⇥", "Tab"), std::pair("⎋", "Esc")})
-        text.replace(symbols, names);
+    for (const auto &[mac, windows] :
+         {std::pair("Cmd、Ctrl 或 Opt", "Ctrl 或 Alt"), std::pair("Ctrl+Cmd+", "Win+Ctrl+"), std::pair("Cmd+", "Ctrl+"),
+          std::pair("Opt+", "Alt+"), std::pair("Delete", "Backspace")})
+        text.replace(mac, windows);
 #endif
     return text;
 }

@@ -243,7 +243,7 @@ void SettingsPanel::arrange(int id)
     if (id == int(collage.arrangement()))
         return;
     const QString name = m_arrangement->button(id)->text();
-    const QString undo = ui::nativeShortcutText(QKeySequence(QKeySequence::Undo));
+    const QString undo = ui::shortcutText(QKeySequence(QKeySequence::Undo));
     if (Arrangement(id) != Arrangement::Free && collage.isAdjusted()
         && !ui::confirm(tr("改成“%1”？").arg(name),
                         tr("所有图片会重新排列，你调好的样子会变。改错了可以按 %1 撤销。").arg(undo),

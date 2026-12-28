@@ -66,7 +66,7 @@ void showShortcutInToolTip(QAction *action, const QString &detail)
 {
     QString toolTip = action->text();
     if (const QKeySequence shortcut = action->shortcut(); !shortcut.isEmpty())
-        toolTip += u'\t' + ui::nativeShortcutText(shortcut);
+        toolTip += u'\t' + ui::shortcutText(shortcut);
     if (!detail.isEmpty())
         toolTip += u'\n' + detail;
     action->setToolTip(toolTip);

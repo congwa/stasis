@@ -5,10 +5,7 @@
 
 namespace stasis::ui {
 
-// 快捷键在这个系统上的写法，比如 ⌃⌥A 或 Ctrl+Alt+A。
-QString nativeShortcutText(const QKeySequence &shortcut);
-
-// 同上，macOS 上的符号分开显示，比如 ⌃ ⌥ A。
+// 界面上显示的快捷键，用这个系统的键盘上的英文键名，长的用简写，比如 Ctrl+Opt+A 或 Ctrl+Alt+A。
 QString shortcutText(const QKeySequence &shortcut);
 
 // 显示一个快捷键的框。点一下以后等用户按下新的快捷键，按 Esc 或点别处取消。

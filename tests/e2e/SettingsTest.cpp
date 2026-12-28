@@ -466,13 +466,13 @@ void SettingsTest::aboutShowsProject()
     }
 }
 
-// 界面上不出现只有另一个系统才有的键和说法。
+// 界面上不出现只有另一个系统才有的键和说法，按键写英文名，不用符号。
 void SettingsTest::wordingSuitsTheSystem()
 {
 #ifdef Q_OS_WIN
-    const QRegularExpression foreign("[⌘⌃⌥⇧]|菜单栏|程序坞|访达|登录项");
+    const QRegularExpression foreign("[⌘⌃⌥⇧⇥⌫⎋]|Cmd|Opt|菜单栏|程序坞|访达|登录项");
 #else
-    const QRegularExpression foreign("Ctrl|Alt|Shift|任务栏");
+    const QRegularExpression foreign("[⌘⌃⌥⇧⇥⌫⎋]|Alt|Win|任务栏");
 #endif
     const auto check = [&] {
         for (const QWidget *widget : QApplication::allWidgets()) {
