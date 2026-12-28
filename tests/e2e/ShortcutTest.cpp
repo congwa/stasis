@@ -306,7 +306,7 @@ void ShortcutTest::longShortcutsFitInField()
     auto *field = shortcutRow("截图")->findChild<ui::ShortcutField *>();
     const QImage image = field->grab().toImage();
     const int middle = image.height() / 2;
-    for (const int x : {4, 5, image.width() - 6, image.width() - 5}) {
+    for (const int x : {3, 4, image.width() - 5, image.width() - 4}) {
         for (int y = middle - 6; y <= middle + 6; ++y)
             QCOMPARE(image.pixelColor(x, y), image.pixelColor(4, middle));
     }
