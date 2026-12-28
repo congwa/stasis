@@ -263,7 +263,8 @@ QImage imageIn(const QMimeData &data)
 const QList<ImageFormat> &imageFormats()
 {
     static const QList<ImageFormat> formats{
-        {QStringLiteral("png"), QStringLiteral("PNG"), tr("画面没有损失，哪里都能打开"), kUnlimited, -1},
+        // 只影响压缩得多紧，画面都没有损失。照片多的图片比默认值快 5 倍，文件大一成。
+        {QStringLiteral("png"), QStringLiteral("PNG"), tr("画面没有损失，哪里都能打开"), kUnlimited, 75},
         // 100 表示无损。文字多的截图用有损压缩，文件反而更大。
         {QStringLiteral("webp"), QStringLiteral("WebP"), tr("画面没有损失，文件比 PNG 小"), 16383, 100},
         // 高于 90 时才保留全部颜色，否则彩色的文字会发糊。

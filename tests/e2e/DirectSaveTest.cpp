@@ -12,6 +12,9 @@
 #include <QSignalSpy>
 #include <QStandardPaths>
 
+#include <cmath>
+#include <ctime>
+
 // 不弹出对话框，直接保存到设置好的文件夹。
 class DirectSaveTest : public Fixture {
     Q_OBJECT
@@ -24,6 +27,8 @@ private slots:
     void copiedImageIsAlsoSaved();
     void directSavingKeepsExistingFiles();
     void directSavingDoesNotWait();
+    void photoIsSavedQuickly_data();
+    void photoIsSavedQuickly();
     void directlySavedCaptureIsKept();
     void tooLongImageIsSavedDirectly();
     void pinIsSavedDirectly();
@@ -272,6 +277,55 @@ void DirectSaveTest::directSavingDoesNotWait()
     QCOMPARE(QDir(m_imageDir).entryList(QDir::Files), QStringList());
     busy.release();
     QCOMPARE(difference(savedImage(), image), "");
+}
+
+void DirectSaveTest::photoIsSavedQuickly_data()
+{
+    QTest::addColumn<QSize>("size");
+    // 交给 Qt 保存时的画质，压缩得最仔细，也没有损失。
+    QTest::addColumn<int>("quality");
+    QTest::newRow("PNG") << QSize(2000, 1500) << -1;
+}
+
+// 照片多的图片，仔细压缩要好几秒。压缩得快一些，画面仍然没有损失，文件只大一点。
+void DirectSaveTest::photoIsSavedQuickly()
+{
+    QFETCH(QSize, size);
+    QFETCH(int, quality);
+    chooseOption("截图", QTest::currentDataTag());
+    QImage photo(size, QImage::Format_RGB32);
+    photo.setColorSpace(QColorSpace::DisplayP3);
+    QRandomGenerator random(1);
+    for (int y = 0; y < photo.height(); ++y) {
+        for (int x = 0; x < photo.width(); ++x) {
+            // 照片里的噪点主要是明暗不同，三个颜色一起变。
+            const int noise = random.bounded(9);
+            const auto channel = [noise](double phase) { return int(128 + 90 * std::sin(phase)) + noise; };
+            photo.setPixel(x, y, qRgb(channel(x * 0.004), channel(y * 0.005), channel((x + y) * 0.003)));
+        }
+    }
+    // 只算本程序用的处理器时间，不受同时运行的其他测试影响。
+    const auto cost = [](const std::function<void()> &action) {
+        const std::clock_t start = std::clock();
+        action();
+        return std::clock() - start;
+    };
+    const QString usual = m_dataDir.filePath("仔细压缩");
+    const std::clock_t usualCost =
+        cost([&] { QVERIFY(photo.save(usual, qPrintable(QString(QTest::currentDataTag())), quality)); });
+
+    turnOnSaving(kSaveDirectly);
+    openCollage({photo});
+    const std::clock_t savingCost = cost([&] {
+        pressInCollage(QKeySequence::Save);
+        QCOMPARE(savedImages().size(), 1);
+    });
+    const QString path = QDir(m_imageDir).filePath(savedImages().first());
+    QCOMPARE(difference(QImage(path), photo), "");
+    QVERIFY2(savingCost * 1.5 < usualCost, qPrintable(QString("%1 %2").arg(savingCost).arg(usualCost)));
+    const qint64 fileSize = QFileInfo(path).size();
+    const qint64 usualSize = QFileInfo(usual).size();
+    QVERIFY2(fileSize < usualSize * 1.3, qPrintable(QString("%1 %2").arg(fileSize).arg(usualSize)));
 }
 
 void DirectSaveTest::directlySavedCaptureIsKept()
