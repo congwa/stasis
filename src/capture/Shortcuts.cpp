@@ -65,7 +65,7 @@ const Command &pinCopiedCommand()
 {
     static const Command command{
         .settingsKey = QStringLiteral("pinCopied"),
-        .name = tr("固定上次复制的图片"),
+        .name = tr("固定剪贴板里的图片"),
         .icon = QStringLiteral(":/icons/pin.svg"),
         .defaultShortcut = kGlobalModifiers | Qt::Key_V,
         .detail = {},
