@@ -244,7 +244,7 @@ if(APPLE)
         src/platform/*.h
         src/platform/macos/*.mm
     )
-    # 由 resources/logo.svg 生成。Qt 画不全它的投影和裁切，改图后用浏览器渲染成 1024×1024 的透明图片，再用 iconutil 合成。
+    # 由 resources/logo-macos.svg 生成。改图后渲染成 1024×1024 的透明图片，再用 iconutil 合成。
     # 不放 16 和 32 像素的版本，macOS 会给它们套上灰底；没有时系统从大图缩小，显示正常。
     set(app_icon "${CMAKE_SOURCE_DIR}/resources/Stasis.icns")
     set_source_files_properties("${app_icon}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
@@ -299,7 +299,8 @@ else()
         src/platform/*.h
         src/platform/windows/*.cpp src/platform/windows/*.h
     )
-    # 由 resources/Stasis.icns 里最大的一张裁掉四周的空白再缩小，Windows 的图标要占满画布。
+    # 由 resources/logo.svg 生成。Qt 画不全它的投影和裁切，改图后用浏览器渲染成 1024×1024 的透明图片，
+    # 裁掉四周的空白再缩小，Windows 的图标要占满画布。
     set(app_icon "${CMAKE_SOURCE_DIR}/resources/Stasis.ico")
     configure_file(cmake/windows/Stasis.rc.in Stasis.rc @ONLY)
     set_property(SOURCE "${CMAKE_CURRENT_BINARY_DIR}/Stasis.rc" APPEND PROPERTY OBJECT_DEPENDS "${app_icon}")
