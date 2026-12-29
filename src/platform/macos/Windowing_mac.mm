@@ -3,24 +3,31 @@
 #include "platform/macos/BackgroundCursor.h"
 #include "platform/macos/WindowLevels.h"
 
+#include <QCursor>
+#include <QGuiApplication>
+#include <QMouseEvent>
 #include <QPoint>
+#include <QPointer>
 #include <QWidget>
+#include <QWindow>
 
 #import <AppKit/AppKit.h>
 #import <objc/runtime.h>
 
-// 本程序不在前台时，AppKit 不换鼠标指针。它在鼠标移进 view、在里面移动，或者 Qt 换了指针时，把 Qt 的指针交给系统。
+// 本程序不在前台时，AppKit 不换鼠标指针，Qt 也忽略鼠标的移动。它把鼠标的移动转给 Qt 的窗口，再把窗口的指针交给系统。
 @interface StasisCursorKeeper : NSObject
-- (instancetype)initWithView:(NSView *)view;
+- (instancetype)initWithWindow:(QWidget *)window view:(NSView *)view;
 @end
 
 @implementation StasisCursorKeeper {
+    QPointer<QWidget> _window;
     __weak NSView *_view;
 }
 
-- (instancetype)initWithView:(NSView *)view
+- (instancetype)initWithWindow:(QWidget *)window view:(NSView *)view
 {
     self = [super init];
+    _window = window;
     _view = view;
     // cursor 是 Qt 的 QNSView 的属性。
     [view addObserver:self forKeyPath:@"cursor" options:0 context:nil];
@@ -30,25 +37,55 @@
     return self;
 }
 
+// 工具栏旁边透明的地方属于下面的程序，由它决定指针。
+- (BOOL)isUnderMouse
+{
+    return
+        [NSWindow windowNumberAtPoint:NSEvent.mouseLocation belowWindowWithWindowNumber:0] == _view.window.windowNumber;
+}
+
 - (void)showCursor
 {
-    // 工具栏旁边透明的地方属于下面的程序，由它决定指针。
-    if ([NSWindow windowNumberAtPoint:NSEvent.mouseLocation belowWindowWithWindowNumber:0] == _view.window.windowNumber)
+    if ([self isUnderMouse])
         [static_cast<NSCursor *>([_view valueForKey:@"cursor"]) set];
+}
+
+- (void)followMouse
+{
+    if (!NSApp.active && _window) {
+        QWindow *window = _window->windowHandle();
+        if ([self isUnderMouse]) {
+            const QPointF global = QCursor::pos();
+            const QPointF pos = window->mapFromGlobal(global);
+            // 先移进窗口，Qt 才会换成工具栏这类子控件的指针。
+            if (!_window->underMouse()) {
+                QEnterEvent enter(pos, pos, global);
+                QCoreApplication::sendEvent(window, &enter);
+            }
+            QMouseEvent move(QEvent::MouseMove, pos, global, Qt::NoButton, Qt::NoButton,
+                             QGuiApplication::keyboardModifiers());
+            QCoreApplication::sendEvent(window, &move);
+        } else if (_window->underMouse()) {
+            QEvent leave(QEvent::Leave);
+            QCoreApplication::sendEvent(window, &leave);
+        }
+    }
+    [self showCursor];
 }
 
 - (void)mouseEntered:(NSEvent *)event
 {
-    [self showCursor];
+    [self followMouse];
 }
 
 - (void)mouseMoved:(NSEvent *)event
 {
-    [self showCursor];
+    [self followMouse];
 }
 
 - (void)mouseExited:(NSEvent *)event
 {
+    [self followMouse];
 }
 
 - (void)observeValueForKeyPath:(NSString *)keyPath
@@ -88,8 +125,9 @@ void preventActivation(NSWindow *nsWindow)
 }
 
 // 窗口自己处理拖动，不让系统同时缩放它。本程序不在前台时，鼠标在它上面也显示它自己的指针。
-void prepareDragging(NSWindow *nsWindow)
+void prepareDragging(QWidget *window)
 {
+    NSWindow *nsWindow = nativeWindow(window);
     nsWindow.styleMask &= ~NSWindowStyleMaskResizable;
 
     static const char kCursorKeeper = 0;
@@ -97,7 +135,7 @@ void prepareDragging(NSWindow *nsWindow)
     if (objc_getAssociatedObject(view, &kCursorKeeper))
         return;
     allowCursorInBackground();
-    objc_setAssociatedObject(view, &kCursorKeeper, [[StasisCursorKeeper alloc] initWithView:view],
+    objc_setAssociatedObject(view, &kCursorKeeper, [[StasisCursorKeeper alloc] initWithWindow:window view:view],
                              OBJC_ASSOCIATION_RETAIN);
 }
 
@@ -140,7 +178,7 @@ void prepareRecordingControl(QWidget *window)
 {
     prepareOverlayWindow(window);
     preventActivation(nativeWindow(window));
-    prepareDragging(nativeWindow(window));
+    prepareDragging(window);
 }
 
 void preparePinnedWindow(QWidget *window)
@@ -151,7 +189,7 @@ void preparePinnedWindow(QWidget *window)
         | NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorIgnoresCycle;
     nsWindow.animationBehavior = NSWindowAnimationBehaviorNone;
     preventActivation(nsWindow);
-    prepareDragging(nsWindow);
+    prepareDragging(window);
 }
 
 void releaseKeyboard(QWidget *window)
