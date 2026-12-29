@@ -364,9 +364,10 @@ QColorSpace screenColorSpace(QScreen *screen)
 void captureScreens(const QList<QScreen *> &screens, std::function<void(ScreenCaptureResult)> done)
 {
     // 打字时指针会藏起来，鼠标动了才出现，先让它显示出来才能截到。没有先隐藏过时，取消隐藏不起作用。
-    allowCursorInBackground();
-    [NSCursor setHiddenUntilMouseMoves:YES];
-    [NSCursor setHiddenUntilMouseMoves:NO];
+    changeCursorInBackground([] {
+        [NSCursor setHiddenUntilMouseMoves:YES];
+        [NSCursor setHiddenUntilMouseMoves:NO];
+    });
     const QRect pointerArea(QCursor::pos() - QPoint(kPointerReach, kPointerReach),
                             QSize(kPointerReach, kPointerReach) * 2);
     auto jobs = std::make_shared<std::vector<CaptureJob>>();

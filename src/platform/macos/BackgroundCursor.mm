@@ -8,10 +8,16 @@ extern "C" CGError CGSSetConnectionProperty(int connection, int target, CFString
 
 namespace stasis::platform {
 
-void allowCursorInBackground()
+void changeCursorInBackground(const std::function<void()> &change)
 {
-    CGSSetConnectionProperty(CGSMainConnectionID(), CGSMainConnectionID(), CFSTR("SetsCursorInBackground"),
-                             kCFBooleanTrue);
+    const auto allow = [](CFBooleanRef allowed) {
+        CGSSetConnectionProperty(CGSMainConnectionID(), CGSMainConnectionID(), CFSTR("SetsCursorInBackground"),
+                                 allowed);
+    };
+    allow(kCFBooleanTrue);
+    change();
+    // 鼠标移出窗口时，AppKit 会在本程序里设一次箭头。一直允许的话，它可能盖掉下面程序刚设好的指针。
+    allow(kCFBooleanFalse);
 }
 
 } // namespace stasis::platform

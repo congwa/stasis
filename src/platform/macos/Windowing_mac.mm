@@ -46,8 +46,10 @@
 
 - (void)showCursor
 {
-    if ([self isUnderMouse])
-        [static_cast<NSCursor *>([_view valueForKey:@"cursor"]) set];
+    if (![self isUnderMouse])
+        return;
+    NSCursor *cursor = [_view valueForKey:@"cursor"];
+    stasis::platform::changeCursorInBackground([cursor] { [cursor set]; });
 }
 
 - (void)followMouse
@@ -134,7 +136,6 @@ void prepareDragging(QWidget *window)
     NSView *view = nsWindow.contentView;
     if (objc_getAssociatedObject(view, &kCursorKeeper))
         return;
-    allowCursorInBackground();
     objc_setAssociatedObject(view, &kCursorKeeper, [[StasisCursorKeeper alloc] initWithWindow:window view:view],
                              OBJC_ASSOCIATION_RETAIN);
 }
@@ -216,7 +217,7 @@ std::unique_ptr<DialogRaiser> raiseDialogs()
 
 void refreshCursor()
 {
-    [NSCursor.currentCursor set];
+    changeCursorInBackground([] { [NSCursor.currentCursor set]; });
 }
 
 void moveCursor(const QPoint &pos)
