@@ -158,8 +158,16 @@ QList<QPoint> changedPixels(const QImage &before, const QImage &after);
 // 和 kSelection 一样大的选区里，文字画出来的范围，坐标是截图窗口的逻辑像素，往外取整。
 QRect changedArea(const QImage &before, const QImage &after);
 
+#ifdef Q_OS_MACOS
+// 读取 AVIF 图片。Qt 打不开，先用系统自带的工具转成 PNG。Windows 没有这样的工具，也不一定装了解码器。
+QImage readAvif(const QString &path);
+#endif
+
 // 两张图片的不同之处，完全一样时为空。
 QString difference(const QImage &actual, const QImage &expected);
+
+// 两张同样大小的图片，每个颜色通道平均差多少，透明的部分按白色算。压缩时稍有损失的图片用它比较。
+double averageDifference(const QImage &actual, const QImage &expected);
 
 // pixels 里最多的颜色，换算回 sRGB。边缘有抗锯齿，单个像素的颜色不准。
 QColor mainColor(const QImage &image, const QList<QPoint> &pixels);

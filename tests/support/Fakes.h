@@ -227,10 +227,6 @@ inline bool keyPressesAllowed = false;
 // 有没有打开系统设置里的权限页面。
 inline bool accessSettingsOpened = false;
 
-// 上一次写成 AVIF 的图片。
-inline QImage writtenAvif;
-// 写 AVIF 时磁盘满了，只写进去一部分。
-inline bool diskFull = false;
 // 内存不足，申请不到大块的内存。用 setMemoryFull() 修改。
 inline std::atomic<bool> memoryFull = false;
 // 有这个环境变量时，用来识别文字的进程也内存不足。

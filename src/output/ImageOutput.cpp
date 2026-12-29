@@ -1,8 +1,8 @@
 #include "output/ImageOutput.h"
 
+#include "output/AvifEncoder.h"
 #include "output/SaveDialog.h"
 #include "output/WebpEncoder.h"
-#include "platform/ImageWriting.h"
 #include "platform/Windowing.h"
 
 #include <QBuffer>
@@ -36,8 +36,7 @@ constexpr auto kCopiesKey = "output/savesCopies";
 constexpr auto kDirectoryKey = "output/imageDirectory";
 constexpr int kUnlimited = std::numeric_limits<int>::max();
 #ifdef Q_OS_WIN
-// SVT-AV1 的高最多这么多像素，宽可以到 16384。
-constexpr int kAvifMaxSide = 8704;
+constexpr int kAvifMaxSide = kAvifMaxCell.height();
 #else
 constexpr int kAvifMaxSide = kUnlimited;
 #endif
@@ -104,7 +103,7 @@ bool writeImage(const QImage &image, const QString &path, const ImageFormat &for
 {
     // Qt 没有写 AVIF 的插件。
     if (format.suffix == QStringLiteral("avif"))
-        return platform::writeAvif(image, path);
+        return writeData(encodedAvif(image), path);
     // Qt 写 WebP 时不能选压缩得多仔细，照片多的大图片要好几秒。
     if (format.suffix == QStringLiteral("webp"))
         return writeData(encodedWebp(image), path);

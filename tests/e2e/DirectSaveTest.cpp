@@ -13,7 +13,12 @@
 #include <QStandardPaths>
 
 #include <cmath>
+#include <csignal>
 #include <ctime>
+
+#ifdef Q_OS_MACOS
+#include <sys/resource.h>
+#endif
 
 // 不弹出对话框，直接保存到设置好的文件夹。
 class DirectSaveTest : public Fixture {
@@ -34,7 +39,9 @@ private slots:
     void tooLongImageIsSavedDirectly();
     void pinIsSavedDirectly();
     void unsavedImageCanBeSavedElsewhere();
+#ifdef Q_OS_MACOS
     void brokenImageIsNotLeft();
+#endif
     void unsavedImagesWaitForCapture();
 
 private:
@@ -446,12 +453,18 @@ void DirectSaveTest::unsavedImageCanBeSavedElsewhere()
     QVERIFY(!QDir(m_imageDir).exists());
 }
 
-// 磁盘满了，文件只写了一半。
+#ifdef Q_OS_MACOS
+// 磁盘满了，文件只写了一半。Windows 上没有办法模拟。
 void DirectSaveTest::brokenImageIsNotLeft()
 {
-    chooseOption("截图", "AVIF");
     turnOnSaving(kSaveDirectly);
-    diskFull = true;
+    // 每个文件最多写 100 个字节，再多就写不进去，和磁盘满了一样。
+    rlimit limit{};
+    getrlimit(RLIMIT_FSIZE, &limit);
+    const rlim_t usual = std::exchange(limit.rlim_cur, 100);
+    // 默认会让程序退出。
+    std::signal(SIGXFSZ, SIG_IGN);
+    setrlimit(RLIMIT_FSIZE, &limit);
     QString warning;
     bool canceled = false;
     answerDialogs({[&](QDialog *dialog) {
@@ -463,11 +476,14 @@ void DirectSaveTest::brokenImageIsNotLeft()
                        canceled = true;
                    }});
     clickButton(toolbar(), "保存");
-    QTRY_VERIFY(canceled);
+    const bool isFinished = QTest::qWaitFor([&] { return canceled; });
+    limit.rlim_cur = usual;
+    setrlimit(RLIMIT_FSIZE, &limit);
+    QVERIFY(isFinished);
     QCOMPARE(warning, "无法保存截图");
-    QCOMPARE(writtenAvif.size(), kSelection.size() * kScale);
     QCOMPARE(savedImages(), QStringList());
 }
+#endif
 
 // 截图界面盖住整个屏幕，这时弹出的对话框看不到，也没法继续截图。
 void DirectSaveTest::unsavedImagesWaitForCapture()

@@ -28,8 +28,7 @@ PLAIN_NAMESPACE = {"app", "capture"}
 # 只能在这些目录里使用的第三方库，每个系统上都有。
 LIBRARIES = {
     "ocr": {"onnxruntime_cxx_api.h", "ReadBarcode.h"},
-    "output": {"webp/encode.h", "webp/mux.h"},
-    "platform": {"EbSvtAv1Enc.h"},
+    "output": {"avif/avif.h", "webp/encode.h", "webp/mux.h"},
     "recording": {"EbSvtAv1Enc.h", "mkvmuxer/mkvmuxer.h"},
 }
 

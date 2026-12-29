@@ -31,6 +31,9 @@ private slots:
     void collageIsCopied();
     void collageIsSaved();
     void collageIsSavedDirectly();
+#ifdef Q_OS_MACOS
+    void longCollageCanBeSavedAsAvif();
+#endif
     void longCollageIsComplete();
     void zoomFollowsCanvas();
     void slightMovementDoesNotScroll();
@@ -392,6 +395,35 @@ void CollageTest::collageIsSavedDirectly()
     QCOMPARE(difference(QImage(QDir(m_imageDir).filePath(names.first())), kPictures[0]), "");
     QSettings().remove("output/savesDirectly");
 }
+
+#ifdef Q_OS_MACOS
+// 编码器一次最多编码 8704 像素高的图片，更高的要分成几块，接起来看不出痕迹。
+void CollageTest::longCollageCanBeSavedAsAvif()
+{
+    const auto picture = [](int height) {
+        QImage image({301, height}, QImage::Format_RGB32);
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                const int light = std::abs(y % 400 - 200) + x / 8;
+                image.setPixel(x, y, qRgb(light, light, 128));
+            }
+        }
+        image.setColorSpace(QColorSpace::DisplayP3);
+        return image;
+    };
+    openCollage({picture(4500), picture(4501)});
+    QSettings().setValue("output/savesDirectly", true);
+    QSettings().setValue("output/imageFormat", "avif");
+    pressInCollage(QKeySequence::Save);
+    QThreadPool::globalInstance()->waitForDone();
+    const QImage saved = readAvif(QDir(m_imageDir).entryInfoList(QDir::Files).first().filePath());
+    // 分块时宽和高只能是双数，最后一列和最后一行多写一遍。
+    QCOMPARE(saved.size(), QSize(302, 9002));
+    QCOMPARE_LT(averageDifference(saved.copy(0, 0, 301, 9001), copiedCollage()), 1);
+    QCOMPARE_LT(averageDifference(saved.copy(301, 0, 1, 9002), saved.copy(300, 0, 1, 9002)), 2);
+    QCOMPARE_LT(averageDifference(saved.copy(0, 9001, 302, 1), saved.copy(0, 9000, 302, 1)), 2);
+}
+#endif
 
 // 几张长截图拼起来很长，最下面的也要画出来。
 void CollageTest::longCollageIsComplete()

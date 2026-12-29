@@ -1,7 +1,7 @@
 #include "recording/FrameWriter.h"
 
 #include "platform/ScreenRecording.h"
-#include "platform/YuvFrame.h"
+#include "recording/YuvFrame.h"
 
 #include <QFile>
 #include <QImage>
@@ -85,7 +85,7 @@ public:
         config.pred_structure = LOW_DELAY;
         config.rtc = true;
         config.screen_content_mode = 1;
-        platform::YuvFrame::describeColors(config);
+        YuvFrame::describeColors(config);
         error = svt_av1_enc_set_parameter(m_handle, &config);
         Q_ASSERT(error == EB_ErrorNone);
         error = svt_av1_enc_init(m_handle);
@@ -144,7 +144,7 @@ public:
     }
 
 private:
-    platform::YuvFrame m_frame;
+    YuvFrame m_frame;
     EbComponentType *m_handle = nullptr;
 };
 

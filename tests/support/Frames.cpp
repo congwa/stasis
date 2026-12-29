@@ -2,6 +2,8 @@
 
 #include <QColorTransform>
 #include <QHash>
+#include <QProcess>
+#include <QTemporaryDir>
 
 #include <BitMatrix.h>
 
@@ -159,6 +161,18 @@ QRect changedArea(const QImage &before, const QImage &after)
     return area.translated(kSelection.topLeft());
 }
 
+#ifdef Q_OS_MACOS
+QImage readAvif(const QString &path)
+{
+    const QTemporaryDir directory;
+    const QString png = directory.filePath("转换后.png");
+    QProcess sips;
+    sips.start("sips", {"-s", "format", "png", path, "--out", png});
+    sips.waitForFinished();
+    return QImage(png);
+}
+#endif
+
 QString difference(const QImage &actual, const QImage &expected)
 {
     if (actual.size() != expected.size())
@@ -172,6 +186,28 @@ QString difference(const QImage &actual, const QImage &expected)
         return {};
     const auto [first, last] = std::ranges::minmax_element(pixels, {}, &QPoint::y);
     return QString("%1 个像素不同，在第 %2 到 %3 行").arg(pixels.size()).arg(first->y()).arg(last->y());
+}
+
+double averageDifference(const QImage &actual, const QImage &expected)
+{
+    const auto onWhite = [](QImage image) {
+        image.setDevicePixelRatio(1);
+        QImage canvas(image.size(), QImage::Format_RGB32);
+        canvas.fill(Qt::white);
+        QPainter(&canvas).drawImage(0, 0, image);
+        return canvas;
+    };
+    const QImage first = onWhite(actual);
+    const QImage second = onWhite(expected);
+    qint64 total = 0;
+    for (int y = 0; y < first.height(); ++y) {
+        for (int x = 0; x < first.width(); ++x) {
+            const QRgb a = first.pixel(x, y);
+            const QRgb b = second.pixel(x, y);
+            total += std::abs(qRed(a) - qRed(b)) + std::abs(qGreen(a) - qGreen(b)) + std::abs(qBlue(a) - qBlue(b));
+        }
+    }
+    return double(total) / (3.0 * first.width() * first.height());
 }
 
 QColor mainColor(const QImage &image, const QList<QPoint> &pixels)

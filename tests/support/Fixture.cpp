@@ -163,8 +163,6 @@ void Fixture::init()
     microphoneWillBeAllowed = false;
     keyPressesAllowed = false;
     accessSettingsOpened = false;
-    writtenAvif = {};
-    diskFull = false;
     setMemoryFull(false);
     loginItemState = platform::LoginItem::Off;
     loginItemDenied = false;

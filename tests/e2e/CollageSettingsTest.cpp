@@ -8,6 +8,7 @@
 #include <QMimeData>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QSettings>
 
 // 拼图窗口右边的设置：排列、间距、画布大小、留白和背景颜色，以及在数字框里输入。
 class CollageSettingsTest : public Fixture {
@@ -31,6 +32,9 @@ private slots:
     void marginsChangeTogetherOrAlone();
     void backgroundFillsEmptyParts();
     void transparentCollageStaysTransparent();
+#ifdef Q_OS_MACOS
+    void transparentCollageCanBeSavedAsAvif();
+#endif
     void pickingColorIsOneStep();
     void typedNumberIsUndoneAtOnce();
     void sameNumberIsNotChange();
@@ -451,6 +455,26 @@ void CollageSettingsTest::transparentCollageStaysTransparent()
     QCOMPARE(difference(copiedCollage(), arranged({300, 320}, Qt::transparent, {{{0, 0}, kWide}, {{0, 200}, kNarrow}})),
              "");
 }
+
+#ifdef Q_OS_MACOS
+// 透明的程度完全不变，颜色稍有损失。
+void CollageSettingsTest::transparentCollageCanBeSavedAsAvif()
+{
+    QImage half({200, 100}, QImage::Format_ARGB32);
+    half.fill(QColor(40, 160, 80, 100));
+    half.setColorSpace(QColorSpace::DisplayP3);
+    openCollage({kWide, half});
+    QTest::mouseClick(colorButtons(collage::collageWindow())[0], Qt::LeftButton);
+    QSettings().setValue("output/savesDirectly", true);
+    QSettings().setValue("output/imageFormat", "avif");
+    pressInCollage(QKeySequence::Save);
+    QThreadPool::globalInstance()->waitForDone();
+    const QImage saved = readAvif(QDir(m_imageDir).entryInfoList(QDir::Files).first().filePath());
+    const QImage image = copiedCollage();
+    QCOMPARE(saved.convertToFormat(QImage::Format_Alpha8), image.convertToFormat(QImage::Format_Alpha8));
+    QCOMPARE_LT(averageDifference(saved, image), 1);
+}
+#endif
 
 // 在选色面板里拖动，经过的颜色马上看得到，关上面板以后是撤销的一步。
 void CollageSettingsTest::pickingColorIsOneStep()

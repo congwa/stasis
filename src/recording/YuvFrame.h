@@ -7,7 +7,7 @@
 
 #include <vector>
 
-namespace stasis::platform {
+namespace stasis::recording {
 
 // AV1 编码器要的 YUV 4:2:0 画面，宽和高都是双数。亮度每个像素一个值，颜色每 2×2 个像素一个值。
 // 用 BT.709 的系数，亮度从 16 到 235。
@@ -77,4 +77,4 @@ private:
     EbSvtIOFormat m_format;
 };
 
-} // namespace stasis::platform
+} // namespace stasis::recording

@@ -3,7 +3,6 @@
 #include "platform/ContentDetection.h"
 #include "platform/FontNames.h"
 #include "platform/GlobalHotkey.h"
-#include "platform/ImageWriting.h"
 #include "platform/Windowing.h"
 
 #include <QColorSpace>
@@ -279,13 +278,6 @@ std::unique_ptr<HttpRequest> startHttpRequest(const QUrl &url, std::function<voi
                                               std::function<void(qint64)> onProgress)
 {
     return std::make_unique<FakeHttpRequest>(url, std::move(done), std::move(onProgress));
-}
-
-bool writeAvif(const QImage &image, const QString &path)
-{
-    writtenAvif = image;
-    QFile file(path);
-    return file.open(QFile::WriteOnly) && file.write("avif") > 0 && !diskFull;
 }
 
 LoginItem loginItem()

@@ -27,6 +27,10 @@ libwebp（BSD-3-Clause，附带专利许可）
   全文见 libwebp.txt。
   https://chromium.googlesource.com/webm/libwebp
 
+libavif（BSD-2-Clause）
+  全文见 libavif.txt，里面还有它用到的其他软件的许可证。
+  https://github.com/AOMediaCodec/libavif
+
 Opus（BSD-3-Clause，只有 Windows 版用到）
   全文见 Opus.txt。
   https://opus-codec.org

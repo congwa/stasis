@@ -403,10 +403,12 @@ void OutputTest::imageCanBeSavedInEachFormat_data()
     QTest::addColumn<QByteArray>("content");
     // 每个颜色通道最多差多少。
     QTest::addColumn<int>("tolerance");
-    QTest::newRow("PNG") << "png" << QByteArray("png") << 0;
-    QTest::newRow("WebP") << "webp" << QByteArray("webp") << 0;
-    QTest::newRow("JPG") << "jpg" << QByteArray("jpeg") << 40;
-    QTest::newRow("AVIF") << "avif" << QByteArray() << 0;
+    QTest::addColumn<bool>("keepsScale");
+    QTest::newRow("PNG") << "png" << QByteArray("png") << 0 << true;
+    QTest::newRow("WebP") << "webp" << QByteArray("webp") << 0 << false;
+    QTest::newRow("JPG") << "jpg" << QByteArray("jpeg") << 40 << true;
+    // 每 2×2 个像素共用一个颜色，颜色突变的地方差得多。
+    QTest::newRow("AVIF") << "avif" << QByteArray() << 160 << true;
 }
 
 void OutputTest::imageCanBeSavedInEachFormat()
@@ -414,6 +416,7 @@ void OutputTest::imageCanBeSavedInEachFormat()
     QFETCH(QString, suffix);
     QFETCH(QByteArray, content);
     QFETCH(int, tolerance);
+    QFETCH(bool, keepsScale);
     openWithSelection(gradientFrame());
     // 彩色的细线最容易在压缩时发糊。
     QVERIFY(openTool(toolSpec(Tool::Rectangle)));
@@ -434,9 +437,19 @@ void OutputTest::imageCanBeSavedInEachFormat()
         QRegularExpression("^截图 [\\d-]{10} [\\d.]{8}\\." + suffix + "$").match(files.first().fileName()).hasMatch(),
         qPrintable(path));
     QCOMPARE(QImageReader::imageFormat(path), content);
-    const QImage saved = writtenAvif.isNull() ? QImage(path) : writtenAvif;
+    QImage saved(path);
+    if (suffix == "avif") {
+#ifdef Q_OS_MACOS
+        saved = readAvif(path);
+#else
+        QCOMPARE_GT(files.first().size(), 1000);
+        return;
+#endif
+    }
     QCOMPARE(saved.colorSpace(), image.colorSpace());
     QCOMPARE(saved.size(), image.size());
+    if (keepsScale)
+        QCOMPARE(saved.dotsPerMeterX(), image.dotsPerMeterX());
     int worst = 0;
     for (int y = 0; y < image.height(); ++y) {
         for (int x = 0; x < image.width(); ++x) {
@@ -447,6 +460,7 @@ void OutputTest::imageCanBeSavedInEachFormat()
         }
     }
     QVERIFY2(worst <= tolerance, qPrintable(QString::number(worst)));
+    QCOMPARE_LT(averageDifference(saved, image), 2);
 }
 
 // 在 macOS 的对话框里换成 JPG，得到的扩展名是 jpeg。
@@ -513,7 +527,7 @@ void OutputTest::tooLongImageIsSavedInAnotherFormat_data()
     // 宽和高最多 16383 像素。
     QTest::newRow("WebP") << 16400;
 #ifdef Q_OS_WIN
-    // Windows 版用的编码器最多 8704 像素。
+    // 高于 8704 像素的 AVIF 要分成几块，Windows 自带的软件打不开。
     QTest::newRow("AVIF") << 8800;
 #endif
 }

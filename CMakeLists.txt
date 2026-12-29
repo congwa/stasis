@@ -116,6 +116,11 @@ FetchContent_Declare(webp
     URL https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz
     URL_HASH SHA256=e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564
 )
+# 保存 AVIF 用的库，用上面的 SVT-AV1 编码。第一次配置时下载源码，编译进程序里。
+FetchContent_Declare(avif
+    URL https://github.com/AOMediaCodec/libavif/archive/refs/tags/v1.4.2.tar.gz
+    URL_HASH SHA256=2b645287340ba5a631d268b551dc2d72bd73ac33335962dd36dcdb6d8366921d
+)
 block()
     # 不优化时编码跟不上屏幕，识别二维码和保存图片也慢，所以 Debug 构建里也用优化过的。
     set(CMAKE_BUILD_TYPE Release)
@@ -139,7 +144,12 @@ block()
     foreach(tool ANIM_UTILS CWEBP DWEBP GIF2WEBP IMG2WEBP VWEBP WEBPINFO WEBPMUX EXTRAS)
         set(WEBP_BUILD_${tool} OFF)
     endforeach()
-    FetchContent_MakeAvailable(svtav1 zxing webp)
+    set(AVIF_CODEC_SVT SYSTEM)
+    set(AVIF_LIBYUV OFF)
+    FetchContent_MakeAvailable(svtav1 zxing webp avif)
+    # libavif 从 svt-av1 文件夹里引用 SVT-AV1 的头文件，和安装以后的位置一样，源码里没有这个文件夹。
+    file(COPY "${svtav1_SOURCE_DIR}/Source/API/" DESTINATION "${CMAKE_BINARY_DIR}/svtav1-include/svt-av1")
+    target_include_directories(avif_obj PRIVATE "${CMAKE_BINARY_DIR}/svtav1-include")
 endblock()
 # 它自己的 CMakeLists.txt 会改掉整个项目的编译选项，所以只下载，在这里编译用到的文件。
 FetchContent_Declare(libwebm
@@ -205,7 +215,7 @@ file(GLOB core_sources CONFIGURE_DEPENDS
 qt_add_library(StasisCore STATIC ${core_sources})
 target_link_libraries(StasisCore
     PUBLIC StasisAnnotation Qt6::Widgets
-    PRIVATE Qt6::Concurrent Qt6::Svg libwebpmux onnxruntime SvtAv1Enc webm webp ZXing
+    PRIVATE Qt6::Concurrent Qt6::Svg avif libwebpmux onnxruntime SvtAv1Enc webm webp ZXing
 )
 # 长截图和录屏每秒要处理几十帧画面，文字识别要逐个像素处理图片。不优化时慢好几倍，所以 Debug 构建里也优化。
 set_source_files_properties(
@@ -269,7 +279,6 @@ if(APPLE)
         "-framework CoreMedia"
         "-framework CoreText"
         "-framework CoreVideo"
-        "-framework ImageIO"
         "-framework ScreenCaptureKit"
         "-framework Security"
         "-framework ServiceManagement"
@@ -320,7 +329,7 @@ else()
     # 只传给用到它的文件，改版本号时其他文件不用重新编译。
     set_source_files_properties(src/main.cpp PROPERTIES COMPILE_DEFINITIONS STASIS_VERSION="${PROJECT_VERSION}")
     target_link_libraries(Stasis PRIVATE
-        StasisCore Qt6::Concurrent Qt6::Svg opus SvtAv1Enc
+        StasisCore Qt6::Concurrent Qt6::Svg opus
         d2d1 d3d11 dwmapi dwrite mfplat mfreadwrite mfuuid mmdevapi shcore uiautomationcore windowsapp
     )
     target_precompile_headers(Stasis PRIVATE <QtWidgets>)
