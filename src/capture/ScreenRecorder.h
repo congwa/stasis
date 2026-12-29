@@ -59,7 +59,6 @@ signals:
 
 private:
     class Edge;
-    class TimeLabel;
     struct FormatOption;
 
     QAction *createOption(const QString &name, const QString &icon, const QString &detail);

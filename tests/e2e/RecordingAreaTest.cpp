@@ -33,7 +33,7 @@ private:
     void checkRecordingFrame(const QRect &area, bool canAdjust, QColor *color = nullptr) const;
     // 从屏幕的 from 按住录屏范围的边，拖到 to。
     void dragRecordingEdge(const QPoint &from, const QPoint &to) const;
-    // 按住录制时工具栏上的时间，拖动 offset。工具栏会跟着鼠标移动，所以按屏幕上的位置发送事件。
+    // 按住录制时工具栏上的时间，拖动 offset。
     void dragRecordingTime(const QPoint &offset, Qt::MouseButton button = Qt::LeftButton) const;
 };
 
@@ -83,12 +83,7 @@ void RecordingAreaTest::dragRecordingEdge(const QPoint &from, const QPoint &to) 
 
 void RecordingAreaTest::dragRecordingTime(const QPoint &offset, Qt::MouseButton button) const
 {
-    auto *time = recordingBar()->findChild<QLabel *>("status");
-    const QPoint start = time->mapToGlobal(time->rect().center());
-    QTest::mousePress(time, button, {}, time->mapFromGlobal(start));
-    for (const QPoint &pos : {start + offset / 2, start + offset})
-        QTest::mouseMove(time, time->mapFromGlobal(pos));
-    QTest::mouseRelease(time, button, {}, time->mapFromGlobal(start + offset));
+    dragBy(recordingBar()->findChild<QLabel *>("status"), offset, button);
 }
 
 void RecordingAreaTest::recordingShowsLiveScreen()

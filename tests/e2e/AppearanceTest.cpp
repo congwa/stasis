@@ -33,13 +33,14 @@ void AppearanceTest::panelsFollowAppearance()
         QList<QRect> parts;
         QList<QRect> icons;
         for (const QWidget *widget : panel->findChildren<QWidget *>()) {
-            const bool isPart = qobject_cast<const QToolButton *>(widget) || qobject_cast<const QLabel *>(widget)
+            const bool isIcon = qobject_cast<const QToolButton *>(widget) || widget->objectName() == "dragHandle";
+            const bool isPart = isIcon || qobject_cast<const QLabel *>(widget)
                 || qobject_cast<const QLineEdit *>(widget) || qobject_cast<const QTextEdit *>(widget)
                 || qobject_cast<const QSlider *>(widget);
             if (!isPart || !widget->isVisible())
                 continue;
             parts.append({widget->mapTo(panel, QPoint()), widget->size()});
-            if (qobject_cast<const QToolButton *>(widget))
+            if (isIcon)
                 icons.append(parts.last());
         }
         if (const auto *menu = qobject_cast<const QMenu *>(panel)) {

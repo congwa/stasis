@@ -275,7 +275,7 @@ void ScrollCapture::updatePanels()
         const int length = toPixels(isVertical() ? m_selection.height() : m_selection.width());
         m_preview->showImage(*m_stitcher, m_direction, m_stitcher->viewStart(), length, area.size());
     }
-    const QPoint preview = previewPosition(m_preview->size(), m_selection, area);
+    const QPoint preview = nearestPosition(m_preview->size(), m_selection.topLeft(), area);
     m_previewWindow->setGeometry(QRect(m_screen.topLeft() + preview, m_preview->size()));
 }
 

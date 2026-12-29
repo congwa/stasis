@@ -2,7 +2,6 @@
 
 #include "capture/CaptureToolbar.h"
 #include "capture/CopiedScreenshot.h"
-#include "capture/PanelLayout.h"
 #include "capture/PropertyBar.h"
 #include "capture/Shortcuts.h"
 #include "capture/ToolState.h"
@@ -140,6 +139,11 @@ const QScreen *PinnedImage::screenFor(const QRect &place) const
     return screen ? screen : this->screen();
 }
 
+QRect PinnedImage::panelArea() const
+{
+    return currentScreen()->availableGeometry();
+}
+
 void PinnedImage::updatePanels()
 {
     if (!m_opacity) {
@@ -150,18 +154,18 @@ void PinnedImage::updatePanels()
         m_opacityWindow.move(pos() + frame().topLeft() + QPoint(kOpacityGap, kOpacityGap));
         return;
     }
-    // 贴图在菜单栏和程序坞下面，工具栏要避开它们。
-    const QRect usable = currentScreen()->availableGeometry();
-    const QPoint panels =
-        usable.topLeft() + panelPosition(panelsSize(), (m_place & usable).translated(-usable.topLeft()), usable.size());
-
+    const PanelPlaces panels = panelPlaces(m_place);
     const QRegion handles = m_annotations.handleArea().translated(m_place.topLeft());
-    m_window = QRect(panels, panelsSize()) | m_place | handles.boundingRect();
+    m_window = panels.toolbar | panels.menu | m_place | handles.boundingRect();
+    // 窗口的左上角变了以后，系统先把原来的画面显示在新的位置，等重画完图片才回到原处。
+    // 拖动工具栏时每一步都这样，图片会不停地闪，所以窗口先占满屏幕，松开再缩小。
+    if (m_draggingToolbar)
+        m_window |= panelArea();
     if (m_window != geometry()) {
         setGeometry(m_window);
         update();
     }
-    placePanels(panels - m_window.topLeft());
+    placePanels(panels);
     // 其余的地方是透明的，不接收鼠标。
     QRegion solid = (handles + m_place).translated(-m_window.topLeft());
     for (const QWidget *panel : std::initializer_list<const QWidget *>{m_toolbar, m_propertyBar}) {
@@ -294,7 +298,11 @@ bool PinnedImage::dragFrame(QMouseEvent *event)
         return false;
     // 窗口跟着鼠标移动，所以按全局坐标计算拖了多远。
     if (!m_drag->edges) {
-        setPlace(moved(*m_drag, event->globalPosition()));
+        const QRect place = moved(*m_drag, event->globalPosition());
+        // 拖动过的工具栏跟着图片移动。
+        if (m_toolbarPosition)
+            *m_toolbarPosition += place.topLeft() - m_place.topLeft();
+        setPlace(place);
         return true;
     }
     m_drag->stretching = event->modifiers().testFlag(Qt::ShiftModifier);
@@ -467,6 +475,8 @@ void PinnedImage::finish()
     finishAnnotating();
     setWindowOpacity(*m_opacity);
     m_opacity.reset();
+    m_toolbarPosition.reset();
+    m_draggingToolbar = false;
     setAnnotating(false);
     updatePanels();
     setTakesKeyboard(false);

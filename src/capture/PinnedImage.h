@@ -46,6 +46,8 @@ protected:
     void handlesChanged() override { updatePanels(); }
     // 图片放在 m_place。标注时窗口还要放得下工具栏，以及露在图片外面的手柄。
     void updatePanels() override;
+    // 贴图在菜单栏和程序坞下面，工具栏要避开它们。
+    QRect panelArea() const override;
 
     bool event(QEvent *event) override;
     void paintEvent(QPaintEvent *event) override;

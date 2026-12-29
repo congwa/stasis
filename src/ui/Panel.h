@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QColor>
+#include <QSize>
 
 class QRect;
 class QToolButton;
@@ -29,6 +30,9 @@ const QWidget *enclosingPanel(const QWidget *widget);
 
 // area 会不会挡住 window 里显示着的面板。area 是屏幕上的位置。
 bool coversPanel(const QRect &area, const QWidget *window);
+
+// 面板里图标的大小。
+inline constexpr QSize kPanelIconSize(20, 20);
 
 // 面板里的图标按钮。按钮不接收键盘焦点，截图窗口的快捷键始终可用。
 QToolButton *createPanelButton(QWidget *parent);

@@ -272,6 +272,8 @@ void CaptureOverlay::showContent(const Content &content)
     m_long = content.longView;
     m_pointer = content.pointer;
     m_dimmed = dimmed(content.screen());
+    // 选区换成了另一张截图的，工具栏重新放在它旁边。
+    m_toolbarPosition.reset();
     m_selector.setRect(content.selection.translated(m_desktop.topLeft()));
     replacePicture(content.image, content.textures, content.annotations);
     // 有长图时，updatePanels() 会再显示它。
@@ -329,7 +331,7 @@ void CaptureOverlay::updatePreview(const QRect &panels)
     const QSize shown = toPixels(selection()).size();
     m_preview->showImage(*m_long->stitcher, m_long->direction, qRound(m_long->start * imageScale()),
                          m_long->direction == Qt::Vertical ? shown.height() : shown.width(), area.size());
-    m_preview->move(previewPosition(m_preview->size(), selection(), area));
+    m_preview->move(nearestPosition(m_preview->size(), selection().topLeft(), area));
     m_preview->show();
 }
 
@@ -600,10 +602,13 @@ void CaptureOverlay::wheelEvent(QWheelEvent *event)
 void CaptureOverlay::updatePanels()
 {
     const CaptureOverlay *owner = holder();
+    // 选区清除以后，工具栏重新放在下一个选区旁边。
+    if (!owner)
+        m_toolbarPosition.reset();
     const bool settled = owner && !owner->m_selector.isDragging();
     const QRect shown = settled ? shownSelection() : QRect();
     if (settled && owner == this)
-        placePanels(panelPosition(panelsSize(), shown & rect(), size()));
+        placePanels(panelPlaces(shown.translated(geometry().topLeft())));
     else
         hidePanels();
     // 每个窗口找自己屏幕上的二维码。

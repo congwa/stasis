@@ -64,6 +64,15 @@ void drag(QWidget *widget, const QPoint &from, const QPoint &to, Qt::KeyboardMod
     QTest::mouseRelease(widget, Qt::LeftButton, modifiers, to);
 }
 
+void dragBy(QWidget *widget, const QPoint &offset, Qt::MouseButton button)
+{
+    const QPoint start = widget->mapToGlobal(widget->rect().center());
+    QTest::mousePress(widget, button, {}, widget->mapFromGlobal(start));
+    for (const QPoint &pos : {start + offset / 2, start + offset})
+        QTest::mouseMove(widget, widget->mapFromGlobal(pos));
+    QTest::mouseRelease(widget, button, {}, widget->mapFromGlobal(start + offset));
+}
+
 void hover(QWidget *widget, const QPoint &pos)
 {
     QMouseEvent event(QEvent::MouseMove, pos, widget->mapToGlobal(pos), Qt::NoButton, Qt::NoButton, Qt::NoModifier);

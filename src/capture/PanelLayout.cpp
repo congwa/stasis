@@ -68,19 +68,22 @@ QRect previewArea(const QSize &minimum, const QRect &selection, const QRect &pan
                 return part;
         }
     }
-    // 工具栏在选区里面时，贴着选区的下边。
+    // 工具栏也在选区里面时，用它上面和下面较高的一边。
     QRect inside = selection.adjusted(kPanelGap, kPanelGap, -kPanelGap, -kPanelGap);
-    if (inside.intersects(blocked))
-        inside.setBottom(blocked.top() - 1);
+    if (inside.intersects(blocked)) {
+        if (blocked.top() - inside.top() >= inside.bottom() - blocked.bottom())
+            inside.setBottom(blocked.top() - 1);
+        else
+            inside.setTop(blocked.bottom() + 1);
+    }
     return inside;
 }
 
-QPoint previewPosition(const QSize &size, const QRect &selection, const QRect &area)
+QPoint nearestPosition(const QSize &size, const QPoint &wanted, const QRect &area)
 {
-    // 选区的左上角在 area 外面时，取 area 里离它最近的地方。
     const auto nearest = [](int wanted, int low, int high) { return std::max(low, std::min(wanted, high)); };
-    return {nearest(selection.x(), area.left(), area.right() + 1 - size.width()),
-            nearest(selection.y(), area.top(), area.bottom() + 1 - size.height())};
+    return {nearest(wanted.x(), area.left(), area.right() + 1 - size.width()),
+            nearest(wanted.y(), area.top(), area.bottom() + 1 - size.height())};
 }
 
 } // namespace stasis

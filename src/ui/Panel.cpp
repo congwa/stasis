@@ -184,7 +184,7 @@ bool coversPanel(const QRect &area, const QWidget *window)
 QToolButton *createPanelButton(QWidget *parent)
 {
     auto *button = new QToolButton(parent);
-    button->setIconSize(QSize(20, 20));
+    button->setIconSize(kPanelIconSize);
     button->setFocusPolicy(Qt::NoFocus);
     return button;
 }

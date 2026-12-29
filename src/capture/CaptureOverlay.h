@@ -144,6 +144,7 @@ protected:
     bool dragFrame(QMouseEvent *event) override;
     void releaseFrame(QMouseEvent *event) override;
     void updatePanels() override;
+    QRect panelArea() const override { return geometry(); }
     QWidget *openMenu() const override;
 
     void paintEvent(QPaintEvent *event) override;

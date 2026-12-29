@@ -100,6 +100,9 @@ private:
 
 void drag(QWidget *widget, const QPoint &from, const QPoint &to, Qt::KeyboardModifiers modifiers = {});
 
+// 按住 widget 的正中拖动 offset。widget 可能跟着鼠标移动，所以按屏幕上的位置发送事件。
+void dragBy(QWidget *widget, const QPoint &offset, Qt::MouseButton button = Qt::LeftButton);
+
 // 移动鼠标，不按键。QTest::mouseMove() 移到和上次相同的位置时不发送事件。
 void hover(QWidget *widget, const QPoint &pos);
 

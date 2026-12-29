@@ -129,6 +129,17 @@ void AnnotationView::setToolbarItems(const QList<QList<QAction *>> &items)
         addActions(item);
     m_toolbar = new CaptureToolbar(items, this);
     m_toolbar->hide();
+    const auto *drag = m_toolbar->addDragHandle();
+    connect(drag, &ToolbarDrag::dragged, this, [this](const QPoint &position) {
+        platform::refreshCursor();
+        m_toolbarPosition = position;
+        m_draggingToolbar = true;
+        updatePanels();
+    });
+    connect(drag, &ToolbarDrag::finished, this, [this] {
+        m_draggingToolbar = false;
+        updatePanels();
+    });
 }
 
 void AnnotationView::paintSkeleton(QPainter &painter, const annotation::AnnotationLayer &annotations) const
@@ -408,14 +419,32 @@ QSize AnnotationView::panelsSize() const
     return {std::max(bar.width(), menu->width()), bar.height() + kMenuGap + menu->height()};
 }
 
-void AnnotationView::placePanels(const QPoint &topLeft)
+AnnotationView::PanelPlaces AnnotationView::panelPlaces(const QRect &framed) const
 {
-    const int right = topLeft.x() + panelsSize().width();
-    m_toolbar->move(right - m_toolbar->width(), topLeft.y());
+    const QRect area = panelArea();
+    const QSize bar = m_toolbar->size();
+    const QSize all = panelsSize();
+    // 二级菜单和工具栏的右边对齐。
+    const QPoint beside = area.topLeft() + QPoint(all.width() - bar.width(), 0)
+        + panelPosition(all, (framed & area).translated(-area.topLeft()), area.size());
+    const QRect toolbar(nearestPosition(bar, m_toolbarPosition.value_or(beside), area), bar);
+    const QWidget *menu = openMenu();
+    if (!menu)
+        return {toolbar, {}};
+    QPoint menuPos(toolbar.x() + bar.width() - menu->width(), toolbar.y() + bar.height() + kMenuGap);
+    // 工具栏拖到了屏幕下边，二级菜单放在它上面。
+    if (menuPos.y() + menu->height() > area.y() + area.height())
+        menuPos.setY(toolbar.y() - kMenuGap - menu->height());
+    return {toolbar, QRect(nearestPosition(menu->size(), menuPos, area), menu->size())};
+}
+
+void AnnotationView::placePanels(const PanelPlaces &places)
+{
+    m_toolbar->move(places.toolbar.topLeft() - geometry().topLeft());
     m_toolbar->show();
     QWidget *menu = openMenu();
     if (menu)
-        menu->move(right - menu->width(), topLeft.y() + m_toolbar->height() + kMenuGap);
+        menu->move(places.menu.topLeft() - geometry().topLeft());
     showMenu(menu);
 }
 

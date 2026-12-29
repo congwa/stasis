@@ -51,7 +51,10 @@ QString ToolbarTest::buttonsOf(const CaptureToolbar *bar)
 {
     QStringList names;
     for (int i = 0; i < bar->layout()->count(); ++i) {
-        const auto *button = qobject_cast<QToolButton *>(bar->layout()->itemAt(i)->widget());
+        const QWidget *item = bar->layout()->itemAt(i)->widget();
+        if (item->objectName() == "dragHandle")
+            continue;
+        const auto *button = qobject_cast<const QToolButton *>(item);
         names.append(button ? button->defaultAction()->text() : "|");
     }
     return names.join(' ');

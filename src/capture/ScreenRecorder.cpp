@@ -25,7 +25,6 @@
 #include <QSettings>
 #include <QWidget>
 
-#include <algorithm>
 #include <functional>
 
 namespace stasis {
@@ -119,46 +118,6 @@ private:
     QRect m_screen;
     RegionSelector &m_selector;
     std::function<void()> m_onAdjusted;
-};
-
-// 录制时工具栏上的时间，拖动它移动整个工具栏。
-class ScreenRecorder::TimeLabel : public QLabel {
-public:
-    TimeLabel(QWidget *toolbar, std::function<void(QPoint)> onDragged)
-        : QLabel(toolbar)
-        , m_onDragged(std::move(onDragged))
-    {
-        setCursor(Qt::SizeAllCursor);
-    }
-
-protected:
-    void mousePressEvent(QMouseEvent *event) override
-    {
-        if (event->button() == Qt::LeftButton)
-            m_grabPos = onScreen(event) - window()->pos();
-    }
-
-    void mouseMoveEvent(QMouseEvent *event) override
-    {
-        if (event->buttons().testFlag(Qt::LeftButton))
-            m_onDragged(onScreen(event) - m_grabPos);
-    }
-
-    void mouseReleaseEvent(QMouseEvent *event) override
-    {
-        if (event->button() == Qt::LeftButton)
-            platform::releaseKeyboard(window());
-    }
-
-private:
-    QPoint onScreen(const QMouseEvent *event) const
-    {
-        return platform::positionOn(event->globalPosition(), screen()).toPoint();
-    }
-
-    std::function<void(QPoint)> m_onDragged;
-    // 按下鼠标的位置，从工具栏窗口的左上角算起。
-    QPoint m_grabPos;
 };
 
 ScreenRecorder::ScreenRecorder(const QRect &screen, const QRect &selection, qreal scale, QAction *recordAction,
@@ -503,10 +462,15 @@ void ScreenRecorder::setToolbar(const QList<QList<QAction *>> &items, const QStr
     m_toolbar = new CaptureToolbar(items, m_barWindow.get());
     m_status = nullptr;
     if (!status.isEmpty()) {
-        m_status = new TimeLabel(m_toolbar, [this](const QPoint &position) {
+        m_status = new QLabel(m_toolbar);
+        m_status->setCursor(Qt::SizeAllCursor);
+        // 拖动时间移动整个工具栏。
+        const auto *drag = new ToolbarDrag(m_status, m_toolbar);
+        connect(drag, &ToolbarDrag::dragged, this, [this](const QPoint &position) {
             m_barPosition = position - m_screen.topLeft();
             placeWindows();
         });
+        connect(drag, &ToolbarDrag::finished, this, [this] { platform::releaseKeyboard(m_barWindow.get()); });
         m_status->setObjectName(QStringLiteral("status"));
         m_status->setContentsMargins(8, 0, 8, 0);
         m_status->setMinimumWidth(m_status->fontMetrics().horizontalAdvance(timeText(0)) + 16);
@@ -536,8 +500,7 @@ void ScreenRecorder::placeWindows()
         m_edges[i]->setGeometry(areas[i].translated(m_screen.topLeft()));
     m_toolbar->adjustSize();
     const QSize size = m_toolbar->size();
-    const QPoint position = m_barPosition ? QPoint(std::clamp(m_barPosition->x(), 0, m_screen.width() - size.width()),
-                                                   std::clamp(m_barPosition->y(), 0, m_screen.height() - size.height()))
+    const QPoint position = m_barPosition ? nearestPosition(size, *m_barPosition, QRect(QPoint(), m_screen.size()))
                                           : panelPosition(size, recordedArea(), m_screen.size());
     m_barWindow->setGeometry(QRect(m_screen.topLeft() + position, size));
 }

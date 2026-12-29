@@ -30,7 +30,7 @@ QPoint panelPosition(const QSize &size, const QRect &selection, const QSize &scr
 // 横向滚动时先看上下。外面都放不下时用选区里面。
 QRect previewArea(const QSize &minimum, const QRect &selection, const QRect &panels, Qt::Orientation direction,
                   const QSize &screen);
-// 在 area 里紧挨着选区摆放。
-QPoint previewPosition(const QSize &size, const QRect &selection, const QRect &area);
+// 大小是 size 的面板放在 area 里，左上角离 wanted 最近的位置。
+QPoint nearestPosition(const QSize &size, const QPoint &wanted, const QRect &area);
 
 } // namespace stasis

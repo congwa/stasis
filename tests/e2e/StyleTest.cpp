@@ -209,13 +209,15 @@ void StyleTest::panelGapsIgnoreClicks()
     openShape(Tool::Rectangle, kOutlined);
     drag(m_overlay, {200, 150}, {400, 250});
     const QImage selected = shown();
-    for (QWidget *panel : QList<QWidget *>{toolbar(), propertyBar()}) {
+    const QImage drawn = exported();
+    for (QWidget *panel : QList<QWidget *>{propertyBar(), toolbar()}) {
         const QList<QPoint> points = gaps(panel);
         QVERIFY(points.size() > 10);
         for (const QPoint &point : points)
             QTest::mouseClick(panel, Qt::LeftButton, {}, point);
-        drag(panel, points.first(), panel->mapFrom(m_overlay, QPoint(300, 200)));
         QCOMPARE(shown(), selected);
+        drag(panel, points.first(), panel->mapFrom(m_overlay, QPoint(300, 200)));
+        QCOMPARE(exported(), drawn);
     }
     // 在空白处滚动滚轮仍然可以调粗细。
     auto *slider = propertyBar()->findChild<QSlider *>();

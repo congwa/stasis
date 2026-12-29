@@ -13,6 +13,7 @@
 #include <QWidget>
 
 #include <memory>
+#include <optional>
 
 class QAction;
 
@@ -38,6 +39,11 @@ public:
 protected:
     // 按下鼠标时操作的对象。Canvas 是其余的地方：选了标注工具就画新标注，否则交给派生类。
     enum class Target { AnnotationHandle, AnnotationBody, FrameEdge, Canvas };
+    // 工具栏和二级菜单的位置，全局坐标。二级菜单没有打开时为空。
+    struct PanelPlaces {
+        QRect toolbar;
+        QRect menu;
+    };
 
     // image 的缩放比例就是所在显示器的。windowType 是窗口的类型，窗口总是没有边框，显示在其他窗口上面。
     AnnotationView(const QImage &image, ToolState *tools, Qt::WindowFlags windowType);
@@ -72,6 +78,8 @@ protected:
     virtual void handlesChanged() { }
     // 显示、隐藏或重新摆放工具栏和二级菜单。
     virtual void updatePanels() = 0;
+    // 可以放工具栏和二级菜单的地方，全局坐标。
+    virtual QRect panelArea() const = 0;
     // 现在要显示在工具栏下面的二级菜单，没有时为空。
     virtual QWidget *openMenu() const;
 
@@ -91,10 +99,9 @@ protected:
     // 点击会传到这个窗口，不能当成点在图片上。
     bool isOnPanel(const QPointF &pos) const;
     virtual Target targetAt(const QPointF &pos) const;
-    // 工具栏连同二级菜单的大小。
-    QSize panelsSize() const;
-    // 把工具栏和二级菜单显示在 topLeft。
-    void placePanels(const QPoint &topLeft);
+    // 工具栏和二级菜单放在哪里。用户拖动过工具栏时放在拖到的地方，没有时放在 framed 旁边。framed 是全局坐标。
+    PanelPlaces panelPlaces(const QRect &framed) const;
+    void placePanels(const PanelPlaces &places);
     void hidePanels();
     // windowPos 是鼠标在窗口里的位置。
     void updateCursor(const QPointF &windowPos);
@@ -136,6 +143,9 @@ protected:
     ToolState *m_tools = nullptr;
     CaptureToolbar *m_toolbar = nullptr;
     PropertyBar *m_propertyBar = nullptr;
+    // 用户把工具栏拖到了哪里，全局坐标，可能超出屏幕。没有拖动过时为空。
+    std::optional<QPoint> m_toolbarPosition;
+    bool m_draggingToolbar = false;
     QAction *m_undoAction = nullptr;
     QAction *m_redoAction = nullptr;
     // 按下鼠标时在画布上的位置。
@@ -179,6 +189,8 @@ private:
     void refreshAnnotations(const QRectF &area);
     // 样式或遮罩的深浅变了。连续的调整记成一步。
     void recordAdjustment();
+    // 工具栏连同二级菜单的大小。
+    QSize panelsSize() const;
     void onToolChanged();
     void onStyleChanged();
     // 显示 menu，收起另外的二级菜单。为空时都收起。
