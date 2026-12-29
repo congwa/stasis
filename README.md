@@ -1,6 +1,6 @@
 # Stasis
 
-Stasis 是一个截图工具，常驻在 macOS 的菜单栏或 Windows 的任务栏右边，用 C++ 和 Qt 6 编写。支持 Apple 芯片、macOS 26 及以后的 Mac，以及 64 位的 Windows 10（2004 及以后）和 Windows 11。
+Stasis 是一个截图工具，常驻在 macOS 的菜单栏或 Windows 的任务栏右边，用 C++ 和 Qt 6 编写。支持 Apple 芯片、macOS 15.2 及以后的 Mac，以及 64 位的 Windows 10（2004 及以后）和 Windows 11。
 
 当前版本（1.14.1）提供区域截图、全屏截图、延时截图、窗口识别、取色、文字识别、二维码识别、长截图和录屏，可以在截图上写文字、标序号，用画笔随手画，画箭头、直线、矩形、圆形、聚光灯和荧光笔，截好的图片可以复制到剪贴板、保存为 PNG、WebP、JPG 或 AVIF 文件，或者固定在屏幕上，之后还能回到以前的截图接着改。其他程序里复制的图片也可以固定在屏幕上。还可以把几张图片拼成一张，有重复内容的截图能合成一张长图。
 
@@ -337,7 +337,7 @@ Stasis 启动后会检查有没有新版本，之后每天检查一次，也可�
 
 需要：
 
-- Apple 芯片的 Mac，macOS 26 或更新版本
+- Apple 芯片的 Mac，macOS 15.2 或更新版本
 - Xcode Command Line Tools（`xcode-select --install`），不需要完整的 Xcode
 - Homebrew
 
@@ -375,7 +375,7 @@ open build/debug/Stasis.app
 ./scripts/package.sh
 ```
 
-生成 `build/Stasis-<版本号>.dmg`，里面有运行需要的全部库，可以发给其他 Apple 芯片、macOS 26 及以后的 Mac 使用，不需要安装 Homebrew。第一次运行会下载官方的 Qt（32 MB）。脚本不运行 `cmake --workflow --preset debug` 里的检查，发布前要先运行一遍。
+生成 `build/Stasis-<版本号>.dmg`，里面有运行需要的全部库，可以发给其他 Apple 芯片、macOS 15.2 及以后的 Mac 使用，不需要安装 Homebrew。第一次运行会下载官方的 Qt（32 MB）。脚本不运行 `cmake --workflow --preset debug` 里的检查，发布前要先运行一遍。
 
 Windows 的安装包要在 Windows 上生成。需要 Visual Studio 2022 生成工具（勾选“使用 C++ 的桌面开发”）、CMake、Ninja、PowerShell 7，以及官方的 Qt 6.12.1（MSVC 2022 64-bit，加上 Qt Image Formats）。打开“x64 Native Tools Command Prompt for VS 2022”，进入项目文件夹，把第一行改成自己的 Qt 文件夹：
 

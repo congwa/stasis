@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 if(APPLE)
     # 只支持 Apple 芯片。
     set(CMAKE_OSX_ARCHITECTURES arm64 CACHE STRING "")
-    set(CMAKE_OSX_DEPLOYMENT_TARGET 26.0 CACHE STRING "")
+    set(CMAKE_OSX_DEPLOYMENT_TARGET 15.2 CACHE STRING "")
 endif()
 
 project(Stasis VERSION 1.14.1 LANGUAGES CXX)
