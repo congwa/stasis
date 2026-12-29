@@ -1,12 +1,15 @@
 #include "settings/UpdatePage.h"
 
 #include "settings/PageLayout.h"
+#include "ui/Colors.h"
 #include "update/Updater.h"
 
 #include <QCheckBox>
 #include <QCoreApplication>
 #include <QGridLayout>
 #include <QLabel>
+#include <QPainter>
+#include <QPainterPath>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QTextBrowser>
@@ -23,6 +26,45 @@ namespace {
 constexpr qreal kNotesMargin = 12;
 // 更新说明里的每级列表比上一级靠右这么多。
 constexpr qreal kNotesIndent = 18;
+
+constexpr int kProgressHeight = 20;
+constexpr qreal kGrooveHeight = 6;
+// 长条和右边的百分比之间的距离。
+constexpr int kProgressSpacing = 12;
+
+// 下载的进度：一根细长条，右边写着百分比。系统画的在 macOS 和 Windows 上样子不同，macOS 上没有百分比，所以自己画。
+class ProgressBar : public QProgressBar {
+public:
+    explicit ProgressBar(QWidget *parent)
+        : QProgressBar(parent)
+    {
+        // macOS 的样式会让布局把上下各一部分算在外面。
+        setAttribute(Qt::WA_LayoutUsesWidgetRect);
+    }
+
+    // 宽度会拉长到整行。
+    QSize sizeHint() const override { return {0, kProgressHeight}; }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        const QColor color = palette().color(QPalette::WindowText);
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(ui::withOpacity(color, kDetailOpacity));
+        painter.drawText(rect(), Qt::AlignRight | Qt::AlignVCenter, text());
+
+        // 按最宽的数字留位置，数字变化时长条的长度不变。
+        const qreal length = width() - kProgressSpacing - fontMetrics().horizontalAdvance("100%");
+        QPainterPath groove;
+        groove.addRoundedRect(QRectF(0, (height() - kGrooveHeight) / 2, length, kGrooveHeight), kGrooveHeight / 2,
+                              kGrooveHeight / 2);
+        painter.fillPath(groove, ui::withOpacity(color, 0.12));
+        // 和底槽一样长的长条从左边移进来，露在底槽里的就是已完成的部分，进度很小时也不会超出底槽的圆角。
+        const qreal done = length * value() / maximum();
+        painter.fillPath(groove.intersected(groove.translated(done - length, 0)), ui::kBlue);
+    }
+};
 
 } // namespace
 
@@ -43,10 +85,11 @@ UpdatePage::UpdatePage(Updater *updater)
     auto *row = new QWidget(card);
     m_status = new QLabel(row);
     m_status->setObjectName("status");
-    m_updateButton = new QPushButton(tr("更新并重新启动"), row);
+    m_updateButton = new QPushButton(row);
     m_updateButton->setObjectName("update");
-    m_effect = createDetail(tr("固定在屏幕上的图片，重新启动后不会保留。"), row);
-    m_progress = new QProgressBar(row);
+    m_effect = createDetail({}, row);
+    m_effect->setObjectName("effect");
+    m_progress = new ProgressBar(row);
     m_problem = createProblem(row);
     m_problem->setWordWrap(true);
     QGridLayout *rowLayout = createRowLayout(row);
@@ -61,7 +104,7 @@ UpdatePage::UpdatePage(Updater *updater)
 
     auto *options = new Card(this);
     addOption(options, m_downloadOption);
-    QLabel *installHint = createDetail(tr("几分钟没有截图，也没有开着设置和固定的图片时，安装并重新启动。"), options);
+    QLabel *installHint = createDetail(tr("几分钟没有截图，也没有开着设置和固定的图片时，安装并重启。"), options);
     installHint->setWordWrap(true);
     addOption(options, m_installOption)->addWidget(installHint);
     content->addWidget(options);
@@ -110,8 +153,8 @@ QString UpdatePage::statusText() const
     case Updater::Stage::Installing:
         return tr("正在安装 %1…").arg(version);
     case Updater::Stage::Waiting:
-        return m_updater->canUpdate() ? tr("%1 已经下载好").arg(version)
-                                      : tr("%1 已经准备好，截图或录屏结束后自动更新").arg(version);
+        return m_updater->canUpdate() ? tr("%1 已准备好，重启就能用上").arg(version)
+                                      : tr("%1 已准备好，截图或录屏结束后自动重启").arg(version);
     }
     Q_UNREACHABLE_RETURN({});
 }
@@ -122,7 +165,11 @@ void UpdatePage::refresh()
     const bool canUpdate = m_updater->canUpdate();
     m_checkButton->setEnabled(m_updater->canCheck());
     m_status->setText(statusText());
+    const bool isReady = stage == Updater::Stage::Waiting;
+    m_updateButton->setText(isReady ? tr("重启以更新") : tr("立即更新"));
     m_updateButton->setVisible(canUpdate);
+    m_effect->setText(isReady ? tr("重启后，固定在屏幕上的图片不会保留。")
+                              : tr("下载完自动重启，固定在屏幕上的图片不会保留。"));
     m_effect->setVisible(canUpdate);
     m_progress->setVisible(stage == Updater::Stage::Downloading);
     m_problem->setText(m_updater->problem());

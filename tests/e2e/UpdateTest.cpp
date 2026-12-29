@@ -86,6 +86,8 @@ private slots:
     void failedAutomaticUpdateIsExplained();
     void updateIsInstalledAutomaticallyOnce();
     void updateCanBeInstalled();
+    void updateButtonFollowsStage();
+    void progressIsDrawn();
     void failedUpdateIsExplained_data();
     void failedUpdateIsExplained();
     void updateWaitsForCapture();
@@ -97,18 +99,23 @@ private:
     void openUpdates() { openSettingsPage("更新"); }
     // “更新”里的一个控件，例如 updateControl<QLabel>("status")。没有显示时为空。
     template <typename T> T *updateControl(const QString &name = {}) const;
-    QString updateStatus() const { return updateControl<QLabel>("status")->text(); }
+    // “更新”里名字是 name 的一行文字，没有显示时为空。
+    QString updateText(const QString &name) const;
+    QString updateStatus() const { return updateText("status"); }
+    // 按钮下面说明更新会有什么影响的文字。
+    QString updateEffect() const { return updateText("effect"); }
+    QString updateProblem() const { return updateText("problem"); }
+    // 设置窗口里有没有显示着 text 这一行文字。
+    bool showsText(const QString &text) const;
     // “更新”里显示不全的文字。
     QStringList clippedUpdateTexts() const;
-    // “更新”里显示的问题，没有时为空。
-    QString updateProblem() const;
     void clickUpdateOption(const QString &name) const;
     // 打开“更新”，关掉自动下载。
     void turnOffAutomaticUpdates();
     // 关掉自动下载并找到新版本，可以开始更新。
     void offerUpdate();
-    // 点“更新并重新启动”，这时最新的版本是 tag。
-    void clickUpdate(const QString &tag = "v0.2.0") const;
+    // 点更新的按钮，上面写着 button，这时最新的版本是 tag。
+    void clickUpdate(const QString &button, const QString &tag = "v0.2.0") const;
     // 每小时看一次要不要检查更新。
     void passHour() const { QMetaObject::invokeMethod(m_updater->findChild<QTimer *>("check"), "timeout"); }
     // 过了几分钟，看一次是不是没有在用 Stasis。
@@ -139,10 +146,16 @@ QStringList UpdateTest::clippedUpdateTexts() const
     return clipped;
 }
 
-QString UpdateTest::updateProblem() const
+QString UpdateTest::updateText(const QString &name) const
 {
-    const auto *problem = updateControl<QLabel>("problem");
-    return problem ? problem->text() : QString();
+    const auto *label = updateControl<QLabel>(name);
+    return label ? label->text() : QString();
+}
+
+bool UpdateTest::showsText(const QString &text) const
+{
+    return std::ranges::any_of(m_settings->findChildren<QLabel *>(),
+                               [&](const QLabel *label) { return label->isVisible() && label->text() == text; });
 }
 
 void UpdateTest::clickUpdateOption(const QString &name) const
@@ -166,9 +179,9 @@ void UpdateTest::offerUpdate()
     QCOMPARE(updateStatus(), "有新版本 0.2.0");
 }
 
-void UpdateTest::clickUpdate(const QString &tag) const
+void UpdateTest::clickUpdate(const QString &button, const QString &tag) const
 {
-    clickPushButton(m_settings.get(), "更新并重新启动");
+    clickPushButton(m_settings.get(), button);
     QCOMPARE(updateStatus(), "正在检查…");
     FakeHttpRequest::answer(latestRelease(tag));
 }
@@ -188,9 +201,7 @@ void UpdateTest::latestVersionIsReported()
     QFETCH(platform::HttpResponse, response);
     QCoreApplication::setApplicationVersion(current);
     openUpdates();
-    QVERIFY(std::ranges::any_of(m_settings->findChildren<QLabel *>(), [&](const QLabel *label) {
-        return label->isVisible() && label->text() == "当前版本 " + current;
-    }));
+    QVERIFY(showsText("当前版本 " + current));
     QCOMPARE(updateStatus(), "点“检查更新”，看看有没有新版本");
 
     clickPushButton(m_settings.get(), "检查更新");
@@ -299,7 +310,7 @@ void UpdateTest::updatesAreInstalledAutomatically()
     QCOMPARE(updateStatus(), "正在下载 0.2.0…");
     QVERIFY(!updateControl<QPushButton>("update"));
     finishDownload();
-    QCOMPARE(updateStatus(), "0.2.0 已经下载好");
+    QCOMPARE(updateStatus(), "0.2.0 已准备好，重启就能用上");
     QCOMPARE(clippedUpdateTexts(), QStringList());
     QCOMPARE(updateProblem(), "");
     m_settings->close();
@@ -358,14 +369,14 @@ void UpdateTest::downloadedUpdateCanWaitForUser()
     FakeHttpRequest::answer(latestRelease("v0.2.0"));
     QCOMPARE(updateStatus(), "正在下载 0.2.0…");
     finishDownload();
-    QCOMPARE(updateStatus(), "0.2.0 已经下载好");
+    QCOMPARE(updateStatus(), "0.2.0 已准备好，重启就能用上");
     m_settings->close();
     passIdleTime();
     QCOMPARE(FakeInstaller::current->installs, 0);
 
     // 不用再下载一次，马上就能安装。
     openUpdates();
-    clickUpdate();
+    clickUpdate("重启以更新");
     QCOMPARE(FakeInstaller::current->installs, 1);
     QCOMPARE(restart.count(), 1);
 }
@@ -385,21 +396,21 @@ void UpdateTest::downloadedUpdateIsKept()
     passHour();
     FakeHttpRequest::answer(latestRelease("v0.2.0"));
     QVERIFY(!FakeHttpRequest::current);
-    QCOMPARE(updateStatus(), "0.2.0 已经下载好");
+    QCOMPARE(updateStatus(), "0.2.0 已准备好，重启就能用上");
     clickPushButton(m_settings.get(), "检查更新");
     QCOMPARE(updateStatus(), "正在检查…");
     FakeHttpRequest::answer(latestRelease("v0.2.0"));
     QVERIFY(!FakeHttpRequest::current);
-    QCOMPARE(updateStatus(), "0.2.0 已经下载好");
+    QCOMPARE(updateStatus(), "0.2.0 已准备好，重启就能用上");
     QCOMPARE(updateProblem(), "");
 
     clickPushButton(m_settings.get(), "检查更新");
     FakeHttpRequest::answer({.error = "没有网络"});
-    QCOMPARE(updateStatus(), "0.2.0 已经下载好");
+    QCOMPARE(updateStatus(), "0.2.0 已准备好，重启就能用上");
     QCOMPARE(updateProblem(), "检查失败：没有网络");
     QCOMPARE(clippedUpdateTexts(), QStringList());
     // 查不到最新的版本时，下载好的仍然可以安装。
-    clickPushButton(m_settings.get(), "更新并重新启动");
+    clickPushButton(m_settings.get(), "重启以更新");
     FakeHttpRequest::answer({.error = "没有网络"});
     QCOMPARE(FakeInstaller::current, installer);
     QCOMPARE(installer->installs, 1);
@@ -416,16 +427,16 @@ void UpdateTest::newerVersionReplacesDownloadedOne()
     clickUpdateOption("自动下载更新");
     clickUpdateOption("自动下载更新");
     finishDownload();
-    QCOMPARE(updateStatus(), "0.2.0 已经下载好");
+    QCOMPARE(updateStatus(), "0.2.0 已准备好，重启就能用上");
     passHour();
     QVERIFY(FakeHttpRequest::current);
     // 自动检查时照样可以安装下载好的。
-    QCOMPARE(updateStatus(), "0.2.0 已经下载好");
+    QCOMPARE(updateStatus(), "0.2.0 已准备好，重启就能用上");
     FakeHttpRequest::answer(latestRelease("v0.3.0"));
     QCOMPARE(FakeHttpRequest::current->url, packageUrl("0.3.0"));
     finishDownload();
-    QCOMPARE(updateStatus(), "0.3.0 已经下载好");
-    clickUpdate("v0.3.0");
+    QCOMPARE(updateStatus(), "0.3.0 已准备好，重启就能用上");
+    clickUpdate("重启以更新", "v0.3.0");
     QCOMPARE(FakeInstaller::current->version, "0.3.0");
     QCOMPARE(FakeInstaller::current->installs, 1);
 }
@@ -452,13 +463,13 @@ void UpdateTest::withdrawnVersionIsNotInstalled()
     clickPushButton(m_settings.get(), "检查更新");
     FakeHttpRequest::answer(latestRelease("v0.2.0"));
     finishDownload();
-    clickUpdate("v0.1.0");
+    clickUpdate("重启以更新", "v0.1.0");
     QCOMPARE(updateStatus(), "已经是最新版本");
     QVERIFY(!FakeInstaller::current);
     clickPushButton(m_settings.get(), "检查更新");
     FakeHttpRequest::answer(latestRelease("v0.3.0"));
     finishDownload();
-    QCOMPARE(updateStatus(), "0.3.0 已经下载好");
+    QCOMPARE(updateStatus(), "0.3.0 已准备好，重启就能用上");
     QCOMPARE(restart.count(), 0);
 }
 
@@ -479,7 +490,7 @@ void UpdateTest::updateInstallsLatestVersion()
     FakeHttpRequest::answer(latestRelease("v0.2.0"));
     if (downloaded)
         finishDownload();
-    clickUpdate("v0.3.0");
+    clickUpdate(downloaded ? "重启以更新" : "立即更新", "v0.3.0");
     QCOMPARE(updateStatus(), "正在下载 0.3.0…");
     QCOMPARE(FakeHttpRequest::current->url, packageUrl("0.3.0"));
     QCOMPARE(restart.count(), 0);
@@ -494,7 +505,7 @@ void UpdateTest::updateIsInstalledWhenCheckFails()
 {
     offerUpdate();
     QSignalSpy restart(m_updater.get(), &update::Updater::restartRequested);
-    clickPushButton(m_settings.get(), "更新并重新启动");
+    clickPushButton(m_settings.get(), "立即更新");
     FakeHttpRequest::answer({.status = 403, .body = R"({"message": "rate limit"})"});
     QCOMPARE(updateStatus(), "正在下载 0.2.0…");
     QCOMPARE(updateProblem(), "");
@@ -546,7 +557,7 @@ void UpdateTest::olderVersionIsDroppedWhenLatestIsNotReady()
     clickPushButton(m_settings.get(), "检查更新");
     FakeHttpRequest::answer(latestRelease("v0.2.0"));
     finishDownload();
-    clickPushButton(m_settings.get(), "更新并重新启动");
+    clickPushButton(m_settings.get(), "重启以更新");
     FakeHttpRequest::answer(latestRelease("v0.3.0", {}, "open"));
     QCOMPARE(updateProblem(), "检查失败：0.3.0 的安装包还没有准备好，过一会儿再试");
     QVERIFY(!updateControl<QPushButton>("update"));
@@ -583,7 +594,7 @@ void UpdateTest::automaticUpdatesCanBeTurnedOff()
     QCOMPARE(updateStatus(), "有新版本 0.2.0");
 
     // 用户自己点的下载不受影响。
-    clickUpdate();
+    clickUpdate("立即更新");
     clickUpdateOption("自动下载更新");
     clickUpdateOption("自动安装更新");
     clickUpdateOption("自动下载更新");
@@ -633,7 +644,7 @@ void UpdateTest::updateIsInstalledAutomaticallyOnce()
     QCOMPARE(updateStatus(), "有新版本 0.2.0");
     QCOMPARE(updateProblem(), "已经安装过 0.2.0，但现在运行的还是旧版本，请再试一次");
     QCOMPARE(clippedUpdateTexts(), QStringList());
-    clickUpdate();
+    clickUpdate("立即更新");
     QCOMPARE(FakeHttpRequest::current->url, packageUrl("0.2.0"));
 
     // 更新的版本照常自动安装。
@@ -646,7 +657,7 @@ void UpdateTest::updateCanBeInstalled()
 {
     offerUpdate();
     QSignalSpy restart(m_updater.get(), &update::Updater::restartRequested);
-    clickUpdate();
+    clickUpdate("立即更新");
     QCOMPARE(FakeHttpRequest::current->url, packageUrl("0.2.0"));
     QCOMPARE(updateStatus(), "正在下载 0.2.0…");
     QVERIFY(!updateControl<QPushButton>("update"));
@@ -667,6 +678,61 @@ void UpdateTest::updateCanBeInstalled()
     FakeInstaller::finish();
     QCOMPARE(FakeInstaller::current->installs, 1);
     QCOMPARE(restart.count(), 1);
+}
+
+// 还没有下载和只差重启时，按钮和说明不一样，不用点就知道会发生什么。
+void UpdateTest::updateButtonFollowsStage()
+{
+    offerUpdate();
+    QCOMPARE(updateControl<QPushButton>("update")->text(), "立即更新");
+    QCOMPARE(updateEffect(), "下载完自动重启，固定在屏幕上的图片不会保留。");
+    QVERIFY(showsText("几分钟没有截图，也没有开着设置和固定的图片时，安装并重启。"));
+    QCOMPARE(clippedUpdateTexts(), QStringList());
+
+    clickUpdateOption("自动下载更新");
+    QCOMPARE(updateStatus(), "正在下载 0.2.0…");
+    QVERIFY(!updateControl<QPushButton>("update"));
+    QCOMPARE(updateEffect(), "");
+    finishDownload();
+    QCOMPARE(updateStatus(), "0.2.0 已准备好，重启就能用上");
+    QCOMPARE(updateControl<QPushButton>("update")->text(), "重启以更新");
+    QCOMPARE(updateEffect(), "重启后，固定在屏幕上的图片不会保留。");
+    QCOMPARE(clippedUpdateTexts(), QStringList());
+}
+
+// 长条里蓝色的部分和百分比一致，长条本身不跟着右边的数字变长变短。
+void UpdateTest::progressIsDrawn()
+{
+    openUpdates();
+    FakeHttpRequest::answer(latestRelease("v0.2.0"));
+    int length = 0;
+    QImage lastNumber;
+    for (int percent = 0; percent <= 100; ++percent) {
+        // 安装包的大小是 200。
+        FakeHttpRequest::current->onProgress(2 * percent);
+        const auto *bar = updateControl<QProgressBar>();
+        const QImage image = m_settings->grab({bar->mapTo(m_settings.get(), QPoint()), bar->size()}).toImage();
+        const QColor background = image.pixelColor(0, 0);
+        const auto isPainted = [&](int x, int y) { return image.pixelColor(x, y) != background; };
+        const int middle = image.height() / 2;
+        int end = 0;
+        int blue = 0;
+        for (; end < image.width() && isPainted(end, middle); ++end) {
+            const QColor color = image.pixelColor(end, middle);
+            blue += color.blue() - color.red() > 100;
+        }
+        if (percent == 0)
+            length = end;
+        QVERIFY(length > image.width() / 2);
+        QCOMPARE(end, length);
+        QVERIFY2(qAbs(blue - length * percent / 100.0) <= 1,
+                 qPrintable(QString("%1% 时，%2 像素里有 %3 像素是蓝色").arg(percent).arg(length).arg(blue)));
+        // 右边写着百分比，跟着变。
+        QCOMPARE(bar->text(), QString::number(percent) + "%");
+        const QImage number = image.copy(length, 0, image.width() - length, image.height());
+        QVERIFY(number != lastNumber);
+        lastNumber = number;
+    }
 }
 
 void UpdateTest::failedUpdateIsExplained_data()
@@ -700,7 +766,7 @@ void UpdateTest::failedUpdateIsExplained()
     QSignalSpy restart(m_updater.get(), &update::Updater::restartRequested);
     FakeInstaller::obstacle = obstacle;
     FakeInstaller::error = installProblem;
-    clickUpdate();
+    clickUpdate("立即更新");
     // 不能替换程序时，不用等下载完就告诉用户。
     QCOMPARE(bool(FakeHttpRequest::current), obstacle.isEmpty());
     if (obstacle.isEmpty())
@@ -715,7 +781,7 @@ void UpdateTest::failedUpdateIsExplained()
 
     FakeInstaller::obstacle.clear();
     FakeInstaller::error.clear();
-    clickUpdate();
+    clickUpdate("立即更新");
     QCOMPARE(updateProblem(), "");
     QCOMPARE(updateControl<QProgressBar>()->value(), 0);
     finishDownload();
@@ -727,20 +793,23 @@ void UpdateTest::updateWaitsForCapture()
 {
     offerUpdate();
     QSignalSpy restart(m_updater.get(), &update::Updater::restartRequested);
-    clickUpdate();
+    clickUpdate("立即更新");
     m_updater->setCapturing(true);
     m_updater->setCapturing(false);
     FakeHttpRequest::answer({.status = 200, .body = kPackage});
     m_updater->setCapturing(true);
     FakeInstaller::finish();
-    QCOMPARE(updateStatus(), "0.2.0 已经准备好，截图或录屏结束后自动更新");
+    QCOMPARE(updateStatus(), "0.2.0 已准备好，截图或录屏结束后自动重启");
+    QVERIFY(!updateControl<QPushButton>("update"));
+    QCOMPARE(updateEffect(), "");
+    QCOMPARE(clippedUpdateTexts(), QStringList());
     QCOMPARE(FakeInstaller::current->installs, 0);
     QCOMPARE(restart.count(), 0);
     // 检查时又开始截图，也接着等。
     m_updater->setCapturing(false);
     m_updater->setCapturing(true);
     FakeHttpRequest::answer(latestRelease("v0.2.0"));
-    QCOMPARE(updateStatus(), "0.2.0 已经准备好，截图或录屏结束后自动更新");
+    QCOMPARE(updateStatus(), "0.2.0 已准备好，截图或录屏结束后自动重启");
     QCOMPARE(restart.count(), 0);
     // 录屏可能很久，这期间又发布了更新的版本。
     m_updater->setCapturing(false);
