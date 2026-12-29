@@ -65,7 +65,7 @@ ShortcutsPage::ShortcutsPage(GlobalShortcuts *globalShortcuts)
     auto *restoreButton = new QPushButton(tr("全部恢复默认"), this);
     restoreButton->setObjectName("restoreDefaults");
     QVBoxLayout *header =
-        createHeader(this, tr("快捷键"), restoreButton, tr("点一下右边的按键，再按新的快捷键。按 Esc 取消。"));
+        createHeader(this, tr("快捷键"), restoreButton, tr("点一下右边的输入框，然后按下新的快捷键。按 Esc 取消。"));
     header->addWidget(m_tabs);
     header->addSpacing(kSpacing);
 
@@ -79,11 +79,11 @@ ShortcutsPage::ShortcutsPage(GlobalShortcuts *globalShortcuts)
     capture->addWidget(createHeading(tr("全局快捷键"), 1, this));
     addGroup(capture, tr("在任何程序里都能用"), globalCommands());
     capture->addSpacing(kGroupSpacing);
-    capture->addWidget(createHeading(tr("框选区域"), 1, this));
-    addGroup(capture, tr("还没有选好截图区域时可用"), selectingCommands());
+    capture->addWidget(createHeading(tr("画面和选区"), 1, this));
+    addGroup(capture, tr("开始截图后就能用，不用先框选"), beforeSelectionCommands());
     capture->addSpacing(kGroupSpacing);
     capture->addWidget(createHeading(tr("处理截图"), 1, this));
-    addGroup(capture, tr("选好截图区域后可用，显示鼠标指针在框选前也能用"), outputCommands());
+    addGroup(capture, tr("选好截图区域后可用"), outputCommands());
     capture->addStretch();
     QVBoxLayout *tools = addTab(tr("标注"));
     addGroup(tools, tr("选好截图区域后，按一下打开，再按一下收起"), toolCommands());
@@ -145,7 +145,7 @@ QString ShortcutsPage::problemWith(const Command &command, const QKeySequence &s
 #endif
     }
     if (const QString use = Shortcuts::shared()->useOf(shortcut, command); !use.isEmpty())
-        return tr("%1 已用于“%2”，请换一个").arg(ui::shortcutText(shortcut), use);
+        return tr("%1 已用于“%2”，请换一个").arg(shortcutText(command, shortcut), use);
     if (command.isGlobal && !m_globalShortcuts->hotkey(command)->setShortcut(shortcut))
         return takenProblem(shortcut);
     return {};

@@ -22,6 +22,8 @@ private slots:
     void shortcutCanBeChanged();
     void restoreShortcutCanBeChanged();
     void windowsOnlyShortcutCanBeChanged();
+    void historyShortcutsCanBeChanged();
+    void historyShortcutsIgnoreShift();
     void longShortcutsFitInField();
     void unusableShortcutsAreExplained_data();
     void unusableShortcutsAreExplained();
@@ -159,14 +161,23 @@ void ShortcutTest::shortcutsIgnoreHeldMouse()
 
 void ShortcutTest::shortcutsLeaveInputsAlone()
 {
+    drag(m_overlay, kSelection.topLeft(), {120, 100});
+    QTest::keyClick(m_overlay, Qt::Key_Return);
+    openWithSelection();
     clickAndType({200, 200}, "字");
-    typeKeys("l1fo");
-    QCOMPARE(textEditor()->toPlainText(), "字l1fo");
+    typeKeys("l1 fo");
+    QCOMPARE(textEditor()->toPlainText(), "字l1 fo");
     QTest::keyClick(textEditor(), Qt::Key_Escape);
     QVERIFY(openTool(toolSpec(Tool::Number)));
     typeNextNumber("23");
+    QTest::mouseClick(nextNumberInput(), Qt::LeftButton);
+    typeKeys(" ,.");
+    QVERIFY(nextNumberInput()->hasFocus());
     QCOMPARE(nextNumberInput()->text(), "23");
     QCOMPARE(openedTool(), "序号");
+    // 空格没有恢复上次的选区，, 和 . 没有换成别的截图。
+    QCOMPARE(m_overlay->selection(), kSelection);
+    QVERIFY(canUndo());
 }
 
 void ShortcutTest::heldShortcutRunsOnce()
@@ -297,6 +308,75 @@ void ShortcutTest::windowsOnlyShortcutCanBeChanged()
     QCOMPARE(brightArea(), kVisibleBackWindow);
 }
 
+void ShortcutTest::historyShortcutsCanBeChanged()
+{
+    QTest::keyClick(m_overlay, Qt::Key_Return);
+    openSettings();
+    QCOMPARE(shownShortcut("上一张历史截图"), "<");
+    QCOMPARE(shownShortcut("下一张历史截图"), ">");
+    changeShortcut("上一张历史截图", Qt::Key_K);
+    changeShortcut("下一张历史截图", Qt::Key_J, Qt::ControlModifier);
+    QCOMPARE(shownShortcut("上一张历史截图"), "K");
+    QCOMPARE(shownShortcut("下一张历史截图"), nativeKeys("Cmd+J"));
+    // 空出来的 , 可以给别的功能用，照常显示。
+    changeShortcut("箭头", Qt::Key_Comma);
+    QCOMPARE(shownShortcut("箭头"), ",");
+    changeShortcut("上一张历史截图", Qt::Key_Comma);
+    QCOMPARE(shortcutProblem("上一张历史截图"), "< 已用于“箭头”，请换一个");
+
+    open({plainFrame()});
+    QTest::keyClick(m_overlay, Qt::Key_Comma);
+    QTest::keyClick(m_overlay, Qt::Key_Comma, Qt::ShiftModifier);
+    QVERIFY(!m_overlay->hasSelection());
+    for (const Qt::KeyboardModifiers modifiers : {Qt::NoModifier, Qt::ShiftModifier}) {
+        QTest::keyClick(m_overlay, Qt::Key_K, modifiers);
+        QCOMPARE(m_overlay->selection(), kSelection);
+        // 加了 ⌘ 的只有它自己。
+        QTest::keyClick(m_overlay, Qt::Key_Period);
+        QTest::keyClick(m_overlay, Qt::Key_J, Qt::ControlModifier | Qt::ShiftModifier);
+        QVERIFY(m_overlay->hasSelection());
+        QTest::keyClick(m_overlay, Qt::Key_J, Qt::ControlModifier);
+        QVERIFY(!m_overlay->hasSelection());
+    }
+
+    // 录入 Shift+, 和 Shift+. 就是默认的。
+    openSettings();
+    changeShortcut("箭头", Qt::Key_1);
+    changeShortcut("上一张历史截图", Qt::Key_Comma, Qt::ShiftModifier);
+    changeShortcut("下一张历史截图", Qt::Key_Period, Qt::ShiftModifier);
+    QCOMPARE(shownShortcut("上一张历史截图"), "<");
+    QCOMPARE(shownShortcut("下一张历史截图"), ">");
+    QVERIFY(!m_settings->findChild<QAbstractButton *>("restoreDefaults")->isEnabled());
+
+    // 清除以后不再触发。
+    startChanging("上一张历史截图");
+    QTest::mouseClick(shortcutRow("上一张历史截图")->findChild<QAbstractButton *>("clear"), Qt::LeftButton);
+    QCOMPARE(shownShortcut("上一张历史截图"), "未设置");
+    open({plainFrame()});
+    showEarlier();
+    QVERIFY(!m_overlay->hasSelection());
+}
+
+// 历史截图的键按不按 Shift 都有效，所以两种都不能再给别的功能用，反过来也一样。
+void ShortcutTest::historyShortcutsIgnoreShift()
+{
+    openSettings();
+    changeShortcut("上一张历史截图", Qt::Key_K, Qt::ShiftModifier);
+    QCOMPARE(shownShortcut("上一张历史截图"), "Shift+K");
+    for (const auto &[modifiers, shown] : {std::pair(Qt::NoModifier, "K"), std::pair(Qt::ShiftModifier, "Shift+K")}) {
+        changeShortcut("长截图", Qt::Key_K, modifiers);
+        QCOMPARE(shortcutProblem("长截图"), shown + QString(" 已用于“上一张历史截图”，请换一个"));
+        changeShortcut("下一张历史截图", Qt::Key_K, modifiers);
+        QCOMPARE(shortcutProblem("下一张历史截图"), shown + QString(" 已用于“上一张历史截图”，请换一个"));
+    }
+    changeShortcut("长截图", Qt::Key_J, Qt::ShiftModifier);
+    changeShortcut("下一张历史截图", Qt::Key_J);
+    QCOMPARE(shortcutProblem("下一张历史截图"), "J 已用于“长截图”，请换一个");
+    // 其他功能的只算按下的那一种。
+    changeShortcut("录屏", Qt::Key_J);
+    QCOMPARE(shownShortcut("录屏"), "J");
+}
+
 // 修饰键全按着时，框里也放得下，两边留出空隙。
 void ShortcutTest::longShortcutsFitInField()
 {
@@ -329,8 +409,13 @@ void ShortcutTest::unusableShortcutsAreExplained_data()
     add("回车", "箭头", Qt::Key_Return, {}, "Return 已用于“复制”，请换一个");
     add("删除", "箭头", Qt::Key_Backspace, {}, "Delete 已用于“删除标注”，请换一个");
     add("撤销", "箭头", Qt::Key_Z, Qt::ControlModifier, "Cmd+Z 已用于“撤销”，请换一个");
-    add("以前的截图", "箭头", Qt::Key_Comma, {}, ", 已用于“上一次截图”，请换一个");
-    add("以前的截图，按住 Shift", "箭头", Qt::Key_Period, Qt::ShiftModifier, "Shift+. 已用于“下一次截图”，请换一个");
+    add("历史截图", "箭头", Qt::Key_Comma, {}, ", 已用于“上一张历史截图”，请换一个");
+    add("历史截图，按住 Shift", "箭头", Qt::Key_Period, Qt::ShiftModifier, "Shift+. 已用于“下一张历史截图”，请换一个");
+    add("历史截图，回车", "上一张历史截图", Qt::Key_Return, Qt::ShiftModifier, "Shift+Return 已用于“复制”，请换一个");
+    add("历史截图，移动鼠标", "上一张历史截图", Qt::Key_A, Qt::ShiftModifier, "Shift+A 已用于“移动鼠标”，请换一个");
+    add("历史截图，切换坐标", "下一张历史截图", Qt::Key_P, Qt::ShiftModifier,
+        "Shift+P 已用于“切换坐标的起点”，请换一个");
+    add("历史截图，另一张", "下一张历史截图", Qt::Key_Comma, Qt::ShiftModifier, "< 已用于“上一张历史截图”，请换一个");
     add("恢复选区", "箭头", Qt::Key_Space, {}, "Space 已用于“恢复上次的选区”，请换一个");
     add("重做", "箭头", Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier, "Cmd+Shift+Z 已用于“重做”，请换一个");
     // 这几个在框选前也能用，不能占用那时的键。

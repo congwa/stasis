@@ -30,6 +30,8 @@ namespace {
 
 constexpr int kMenuWidth = 160;
 constexpr int kMinHeight = 320;
+// 刚打开时的高度，放不下的页面可以滚动，用户也可以拉高。
+constexpr int kDefaultHeight = 640;
 constexpr int kMenuMargin = 10;
 constexpr int kMenuItemHeight = 32;
 constexpr int kMenuItemPadding = 8;
@@ -114,7 +116,7 @@ SettingsWindow::SettingsWindow(GlobalShortcuts *globalShortcuts, CaptureHistory 
     layout->addLayout(menuLayout);
     layout->addWidget(pages);
     setMinimumHeight(kMinHeight);
-    resize(sizeHint().width(), std::min(sizeHint().height(), screen()->availableGeometry().height() - kScreenMargin));
+    resize(sizeHint().width(), std::min(kDefaultHeight, screen()->availableGeometry().height() - kScreenMargin));
 }
 
 void SettingsWindow::showUpdates()

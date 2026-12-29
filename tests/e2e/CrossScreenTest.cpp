@@ -100,6 +100,7 @@ private slots:
     void qrCodesAreFoundOnBothScreens();
     void pointerIsShownOnBothScreens();
     void earlierCapturesCanCrossScreens();
+    void restoredSelectionTakesAnnotations();
     void longCaptureAndRecordingNeedOneScreen();
     void pinIsPlacedOnOneScreen();
     void keysMoveMouseAcrossScreens();
@@ -873,7 +874,7 @@ void CrossScreenTest::earlierCapturesCanCrossScreens()
     showLater();
     QVERIFY(!selected());
 
-    // 按空格恢复上次的选区，标注不跟着来。
+    // 按空格恢复上次的选区，没有那次的标注。
     QTest::keyClick(m_overlay, Qt::Key_Space);
     QCOMPARE(selection(), kAcross);
     QCOMPARE(difference(image(), joined(plainFrame(), rightPlain(), kAcross)), "");
@@ -899,6 +900,31 @@ void CrossScreenTest::earlierCapturesCanCrossScreens()
     QVERIFY(openTool(toolSpec(Tool::Mosaic)));
     dragOver({820, 120}, {890, 300});
     QVERIFY(isColor(image(), (QPoint(850, 200) - selection().topLeft()) * kScale, green));
+}
+
+// 上次的选区在另一块屏幕上时，画好的标注跟着过去，留在原来的内容上。
+void CrossScreenTest::restoredSelectionTakesAnnotations()
+{
+    const QRect last(500, 150, 250, 200);
+    openScreens();
+    select(last);
+    QTest::keyClick(selected(), Qt::Key_Return);
+    openScreens();
+    select(kLevel);
+    openShape(Tool::Rectangle, kFilled);
+    dragOver({650, 200}, {1250, 450});
+    const QImage drawn = image();
+    QVERIFY(repaintsEverythingChangedBy([this] { QTest::keyClick(right(), Qt::Key_Space); }));
+    QVERIFY(m_overlay->hasSelection() && !right()->hasSelection());
+    QCOMPARE(selection(), last);
+    const QRect shared = last & kLevel;
+    QCOMPARE(difference(partOf(image(), last, shared), partOf(drawn, kLevel, shared)), "");
+    m_view = m_overlay;
+    QCOMPARE(openedTool(), "矩形");
+    closeTool();
+    QCOMPARE(shownDifference(), "");
+    QTest::keySequence(m_overlay, QKeySequence::Undo);
+    QCOMPARE(difference(image(), joined(gradientFrame(), rightGradient(), last)), "");
 }
 
 // 长截图和录屏只能在一块屏幕里进行。

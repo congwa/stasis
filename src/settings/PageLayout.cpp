@@ -18,8 +18,6 @@ namespace stasis::settings {
 namespace {
 
 constexpr qreal kCardRadius = 10;
-// 给说明问题的那一行留的位置，显示它时不出现滚动条。
-constexpr int kProblemHeight = 28;
 constexpr int kDirectoryWidth = 230;
 
 using platform::tr;
@@ -69,11 +67,6 @@ void ScrollingContent::scrollTo(QWidget *row)
     // 内容重新排好位置以后才能滚动到它。
     QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
     ensureWidgetVisible(row);
-}
-
-QSize ScrollingContent::sizeHint() const
-{
-    return widget()->sizeHint() + QSize(0, kProblemHeight);
 }
 
 QLabel *createHeading(const QString &text, qreal scale, QWidget *parent)
@@ -167,7 +160,8 @@ QVBoxLayout *createHeader(QWidget *page, const QString &title, QPushButton *butt
     header->setContentsMargins(kMargin, kMargin, kMargin, 0);
     header->setSpacing(kSpacing);
     header->addLayout(titleLayout);
-    header->addWidget(createDetail(detail, page));
+    if (!detail.isEmpty())
+        header->addWidget(createDetail(detail, page));
     header->addSpacing(kSpacing);
     auto *layout = new QVBoxLayout(page);
     layout->setContentsMargins(0, 0, 0, 0);

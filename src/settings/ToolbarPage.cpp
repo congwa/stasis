@@ -224,11 +224,12 @@ ToolbarPage::ToolbarPage()
     m_problem->setText(tr("“复制”和“退出截图”要留在工具栏里"));
     m_available = new Area(QStringLiteral("availableButtons"), content->widget());
     QVBoxLayout *layout = content->contentLayout();
+    layout->addWidget(createHeading(tr("工具栏上的按钮"), 1, content->widget()));
     layout->addWidget(createDetail(tr("拖动换位置，点一下移除。移除以后，快捷键仍然可用。"), content->widget()));
     layout->addWidget(m_toolbar);
     layout->addWidget(m_problem);
     layout->addSpacing(kGroupSpacing);
-    layout->addWidget(createHeading(tr("可以添加的"), 1, content->widget()));
+    layout->addWidget(createHeading(tr("可以添加的按钮"), 1, content->widget()));
     layout->addWidget(createDetail(tr("点一下加到最后，或者拖到上面想放的位置。"), content->widget()));
     layout->addWidget(m_available);
     layout->addStretch();

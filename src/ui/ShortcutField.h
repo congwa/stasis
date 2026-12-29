@@ -9,14 +9,15 @@ namespace stasis::ui {
 QString shortcutText(const QKeySequence &shortcut);
 
 // 显示一个快捷键的框。点一下以后等用户按下新的快捷键，按 Esc 或点别处取消。
-// 按下的键能不能用由外面判断：能用就调用 setShortcut() 和 stop()，否则继续等用户换一个。
+// 按下的键能不能用由外面判断：能用就调用 setShown() 和 stop()，否则继续等用户换一个。
 class ShortcutField : public QAbstractButton {
     Q_OBJECT
 
 public:
     explicit ShortcutField(QWidget *parent);
 
-    void setShortcut(const QKeySequence &shortcut);
+    // 没有在等用户按键时显示 shortcut，为空表示没有快捷键。
+    void setShown(const QString &shortcut);
     // 不再等用户按键。
     void stop();
 
@@ -38,7 +39,7 @@ private:
     void press(const QKeyEvent *event);
     void updateText();
 
-    QKeySequence m_shortcut;
+    QString m_shown;
     bool m_recording = false;
 };
 

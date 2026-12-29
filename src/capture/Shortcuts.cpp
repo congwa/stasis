@@ -5,12 +5,14 @@
 #include "capture/Tools.h"
 #include "platform/Translation.h"
 #include "ui/Icon.h"
+#include "ui/ShortcutField.h"
 
 #include <QAction>
 #include <QCoreApplication>
 #include <QPointer>
 #include <QSettings>
 
+#include <algorithm>
 #include <utility>
 
 namespace stasis {
@@ -29,6 +31,22 @@ constexpr auto kGlobalModifiers = Qt::ControlModifier | Qt::AltModifier;
 QString settingsKeyOf(const Command &command)
 {
     return QStringLiteral("%1/%2").arg(QLatin1StringView(kGroup), command.settingsKey);
+}
+
+// key 按不按 Shift 的两种组合键。
+QList<QKeySequence> withAnyShift(Qt::Key key)
+{
+    return {key, Qt::ShiftModifier | key};
+}
+
+// command 的快捷键是 shortcut 时，按下哪些键会触发它。
+QList<QKeySequence> triggersOf(const Command &command, const QKeySequence &shortcut)
+{
+    if (shortcut.isEmpty())
+        return {};
+    if (command.ignoresShift && !(shortcut[0].keyboardModifiers() & ~Qt::ShiftModifier))
+        return withAnyShift(shortcut[0].key());
+    return {shortcut};
 }
 
 using platform::tr;
@@ -95,6 +113,7 @@ const Command &windowsOnlyCommand()
         .icon = QStringLiteral(":/icons/window.svg"),
         .defaultShortcut = Qt::Key_Tab,
         .detail = {},
+        .availability = tr("框选截图区域之前可用"),
         .worksBeforeSelection = true,
     };
     return command;
@@ -197,6 +216,34 @@ const Command &pointerCommand()
     return command;
 }
 
+const Command &earlierCaptureCommand()
+{
+    static const Command command{
+        .settingsKey = QStringLiteral("earlierCapture"),
+        .name = tr("上一张历史截图"),
+        .icon = QStringLiteral(":/icons/earlier-capture.svg"),
+        .defaultShortcut = Qt::Key_Comma,
+        .detail = {},
+        .worksBeforeSelection = true,
+        .ignoresShift = true,
+    };
+    return command;
+}
+
+const Command &laterCaptureCommand()
+{
+    static const Command command{
+        .settingsKey = QStringLiteral("laterCapture"),
+        .name = tr("下一张历史截图"),
+        .icon = QStringLiteral(":/icons/later-capture.svg"),
+        .defaultShortcut = Qt::Key_Period,
+        .detail = {},
+        .worksBeforeSelection = true,
+        .ignoresShift = true,
+    };
+    return command;
+}
+
 Command toolCommand(const ToolSpec &spec)
 {
     return {
@@ -213,9 +260,10 @@ QList<Command> globalCommands()
     return {captureCommand(), fullScreenCommand(), pinCopiedCommand()};
 }
 
-QList<Command> selectingCommands()
+QList<Command> beforeSelectionCommands()
 {
-    return {restoreSelectionCommand(), windowsOnlyCommand()};
+    return {restoreSelectionCommand(), windowsOnlyCommand(), pointerCommand(), earlierCaptureCommand(),
+            laterCaptureCommand()};
 }
 
 QList<Command> toolCommands()
@@ -228,8 +276,20 @@ QList<Command> toolCommands()
 
 QList<Command> outputCommands()
 {
-    return {longCaptureCommand(), recordCommand(), delayedCaptureCommand(), pinCommand(),
-            extractTextCommand(), saveCommand(),   copyCommand(),           pointerCommand()};
+    return {longCaptureCommand(), recordCommand(), delayedCaptureCommand(), pinCommand(), extractTextCommand(),
+            saveCommand(),        copyCommand()};
+}
+
+QString shortcutText(const Command &command, const QKeySequence &shortcut)
+{
+    if (command.ignoresShift) {
+        for (const auto &[key, text] :
+             {std::pair(Qt::Key_Comma, QStringLiteral("<")), std::pair(Qt::Key_Period, QStringLiteral(">"))}) {
+            if (withAnyShift(key).contains(shortcut))
+                return text;
+        }
+    }
+    return ui::shortcutText(shortcut);
 }
 
 Shortcuts *Shortcuts::shared()
@@ -247,7 +307,7 @@ QKeySequence Shortcuts::shortcut(const Command &command) const
 void Shortcuts::setShortcut(const Command &command, const QKeySequence &shortcut)
 {
     // 和默认的相同时不保存，以后改了默认值，没有改过的用户跟着变。
-    if (shortcut == command.defaultShortcut)
+    if (triggersOf(command, shortcut) == triggersOf(command, command.defaultShortcut))
         QSettings().remove(settingsKeyOf(command));
     else
         QSettings().setValue(settingsKeyOf(command), shortcut.toString(QKeySequence::PortableText));
@@ -264,15 +324,16 @@ QString Shortcuts::useOf(const QKeySequence &shortcut, const Command &command) c
 {
     if (MouseKeys::movesMouse(shortcut[0]))
         return tr("移动鼠标");
+    const auto triggeredBy = [triggers = triggersOf(command, shortcut)](const QList<QKeySequence> &keys) {
+        return std::ranges::any_of(keys, [&](const QKeySequence &key) { return triggers.contains(key); });
+    };
     for (const auto &[keys, use] : {
              std::pair(kConfirmKeys, copyCommand().name),
-             std::pair(kEarlierKeys, tr("上一次截图")),
-             std::pair(kLaterKeys, tr("下一次截图")),
              std::pair(kDeleteKeys, tr("删除标注")),
              std::pair(QKeySequence::keyBindings(QKeySequence::Undo), tr("撤销")),
              std::pair(QKeySequence::keyBindings(QKeySequence::Redo), tr("重做")),
          }) {
-        if (keys.contains(shortcut))
+        if (triggeredBy(keys))
             return use;
     }
     // 框选前也能用的功能不能占用放大镜的按键。其他功能选好区域以后才有效，不冲突。
@@ -281,12 +342,12 @@ QString Shortcuts::useOf(const QKeySequence &shortcut, const Command &command) c
                  std::pair(Qt::Key_C, tr("复制颜色")),
                  std::pair(Qt::Key_P, tr("切换坐标的起点")),
              }) {
-            if (shortcut == QKeySequence(key) || shortcut == QKeySequence(Qt::ShiftModifier | key))
+            if (triggeredBy(withAnyShift(key)))
                 return use;
         }
     }
-    for (const Command &other : globalCommands() + selectingCommands() + toolCommands() + outputCommands()) {
-        if (other.settingsKey != command.settingsKey && this->shortcut(other) == shortcut)
+    for (const Command &other : globalCommands() + beforeSelectionCommands() + toolCommands() + outputCommands()) {
+        if (other.settingsKey != command.settingsKey && triggeredBy(triggersOf(other, this->shortcut(other))))
             return other.name;
     }
     return {};
@@ -299,10 +360,7 @@ QAction *Shortcuts::createAction(const Command &command, QObject *parent, const 
     // 一直按着时只执行一次，否则工具会反复打开又收起。
     action->setAutoRepeat(false);
     const auto update = [this, action, command, fixed] {
-        QList<QKeySequence> keys = fixed;
-        if (const QKeySequence own = shortcut(command); !own.isEmpty())
-            keys.prepend(own);
-        action->setShortcuts(keys);
+        action->setShortcuts(triggersOf(command, shortcut(command)) + fixed);
         showShortcutInToolTip(action, command.detail);
     };
     update();

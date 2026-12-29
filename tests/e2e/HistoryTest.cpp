@@ -8,7 +8,7 @@
 
 #include <numeric>
 
-// 回到以前的截图，恢复上次的选区。
+// 翻看历史截图，恢复上次的选区。
 class HistoryTest : public Fixture {
     Q_OBJECT
 
@@ -33,7 +33,11 @@ private slots:
     void lastSelectionCanBeRestored();
     void canceledSelectionIsNotRestored();
     void restoreKeyHasNoOtherUse();
+    void draggingIsNotInterrupted();
+    void restoredSelectionKeepsAnnotations();
+    void restoringFinishesEditing();
     void restoredSelectionFollowsScreens();
+    void annotationsStayOnSeparateScreen();
     void browsingKeepsLastSelection();
     void restoredSelectionStartsBlank();
     void longCaptureSelectionCanBeRestored();
@@ -45,7 +49,7 @@ private:
     QList<int> rememberedCaptures();
     // 按空格键，恢复上次的选区。
     void restoreSelection() const { QTest::keyClick(m_overlay, Qt::Key_Space); }
-    // shown()，长截图按钮涂白。看以前的截图时它不能用，颜色变浅。
+    // shown()，长截图按钮涂白。看历史截图时它不能用，颜色变浅。
     QImage shownBesidesLongCapture() const;
 };
 
@@ -177,7 +181,7 @@ void HistoryTest::currentCaptureIsKeptWhileBrowsing()
     showEarlier();
     QCOMPARE(openedTool(), "");
     QVERIFY(!canUndo());
-    // 在以前的截图上画的，来回切换时也留着。
+    // 在历史截图上画的，来回切换时也留着。
     QVERIFY(openTool(toolSpec(Tool::Ellipse)));
     drag(m_overlay, {200, 150}, {300, 250});
     const QImage earlier = exported();
@@ -197,7 +201,7 @@ void HistoryTest::currentCaptureIsKeptWhileBrowsing()
     releaseMouse(m_overlay);
     QCOMPARE(difference(exported(), blank), "");
 
-    // 没有复制，以前的截图不变。
+    // 没有复制，历史截图不变。
     QTest::keyClick(m_overlay, Qt::Key_Escape);
     open({plainFrame()});
     showEarlier();
@@ -306,7 +310,7 @@ void HistoryTest::earlierLongCaptureCanBeShown()
     }
 }
 
-// 长截图停下来以后去看以前的截图，回来还能接着滚动。
+// 长截图停下来以后去看历史截图，回来还能接着滚动。
 void HistoryTest::longCaptureContinuesAfterBrowsing()
 {
     const QPoint origin(kScreenSize.width(), 0);
@@ -679,6 +683,115 @@ void HistoryTest::restoreKeyHasNoOtherUse()
     }
 }
 
+// 用户换成了拖动时也收得到的键，拖到一半时按了也不起作用。
+void HistoryTest::draggingIsNotInterrupted()
+{
+    Shortcuts::shared()->setShortcut(restoreSelectionCommand(), Qt::Key_Home);
+    Shortcuts::shared()->setShortcut(earlierCaptureCommand(), Qt::Key_PageUp);
+    QTest::keyClick(m_overlay, Qt::Key_Return);
+
+    open({plainFrame()});
+    drag(m_overlay, {200, 150}, {400, 300});
+    const auto dragWhilePressing = [this](const QPoint &from) {
+        pressMouse(m_overlay, from);
+        for (const Qt::Key key : {Qt::Key_D, Qt::Key_Home, Qt::Key_PageUp, Qt::Key_D})
+            tapKey(m_overlay, key, 10);
+        releaseMouse(m_overlay);
+    };
+    // 拖动选区，再画标注。
+    dragWhilePressing({300, 200});
+    QCOMPARE(m_overlay->selection(), QRect(220, 150, 200, 150));
+    QVERIFY(openTool(toolSpec(Tool::Arrow)));
+    dragWhilePressing({300, 200});
+    QCOMPARE(m_overlay->selection(), QRect(220, 150, 200, 150));
+    QVERIFY(canUndo());
+    closeTool();
+
+    QTest::keyClick(m_overlay, Qt::Key_Home);
+    QCOMPARE(m_overlay->selection(), kSelection);
+    QVERIFY(canUndo());
+    QTest::keyClick(m_overlay, Qt::Key_PageUp);
+    QVERIFY(!canUndo());
+}
+
+// 已经有选区时也能恢复，和把选区的边拖到上次的位置一样：标注留在原来的内容上，和新选区相交的部分照常显示。
+void HistoryTest::restoredSelectionKeepsAnnotations()
+{
+    QTest::keyClick(m_overlay, Qt::Key_Return);
+
+    // 标注有一半在上次的选区外面。
+    const auto annotate = [this] {
+        open({gradientFrame()});
+        drag(m_overlay, {300, 200}, {750, 550});
+        openShape(Tool::Rectangle, kFilled);
+        drag(m_overlay, {350, 320}, {700, 500});
+    };
+    annotate();
+    drag(m_overlay, {300, 200}, kSelection.topLeft());
+    drag(m_overlay, {750, 550}, kSelection.topLeft() + QPoint(kSelection.width(), kSelection.height()));
+    QCOMPARE(m_overlay->selection(), kSelection);
+    hover(m_overlay, {20, 20});
+    const QImage selected = shown();
+    const QImage image = exported();
+
+    annotate();
+    hover(m_overlay, {20, 20});
+    const QImage before = shown();
+    QVERIFY(repaintsEverythingChangedBy([this] { restoreSelection(); }));
+    QVERIFY(shown() != before);
+    QCOMPARE(m_overlay->selection(), kSelection);
+    QCOMPARE(openedTool(), "矩形");
+    QCOMPARE(difference(shown(), selected), "");
+    QCOMPARE(difference(exported(), image), "");
+    // 连按几次结果相同。
+    for (int i = 0; i < 3; ++i)
+        restoreSelection();
+    QCOMPARE(difference(shown(), selected), "");
+
+    // 撤销的是标注，不是选区。
+    QTest::keySequence(m_overlay, QKeySequence::Undo);
+    QCOMPARE(m_overlay->selection(), kSelection);
+    QVERIFY(!canUndo());
+    const QRect pixels(kSelection.topLeft() * kScale, kSelection.size() * kScale);
+    QCOMPARE(difference(exported(), gradientFrame().image.copy(pixels)), "");
+    QTest::keySequence(m_overlay, QKeySequence::Redo);
+    QCOMPARE(difference(exported(), image), "");
+
+    // 标注全部在选区外面时看不到，选区拖回去就又出现。
+    drag(m_overlay, {600, 380}, {200, 150});
+    QTest::keyClick(m_overlay, Qt::Key_Return);
+    annotate();
+    restoreSelection();
+    QCOMPARE(m_overlay->selection(), QRect(100, 80, 100, 70));
+    QCOMPARE(difference(exported(), gradientFrame().image.copy(QRect(pixels.topLeft(), QSize(100, 70) * kScale))), "");
+    drag(m_overlay, {200, 150}, {600, 380});
+    QCOMPARE(difference(exported(), image), "");
+}
+
+// 写文字时空格是输入。换成不会打出字的键以后按它，先结束编辑，写好的文字留在原来的内容上。
+void HistoryTest::restoringFinishesEditing()
+{
+    QTest::keyClick(m_overlay, Qt::Key_Return);
+
+    open({plainFrame()});
+    drag(m_overlay, {200, 150}, {700, 500});
+    clickAndType({300, 250}, "两个");
+    typeKeys(" a b");
+    QCOMPARE(textEditor()->toPlainText(), "两个 a b");
+    QCOMPARE(m_overlay->selection(), QRect(200, 150, 500, 350));
+
+    Shortcuts::shared()->setShortcut(restoreSelectionCommand(), Qt::Key_F5);
+    QTest::keyClick(textEditor(), Qt::Key_F5);
+    QVERIFY(!textEditor());
+    QCOMPARE(openedTool(), "文字");
+    QCOMPARE(m_overlay->selection(), kSelection);
+    const QImage written = exported();
+    QTest::keySequence(m_overlay, QKeySequence::Undo);
+    const QRect area = changedArea(exported(), written);
+    QVERIFY(area.contains(QPoint(310, 255)));
+    QVERIFY(QRect(290, 230, 200, 60).contains(area));
+}
+
 void HistoryTest::restoredSelectionFollowsScreens()
 {
     const QPoint origin(kScreenSize.width(), 0);
@@ -713,7 +826,42 @@ void HistoryTest::restoredSelectionFollowsScreens()
     QCOMPARE(secondOverlay()->selection(), selection);
 }
 
-// 翻看以前的截图时改了选区，没有复制，恢复的仍然是上次截的。
+// 画面接不上的两块屏幕，标注带不过去，留下它和现在的选区。
+void HistoryTest::annotationsStayOnSeparateScreen()
+{
+    screensCanJoin = false;
+    const QPoint origin(kScreenSize.width(), 0);
+    QTest::keyClick(m_overlay, Qt::Key_Return);
+
+    open({plainFrame(), plainFrame(origin)});
+    const QRect selection(100, 80, 300, 220);
+    drag(secondOverlay(), {100, 80}, {400, 300});
+    secondOverlay()->activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(secondOverlay()));
+    m_view = secondOverlay();
+    openShape(Tool::Rectangle, kFilled);
+    drag(secondOverlay(), {150, 120}, {250, 200});
+    const QImage drawn = secondOverlay()->selectedImage();
+    const QImage shownBefore = secondOverlay()->grab().toImage();
+    QTest::keyClick(secondOverlay(), Qt::Key_Space);
+    QVERIFY(!m_overlay->hasSelection());
+    QCOMPARE(secondOverlay()->selection(), selection);
+    QCOMPARE(difference(secondOverlay()->selectedImage(), drawn), "");
+    QCOMPARE(difference(secondOverlay()->grab().toImage(), shownBefore), "");
+
+    // 撤销以后没有标注，就换过去，打开的工具不变。
+    QTest::keySequence(secondOverlay(), QKeySequence::Undo);
+    QVERIFY(!canUndo());
+    QVERIFY(repaintsEverythingChangedBy([this] { QTest::keyClick(secondOverlay(), Qt::Key_Space); }));
+    QVERIFY(!secondOverlay()->hasSelection());
+    QCOMPARE(m_overlay->selection(), kSelection);
+    QTRY_VERIFY(m_overlay->isActiveWindow());
+    m_view = m_overlay;
+    QCOMPARE(openedTool(), "矩形");
+    QVERIFY(!canUndo());
+}
+
+// 翻看历史截图时改了选区，没有复制，恢复的仍然是上次截的。
 void HistoryTest::browsingKeepsLastSelection()
 {
     QTest::keyClick(m_overlay, Qt::Key_Return);
@@ -748,10 +896,16 @@ void HistoryTest::restoredSelectionStartsBlank()
 // 恢复的是屏幕上的范围，不是整张长图。
 void HistoryTest::longCaptureSelectionCanBeRestored()
 {
+    drag(m_overlay, kSelection.topLeft(), {200, 200});
+    QTest::keyClick(m_overlay, Qt::Key_Return);
     ScrollingPage page;
     startLongCapture(page);
     page.scrollTo({0, 900});
-    stoppedLongCapture();
+    const QImage image = stoppedLongCapture();
+    // 长图的选区已经固定。
+    restoreSelection();
+    QCOMPARE(m_overlay->selection(), kSelection);
+    QCOMPARE(difference(exported(), image), "");
     QTest::keyClick(m_overlay, Qt::Key_Return);
 
     open({plainFrame()});

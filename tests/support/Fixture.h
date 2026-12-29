@@ -254,9 +254,9 @@ protected:
     bool repaintsEverythingChangedBy(const std::function<void()> &action);
     // 二级菜单里调聚光灯遮罩深浅的滑块。
     QSlider *dimmingSlider() const { return propertyBar()->findChildren<QSlider *>().last(); }
-    // 按 < 键，回到上一次截图。
+    // 按 < 键，换成上一张历史截图。
     void showEarlier() const { QTest::keyClick(m_overlay, Qt::Key_Comma); }
-    // 按 > 键，换成下一次截图，最后是现在的画面。
+    // 按 > 键，换成下一张，最后是现在的画面。
     void showLater() const { QTest::keyClick(m_overlay, Qt::Key_Period); }
     // 收起打开的工具。
     void closeTool();
@@ -402,7 +402,7 @@ protected:
     const QString m_imageDir = m_dataDir.filePath("存好的");
     WindowMonitor m_monitor;
     std::unique_ptr<ui::ToolTip> m_toolTip;
-    // 以前的截图，每个用例开始时是空的。
+    // 历史截图，每个用例开始时是空的。
     CaptureHistory m_history;
     std::unique_ptr<CaptureSession> m_session;
     // 第一块屏幕的截图窗口。

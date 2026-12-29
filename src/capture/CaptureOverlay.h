@@ -75,6 +75,7 @@ public:
     // overlays 是画面能和这块屏幕接在一起的全部窗口，包括它自己。选区可以从其中一块屏幕拖到另一块。
     // 全部窗口创建好以后调用一次，之后才能使用。
     void setJoined(const QList<CaptureOverlay *> &overlays);
+    bool isJoinedWith(const CaptureOverlay *overlay) const { return m_joined.contains(overlay); }
 
     // 有标注，或者长图已经滚动过。这些可能花了很久，不能因为误按而丢掉。
     bool hasWork() const { return !m_annotations.isEmpty() || (m_long && lastViewStart() > 0); }
@@ -93,6 +94,8 @@ public:
     qreal imageScale() const { return m_image.devicePixelRatio(); }
     // 换一个范围，画好的标注留在原来的内容上。长截图的选区已经固定，不变。
     void setSelection(const QRect &selection);
+    // 接在一起的窗口里已经有选区时，把它换成 selection，由这个窗口处理，画好的标注一起接过来。有长图时不能调用。
+    void takeSelection(const QRect &selection);
     // 清除选区和上面的标注，长截图换回原来定格的画面。
     void clearSelection();
 

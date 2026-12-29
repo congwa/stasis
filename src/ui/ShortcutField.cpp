@@ -45,9 +45,9 @@ ShortcutField::ShortcutField(QWidget *parent)
     connect(this, &QAbstractButton::clicked, this, &ShortcutField::start);
 }
 
-void ShortcutField::setShortcut(const QKeySequence &shortcut)
+void ShortcutField::setShown(const QString &shortcut)
 {
-    m_shortcut = shortcut;
+    m_shown = shortcut;
     updateText();
 }
 
@@ -119,7 +119,7 @@ void ShortcutField::paintEvent(QPaintEvent *)
     painter.setBrush(withOpacity(text, underMouse() ? 0.12 : 0.05));
     const qreal inset = border / 2;
     painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), kRadius, kRadius);
-    painter.setPen(withOpacity(text, m_recording || m_shortcut.isEmpty() ? 0.6 : 1));
+    painter.setPen(withOpacity(text, m_recording || m_shown.isEmpty() ? 0.6 : 1));
     // 按着三四个修饰键的快捷键太长，缩小到放得下。字号越小字距越宽，只改字号仍然可能超出，所以整个缩小。
     const qreal textWidth = QFontMetricsF(font()).horizontalAdvance(this->text());
     const qreal scale = std::min((width() - 2 * kPadding) / textWidth, 1.0);
@@ -132,7 +132,7 @@ void ShortcutField::updateText()
     if (m_recording)
         setText(tr("按下新的快捷键"));
     else
-        setText(m_shortcut.isEmpty() ? tr("未设置") : shortcutText(m_shortcut));
+        setText(m_shown.isEmpty() ? tr("未设置") : m_shown);
 }
 
 } // namespace stasis::ui

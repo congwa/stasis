@@ -12,6 +12,7 @@
 #include <QRawFont>
 #include <QRegularExpression>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QStyleHints>
 #include <QTabBar>
 #include <QTextLayout>
@@ -31,7 +32,9 @@ private slots:
     void ownRulesScrollIntoView();
     void settingsAreGrouped();
     void switchingTabCancelsChange();
+    void everyGroupIsExplained();
     void settingsFitOnScreen();
+    void historyHintFollowsShortcut();
     void appearanceCanBeChosen();
     void openingAtLoginCanBeChosen();
     void openingAtLoginMayFail();
@@ -42,6 +45,10 @@ private slots:
     void closingSettingsLeavesFront();
 
 private:
+    // 打开着的页面或标签页里可以滚动的部分。
+    QScrollArea *shownContent() const;
+    // 同上，里面的文字，从上到下，不包括按钮。
+    QStringList shownTexts() const;
     // 打开设置窗口里的“智能打码”。
     void openMosaicSettings() { openSettingsPage("智能打码"); }
     // 打开设置窗口里的“通用”，返回开机时自动启动的勾选框。
@@ -55,6 +62,24 @@ private:
     // field 下面显示的问题，没有时为空。
     QString ruleProblem(const QLineEdit *field) const;
 };
+
+QScrollArea *SettingsTest::shownContent() const
+{
+    const auto areas = m_settings->findChildren<QScrollArea *>();
+    return *std::ranges::find_if(areas, &QWidget::isVisible);
+}
+
+QStringList SettingsTest::shownTexts() const
+{
+    const QWidget *content = shownContent()->widget();
+    QList<QLabel *> labels = content->findChildren<QLabel *>();
+    labels.removeIf([](const QLabel *label) { return !label->isVisible(); });
+    std::ranges::sort(labels, {}, [content](const QLabel *label) { return label->mapTo(content, QPoint()).y(); });
+    QStringList texts;
+    for (const QLabel *label : std::as_const(labels))
+        texts.append(label->text());
+    return texts;
+}
 
 QList<QLineEdit *> SettingsTest::ruleFields() const
 {
@@ -255,8 +280,7 @@ void SettingsTest::ownRulesScrollIntoView()
         QCOMPARE(field->visibleRegion().boundingRect(), field->rect());
     }
     QCOMPARE(m_settings->size(), size);
-    const auto areas = m_settings->findChildren<QScrollArea *>();
-    const QScrollArea *area = *std::ranges::find_if(areas, &QWidget::isVisible);
+    const QScrollArea *area = shownContent();
     QVERIFY(area->widget()->height() > area->viewport()->height());
     QVERIFY(area->widget()->width() <= area->viewport()->width());
 }
@@ -273,7 +297,7 @@ void SettingsTest::settingsAreGrouped()
 
     const QSize size = m_settings->size();
     const auto shows = [this](bool capture, bool tools) {
-        return std::ranges::all_of(QStringList{"截图", "固定剪贴板里的图片", "恢复上次的选区", "只识别整个窗口",
+        return std::ranges::all_of(QStringList{"截图", "固定剪贴板里的图片", "恢复上次的选区", "上一张历史截图",
                                                "长截图", "固定在屏幕", "OCR 提取文字", "保存", "复制"},
                                    [&](const QString &name) { return showsShortcut(name) == capture; })
             && std::ranges::all_of(toolSpecs(),
@@ -285,6 +309,61 @@ void SettingsTest::settingsAreGrouped()
     openTab("截图");
     QVERIFY(shows(true, false));
     QCOMPARE(m_settings->size(), size);
+}
+
+// 每组上面有标题和说明，里面的功能符合说明。
+void SettingsTest::everyGroupIsExplained()
+{
+    openSettings();
+    const auto labels = m_settings->findChildren<QLabel *>();
+    QVERIFY(std::ranges::any_of(labels, [](const QLabel *label) {
+        return label->isVisible() && label->text() == "点一下右边的输入框，然后按下新的快捷键。按 Esc 取消。";
+    }));
+    QCOMPARE(shownTexts(),
+             (QStringList{"全局快捷键",
+                          "在任何程序里都能用",
+                          "截图",
+                          "全屏截图",
+                          "固定剪贴板里的图片",
+                          "画面和选区",
+                          "开始截图后就能用，不用先框选",
+                          "恢复上次的选区",
+                          "只识别整个窗口",
+                          "框选截图区域之前可用",
+                          "显示鼠标指针",
+                          "上一张历史截图",
+                          "下一张历史截图",
+                          "处理截图",
+                          "选好截图区域后可用",
+                          "长截图",
+                          "录屏",
+                          "延时截图",
+                          "固定在屏幕",
+                          "OCR 提取文字",
+                          "保存",
+                          "复制"}));
+
+    // 有两行字的一行，下面还能再显示不能用的原因。
+    changeShortcut("只识别整个窗口", Qt::Key_C);
+    QCoreApplication::processEvents();
+    const QStringList texts = shownTexts();
+    const auto first = texts.indexOf("只识别整个窗口");
+    QCOMPARE(texts.mid(first, 3),
+             (QStringList{"只识别整个窗口", "框选截图区域之前可用", "C 已用于“复制颜色”，请换一个"}));
+    QList<QLabel *> lines = shortcutRow("只识别整个窗口")->findChildren<QLabel *>();
+    std::ranges::sort(lines, {}, &QWidget::y);
+    int bottom = 0;
+    for (const QLabel *label : std::as_const(lines)) {
+        QVERIFY(label->y() >= bottom);
+        QCOMPARE(label->visibleRegion(), QRegion(label->rect()));
+        QVERIFY(label->height() >= label->sizeHint().height() && label->width() >= label->sizeHint().width());
+        bottom = label->geometry().bottom() + 1;
+    }
+
+    openSettingsPage("工具栏");
+    QCOMPARE(shownTexts(),
+             (QStringList{"工具栏上的按钮", "拖动换位置，点一下移除。移除以后，快捷键仍然可用。", "可以添加的按钮",
+                          "点一下加到最后，或者拖到上面想放的位置。"}));
 }
 
 void SettingsTest::switchingTabCancelsChange()
@@ -303,37 +382,71 @@ void SettingsTest::switchingTabCancelsChange()
     QCOMPARE(shortcutProblem("长截图"), "");
 }
 
+// 窗口不跟着最长的一页变高，放不下的可以滚动，用户也可以自己拉高。
 void SettingsTest::settingsFitOnScreen()
 {
     openSettings();
-    const QRect usable = m_settings->screen()->availableGeometry();
-    QVERIFY(usable.contains(m_settings->frameGeometry()));
-    for (const auto &[tab, last] : {std::pair("截图", "显示鼠标指针"), std::pair("标注", "马赛克")}) {
+    QVERIFY(m_settings->screen()->availableGeometry().contains(m_settings->frameGeometry()));
+    QCOMPARE(m_settings->height(), 640);
+    for (const auto &[tab, last] : {std::pair("截图", "复制"), std::pair("标注", "马赛克")}) {
         openTab(tab);
-        const auto areas = m_settings->findChildren<QScrollArea *>();
-        QScrollArea *area = *std::ranges::find_if(areas, &QWidget::isVisible);
-        // 屏幕够高时不用滚动，在下面显示一行说明时也不用。
-        m_settings->resize(m_settings->sizeHint());
-        QCoreApplication::processEvents();
-        startChanging(last);
-        QTest::keyClick(m_settings->windowHandle(), Qt::Key_W);
-        QVERIFY(!shortcutProblem(last).isEmpty());
-        QCoreApplication::processEvents();
-        QVERIFY(area->widget()->height() <= area->viewport()->height());
-        QTest::keyClick(m_settings->windowHandle(), Qt::Key_Escape);
-        // 放不下时可以滚动到最后一项，不需要左右滚动。
-        m_settings->resize(m_settings->minimumSize());
-        QCoreApplication::processEvents();
-        QVERIFY(area->widget()->height() > area->viewport()->height());
-        QVERIFY(area->widget()->width() <= area->viewport()->width());
-        area->ensureWidgetVisible(shortcutRow(last), 0, 0);
-        // 这时按了不能用的键，下面的说明也看得到。
-        startChanging(last);
-        QTest::keyClick(m_settings->windowHandle(), Qt::Key_W);
-        QCoreApplication::processEvents();
-        const auto *problem = shortcutRow(last)->findChild<QLabel *>("problem");
-        QCOMPARE(problem->visibleRegion(), QRegion(problem->rect()));
+        QScrollArea *area = shownContent();
+        for (const int height : {640, m_settings->minimumHeight()}) {
+            m_settings->resize(m_settings->width(), height);
+            QCoreApplication::processEvents();
+            QVERIFY(area->widget()->width() <= area->viewport()->width());
+            QCOMPARE(area->verticalScrollBar()->maximum(), area->widget()->height() - area->viewport()->height());
+            area->verticalScrollBar()->setValue(area->verticalScrollBar()->maximum());
+            const QWidget *row = shortcutRow(last);
+            QCOMPARE(row->visibleRegion(), QRegion(row->rect()));
+            // 按了不能用的键，最后一项下面的说明也看得到。
+            startChanging(last);
+            QTest::keyClick(m_settings->windowHandle(), Qt::Key_W);
+            QCoreApplication::processEvents();
+            const auto *problem = row->findChild<QLabel *>("problem");
+            QCOMPARE(problem->visibleRegion(), QRegion(problem->rect()));
+            QTest::keyClick(m_settings->windowHandle(), Qt::Key_Escape);
+        }
     }
+    openTab("截图");
+    m_settings->resize(m_settings->width(), 1200);
+    QCoreApplication::processEvents();
+    QCOMPARE(shownContent()->verticalScrollBar()->maximum(), 0);
+}
+
+// 说明里写的键跟着设置变。
+void SettingsTest::historyHintFollowsShortcut()
+{
+    openSettingsPage("截图");
+    const auto hint = [this] { return shownTexts().at(1); };
+    const auto change = [](const QKeySequence &shortcut) {
+        Shortcuts::shared()->setShortcut(earlierCaptureCommand(), shortcut);
+        QCoreApplication::processEvents();
+    };
+    QCOMPARE(shownTexts().first(), "历史截图");
+    QCOMPARE(hint(), "截图时按 < 打开上一张截过的图，选区和标注都在，能接着改。");
+    QCOMPARE(shownTexts().at(2), "最多保留");
+    change(Qt::Key_F5);
+    QCOMPARE(hint(), "截图时按 F5 打开上一张截过的图，选区和标注都在，能接着改。");
+
+    change({});
+    const QString unset = "在“快捷键”里设好“上一张历史截图”，截图时就能打开截过的图接着改。";
+    QCOMPARE(hint(), unset);
+    change(Qt::MetaModifier | Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier | Qt::Key_F12);
+    QCOMPARE(hint(), nativeKeys("截图时按 Ctrl+Cmd+Opt+Shift+F12 打开上一张截过的图，选区和标注都在，能接着改。"));
+    // 一行放不下时换行，不会截断。
+    for (const QLabel *label : shownContent()->findChildren<QLabel *>()) {
+        if (label->text() == hint()) {
+            QVERIFY(label->height() >= 2 * label->fontMetrics().height());
+            QVERIFY(label->height() >= label->heightForWidth(label->width()));
+            QCOMPARE(label->visibleRegion(), QRegion(label->rect()));
+        }
+    }
+
+    // 重新打开设置，也按现在的显示。
+    change({});
+    openSettingsPage("截图");
+    QCOMPARE(hint(), unset);
 }
 
 void SettingsTest::appearanceCanBeChosen()

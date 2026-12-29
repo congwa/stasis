@@ -30,6 +30,7 @@
 #include <QtConcurrentRun>
 
 #include <algorithm>
+#include <functional>
 #include <utility>
 
 namespace stasis {
@@ -85,18 +86,18 @@ CaptureSession::CaptureSession(const QList<platform::ScreenFrame> &frames, const
     QAction *textAction = createAction(extractTextCommand());
     connect(textAction, &QAction::triggered, this, &CaptureSession::copyText);
 
-    // 只有快捷键，不放进工具栏。
-    const auto createStep = [this](const QString &text, const QList<QKeySequence> &keys, int step) {
-        auto *action = new QAction(text, this);
-        action->setShortcuts(keys);
-        action->setAutoRepeat(false);
-        connect(action, &QAction::triggered, this, [this, step] { showMoment(m_shown + step); });
+    // 只有快捷键，不放进工具栏。快捷键可以换成 Home 这样拖动时也收得到的键，拖到一半时不能换掉选区。
+    const auto createSwitch = [this](const Command &command, const std::function<void()> &run) {
+        QAction *action = Shortcuts::shared()->createAction(command, this);
+        connect(action, &QAction::triggered, this, [run] {
+            if (QGuiApplication::mouseButtons() == Qt::NoButton)
+                run();
+        });
         return action;
     };
-    const QList<QAction *> steps{createStep(tr("上一次截图"), kEarlierKeys, -1),
-                                 createStep(tr("下一次截图"), kLaterKeys, 1)};
-    m_restoreAction = Shortcuts::shared()->createAction(restoreSelectionCommand(), this);
-    connect(m_restoreAction, &QAction::triggered, this, &CaptureSession::restoreSelection);
+    m_restoreAction = createSwitch(restoreSelectionCommand(), [this] { restoreSelection(); });
+    QAction *earlierAction = createSwitch(earlierCaptureCommand(), [this] { showMoment(m_shown - 1); });
+    QAction *laterAction = createSwitch(laterCaptureCommand(), [this] { showMoment(m_shown + 1); });
     m_windowsOnlyAction = Shortcuts::shared()->createAction(windowsOnlyCommand(), this);
     connect(m_windowsOnlyAction, &QAction::triggered, this, [this] {
         if (!m_picker->target().isEmpty())
@@ -167,7 +168,8 @@ CaptureSession::CaptureSession(const QList<platform::ScreenFrame> &frames, const
         CaptureOverlay *current = overlay.get();
         current->setDelayMenu(m_delayAction, delayMenu);
         // 没有放进工具栏的，快捷键也能用。
-        current->addActions(sessionActions + steps + QList{m_restoreAction, m_windowsOnlyAction, m_pointerAction});
+        current->addActions(sessionActions
+                            + QList{m_restoreAction, m_windowsOnlyAction, m_pointerAction, earlierAction, laterAction});
         connect(current, &CaptureOverlay::selectionStarted, this, [this, current] {
             for (const auto &other : m_overlays) {
                 if (other.get() != current)
@@ -321,7 +323,8 @@ void CaptureSession::updateActions()
     if (m_magnifier)
         m_magnifier->setActive(!hasSelection || overlay->isResizingSelection());
     m_tools->setEnabled(hasSelection);
-    m_restoreAction->setEnabled(!hasSelection && !m_lastSelection.isEmpty());
+    const bool hasLongImage = hasSelection && overlay->hasLongImage();
+    m_restoreAction->setEnabled(!hasLongImage && !m_lastSelection.isEmpty());
     m_windowsOnlyAction->setEnabled(!hasSelection);
     for (QAction *action : m_selectionActions)
         action->setEnabled(hasSelection);
@@ -331,7 +334,7 @@ void CaptureSession::updateActions()
     // 以前的画面和现在的页面接不上。
     m_scrollAction->setEnabled(withinScreen && isCurrent());
     // 长图是滚动时拼出来的，没有截图那一刻的指针。
-    m_pointerAction->setEnabled(!hasSelection || !overlay->hasLongImage());
+    m_pointerAction->setEnabled(!hasLongImage);
 }
 
 void CaptureSession::goBack(const QPoint &pos)
@@ -404,7 +407,18 @@ void CaptureSession::showMoment(qsizetype index)
 
 void CaptureSession::restoreSelection()
 {
-    select(m_overlays[m_lastScreen].get(), m_lastSelection);
+    CaptureOverlay *target = m_overlays[m_lastScreen].get();
+    CaptureOverlay *selected = selectedOverlay();
+    if (selected && target->isJoinedWith(selected)) {
+        target->takeSelection(m_lastSelection);
+        return;
+    }
+    if (selected && selected->hasWork())
+        return;
+    // 先选中再清除，中间一直有选区，打开的工具才不会收起。
+    select(target, m_lastSelection);
+    if (selected)
+        selected->clearSelection();
 }
 
 void CaptureSession::togglePointer()

@@ -58,9 +58,13 @@ ShortcutRow::ShortcutRow(Command command, QWidget *parent)
     // macOS 的按钮画得比布局给的位置低一点，靠上放才和右边的框对齐。
     layout->addWidget(m_clearButton, 0, 2, Qt::AlignTop);
     layout->addWidget(m_field, 0, 3);
-    layout->addWidget(m_problem, 1, 1, 1, 3);
+    if (!m_command.availability.isEmpty())
+        layout->addWidget(createDetail(m_command.availability, this), 1, 1);
+    layout->addWidget(m_problem, 2, 1, 1, 3);
 
-    const auto showShortcut = [this] { m_field->setShortcut(Shortcuts::shared()->shortcut(m_command)); };
+    const auto showShortcut = [this] {
+        m_field->setShown(shortcutText(m_command, Shortcuts::shared()->shortcut(m_command)));
+    };
     showShortcut();
     connect(Shortcuts::shared(), &Shortcuts::changed, this, showShortcut);
     connect(m_field, &ui::ShortcutField::recordingChanged, this, [this](bool recording) {

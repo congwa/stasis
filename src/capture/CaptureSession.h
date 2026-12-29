@@ -58,7 +58,7 @@ private:
     CaptureOverlay *selectedOverlay() const;
     // 盖在屏幕的 pos 处的截图窗口，没有时为空。
     CaptureOverlay *overlayAt(const QPoint &pos) const;
-    // 还没有选区时，选中 overlay 上的 selection。
+    // 选中 overlay 上的 selection，上面还没有标注。
     void select(CaptureOverlay *overlay, const QRect &selection);
     // 延时截图的二级菜单，格式见 CaptureToolbar。
     QList<QList<QAction *>> createDelayMenu();
@@ -71,13 +71,13 @@ private:
     // 收起工具栏下面的二级菜单，不管是标注工具的还是延时截图的。
     void closeMenu();
     void closeTool();
-    // 显示的是现在的画面，不是以前的截图。
+    // 显示的是现在的画面，不是历史截图。
     bool isCurrent() const { return m_shown == m_moments.size() - 1; }
     // 把截图界面现在的样子存进 m_moments，并返回它。
     const CaptureMoment &keepMoment();
     // 截图界面换成 m_moments 里的第 index 个，超出范围时什么也不做。
     void showMoment(qsizetype index);
-    // 恢复上一次截图的选区，只在还没有选区时调用。
+    // 选区换成上次截图的，标注留在原来的内容上。标注带不过去时什么也不做。有长图时不能调用。
     void restoreSelection();
     // 显示或去掉截图那一刻的鼠标指针。不算标注的一步，不能撤销。
     void togglePointer();
@@ -127,7 +127,7 @@ private:
     // 可以来回切换的截图，从旧到新，最后一个是现在的画面。正在显示的那个，离开时才更新。
     QList<CaptureMoment> m_moments;
     qsizetype m_shown = 0;
-    // 上一次截图的选区，没有时为空，以及它在 m_overlays 里的哪一个上。
+    // 上次截图的选区，没有时为空，以及它在 m_overlays 里的哪一个上。
     QRect m_lastSelection;
     qsizetype m_lastScreen = 0;
     std::vector<std::unique_ptr<CaptureOverlay>> m_overlays;

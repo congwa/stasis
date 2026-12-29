@@ -38,8 +38,6 @@ public:
     QVBoxLayout *contentLayout() const;
     // 滚动到能看见 row 的地方，它可以是刚加进来或刚变高的一行。
     void scrollTo(QWidget *row);
-
-    QSize sizeHint() const override;
 };
 
 QLabel *createHeading(const QString &text, qreal scale, QWidget *parent);
@@ -55,8 +53,8 @@ QGridLayout *addOption(Card *card, QCheckBox *option);
 // 对话框的标题。返回显示文件夹的标签，它在这一行里。
 QLabel *addDirectory(Card *card, const QString &dialogTitle, QString (*directory)(),
                      void (*setDirectory)(const QString &));
-// 在 page 上面放标题、右边的按钮和一段说明，返回这一部分的布局。没有按钮时 button 为空。
+// 在 page 上面放标题、右边的按钮和一段说明，返回这一部分的布局。没有按钮时 button 为空，没有说明时 detail 为空。
 // 其他内容加在 page->layout() 里，排在下面。
-QVBoxLayout *createHeader(QWidget *page, const QString &title, QPushButton *button, const QString &detail);
+QVBoxLayout *createHeader(QWidget *page, const QString &title, QPushButton *button, const QString &detail = {});
 
 } // namespace stasis::settings

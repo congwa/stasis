@@ -157,16 +157,8 @@ const CaptureOverlay *CaptureOverlay::finest() const
 
 void CaptureOverlay::takeSelection()
 {
-    CaptureOverlay *owner = holder();
-    if (owner == this || shownSelection().isEmpty())
-        return;
-    owner->finishEditing();
-    m_selector.setRect(owner->m_selector.rect());
-    owner->m_selector.clear();
-    swapAnnotations(owner);
-    activateWindow();
-    onSelectionUpdated();
-    updateCursor(mapFromGlobal(QCursor::pos()));
+    if (const QRect shown = shownSelection(); !hasSelection() && !shown.isEmpty())
+        takeSelection(shown);
 }
 
 QList<annotation::Picture> CaptureOverlay::desktopPictures() const
@@ -182,6 +174,19 @@ void CaptureOverlay::setSelection(const QRect &selection)
     if (m_long)
         return;
     m_selector.setRect(selection.translated(m_desktop.topLeft()));
+    onSelectionUpdated();
+    updateCursor(mapFromGlobal(QCursor::pos()));
+}
+
+void CaptureOverlay::takeSelection(const QRect &selection)
+{
+    CaptureOverlay *owner = holder();
+    owner->finishEditing();
+    owner->m_selector.clear();
+    m_selector.setRect(selection.translated(m_desktop.topLeft()));
+    if (owner != this)
+        swapAnnotations(owner);
+    activateWindow();
     onSelectionUpdated();
     updateCursor(mapFromGlobal(QCursor::pos()));
 }
@@ -684,6 +689,10 @@ void CaptureOverlay::onSelectionUpdated()
 void CaptureOverlay::showSelection()
 {
     const QRect selection = shownSelection();
+    // 选中标注的骨架可以伸到选区外面，选区离开这块屏幕时一起消失，铺过来时一起出现。
+    if (const CaptureOverlay *owner = holder();
+        owner && owner->m_annotations.selected() && selection.isEmpty() != m_shownSelection.frame.isEmpty())
+        update();
     Highlight next{selection, {}};
     if (!selection.isEmpty()) {
         constexpr int reach = kResizeHandleSize;
