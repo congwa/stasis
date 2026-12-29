@@ -32,7 +32,7 @@ void addLink(Card *card, const QString &name, const QString &text, const QString
 
 AboutPage::AboutPage()
 {
-    createHeader(this, tr("关于"), nullptr, tr("截图工具，可以标注、录屏和拼接图片。"));
+    createHeader(this, tr("settings.about.title"), nullptr, tr("settings.about.hint"));
     auto *content = new ScrollingContent;
     layout()->addWidget(content);
 
@@ -45,18 +45,20 @@ AboutPage::AboutPage()
     rowLayout->setColumnStretch(1, 1);
     rowLayout->addWidget(icon, 0, 0, 2, 1);
     rowLayout->addWidget(createHeading(QStringLiteral("Stasis"), 1.4, row), 0, 1, Qt::AlignBottom);
-    rowLayout->addWidget(createDetail(tr("版本 %1").arg(QCoreApplication::applicationVersion()), row), 1, 1,
-                         Qt::AlignTop);
+    rowLayout->addWidget(createDetail(tr("settings.about.version").arg(QCoreApplication::applicationVersion()), row), 1,
+                         1, Qt::AlignTop);
     app->layout()->addWidget(row);
     content->contentLayout()->addWidget(app);
 
     const QString project = QStringLiteral("github.com/lainbo/stasis");
     const QString projectUrl = QStringLiteral("https://") + project;
+    const QString filesUrl = projectUrl + QStringLiteral("/blob/main/");
     auto *links = new Card(content->widget());
     addLink(links, QStringLiteral("GitHub"), project, projectUrl);
-    addLink(links, tr("许可证"), QStringLiteral("MIT"), projectUrl + QStringLiteral("/blob/main/LICENSE"));
-    // README 里的“许可证”一节。
-    addLink(links, tr("用到的开源软件"), tr("查看列表"), projectUrl + QStringLiteral("#%E8%AE%B8%E5%8F%AF%E8%AF%81"));
+    addLink(links, tr("settings.about.license"), QStringLiteral("MIT"), filesUrl + QStringLiteral("LICENSE"));
+    // README 里的许可证一节，每种语言的 README 不同。
+    addLink(links, tr("settings.about.openSource"), tr("settings.about.openSource.view"),
+            filesUrl + tr("settings.about.openSource.file"));
     content->contentLayout()->addWidget(links);
     content->contentLayout()->addStretch();
 }

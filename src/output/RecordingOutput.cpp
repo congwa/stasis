@@ -28,7 +28,8 @@ QString newRecordingPath(const QString &suffix)
 {
     const QDir directory(QDir::temp().filePath(QStringLiteral("Stasis")));
     directory.mkpath(QStringLiteral("."));
-    const QString name = QDateTime::currentDateTime().toString(tr("'录屏 'yyyy-MM-dd HH.mm.ss"));
+    const QString name =
+        tr("save.recording.name").arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH.mm.ss")));
     return directory.filePath(QStringLiteral("%1.%2").arg(name, suffix));
 }
 
@@ -56,8 +57,8 @@ QString saveRecording(const QString &path)
     const QFileInfo recording(path);
     QString target = QDir(recordingDirectory()).filePath(recording.fileName());
     while (!QFile::rename(path, target)) {
-        showSaveError(tr("无法保存录屏"), target);
-        target = askSavePath(tr("保存录屏"), recording.fileName(),
+        showSaveError(tr("save.recording.failed"), target);
+        target = askSavePath(tr("save.recording"), recording.fileName(),
                              QStringLiteral("%1 (*.%2)").arg(recording.suffix().toUpper(), recording.suffix()));
         if (target.isEmpty())
             break;

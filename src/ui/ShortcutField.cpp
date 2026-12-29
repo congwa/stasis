@@ -130,9 +130,9 @@ void ShortcutField::paintEvent(QPaintEvent *)
 void ShortcutField::updateText()
 {
     if (m_recording)
-        setText(tr("按下新的快捷键"));
+        setText(tr("settings.shortcuts.press"));
     else
-        setText(m_shown.isEmpty() ? tr("未设置") : m_shown);
+        setText(m_shown.isEmpty() ? tr("settings.shortcuts.none") : m_shown);
 }
 
 } // namespace stasis::ui

@@ -1,482 +1,515 @@
 # Stasis
 
-Stasis 是一个截图工具，常驻在 macOS 的菜单栏或 Windows 的任务栏右边，用 C++ 和 Qt 6 编写。支持 Apple 芯片、macOS 15.2 及以后的 Mac，以及 64 位的 Windows 10（2004 及以后）和 Windows 11。
+English | [简体中文](README.zh-Hans.md)
 
-当前版本（1.15.2）提供区域截图、全屏截图、延时截图、窗口识别、取色、文字识别、二维码识别、长截图和录屏，可以在截图上写文字、标序号，用画笔随手画，画箭头、直线、矩形、圆形、聚光灯和荧光笔，截好的图片可以复制到剪贴板、保存为 PNG、WebP、JPG 或 AVIF 文件，或者固定在屏幕上，之后还能打开历史截图接着改。其他程序里复制的图片也可以固定在屏幕上。还可以把几张图片拼成一张，有重复内容的截图能合成一张长图。
+Stasis is a screenshot tool that lives in the macOS menu bar or the Windows system tray. It’s written in C++ with Qt 6. It runs on Apple silicon Macs with macOS 15.2 or later, and on 64-bit Windows 10 (version 2004 or later) and Windows 11. The interface is available in English and Simplified Chinese, see [Language](#language).
 
-![在截图上画了序号、荧光笔、箭头、矩形和文字，选区下面是工具栏和箭头的二级菜单](resources/screenshots/annotate.webp)
+The current version (1.15.2) captures an area, the full screen, or a scrolling page, takes delayed captures, detects windows, picks colors, reads text and QR codes, and records the screen. You can add text and numbered steps to a screenshot, draw freehand, and draw arrows, lines, rectangles, ellipses, spotlights, and highlights. Copy the result to the clipboard, save it as PNG, WebP, JPG, or AVIF, or pin it to the screen. You can go back to past screenshots and keep editing them. Images copied from other apps can be pinned too. You can also put several images together in a collage, and merge overlapping screenshots into one long image.
 
-## 界面一览
+![A screenshot with numbers, a highlight, an arrow, a rectangle, and text drawn on it. The toolbar and the arrow options are below the selection](resources/screenshots/en/annotate.webp)
 
-| 识别窗口和元素、取色 | 智能打码 |
+## At a glance
+
+| Detect windows and elements, pick colors | Smart redact |
 |:---:|:---:|
-| ![蓝框框住网页里的一张图表，鼠标旁边的放大镜显示坐标和颜色](resources/screenshots/pick-window.webp) | ![客户资料里的电话、邮箱、地址等内容被马赛克盖住](resources/screenshots/smart-mosaic.webp) |
-| **聚光灯** | **长截图** |
-| ![截图盖上遮罩，只有两处重点是亮的](resources/screenshots/spotlight.webp) | ![在选区里滚动网页，右边的缩略图显示已经拼好的长图](resources/screenshots/long-capture.webp) |
+| ![A blue frame around a chart on a web page. The magnifier next to the mouse shows coordinates and a color](resources/screenshots/en/pick-window.webp) | ![The email, phone number, address, and other details in a customer profile are covered with blocks](resources/screenshots/en/smart-mosaic.webp) |
+| **Spotlight** | **Scrolling capture** |
+| ![A dimmed screenshot with only two areas left bright](resources/screenshots/en/spotlight.webp) | ![Scrolling a web page inside the selection. The preview on the right shows the long image so far](resources/screenshots/en/long-capture.webp) |
 
-工具栏、二级菜单和设置窗口的浅色、深色样式见[外观](#外观)，其他界面见[录屏](#录屏)、[固定在屏幕上的图片](#固定在屏幕上的图片)和[图片拼接](#图片拼接)。
+See [Appearance](#appearance) for the toolbar, tool options, and settings in light and dark. The rest of the interface is shown in [Screen recording](#screen-recording), [Pinned images](#pinned-images), and [Image collage](#image-collage).
 
-## 安装
+## Install
 
-安装包在 [GitHub Releases](https://github.com/lainbo/stasis/releases/latest) 下载。以后的新版本由 Stasis 自动下载和安装，见[更新](#更新)。
+Download the installer from [GitHub Releases](https://github.com/lainbo/stasis/releases/latest). After that, Stasis downloads and installs new versions by itself, see [Updates](#updates).
 
-**macOS**：下载 `.dmg`，打开后把 Stasis 拖进“应用程序”，再从“应用程序”里打开。程序没有经过 Apple 公证，第一次打开会被系统拦截，到“系统设置 → 隐私与安全性”里点“仍要打开”。
+**macOS**: Download the `.dmg`, open it, drag Stasis to “Applications”, and open it from there. Stasis isn’t notarized by Apple, so macOS blocks it the first time. Go to “System Settings → Privacy & Security” and click “Open Anyway”.
 
-**Windows**：下载 `-Setup.exe`，双击安装，只装给当前用户，不需要管理员权限。程序没有签名，第一次运行安装包时会被 SmartScreen 拦截，点“更多信息”，再点“仍要运行”。自己下载新的安装包升级，或者卸载之前，要先退出 Stasis。卸载在“设置 → 应用 → 已安装的应用”里，会保留 Stasis 的设置。
+**Windows**: Download the `-Setup.exe` and double-click it. It installs for the current user only and doesn’t need administrator rights. The installer is in Chinese or English, depending on your Windows display language. Stasis isn’t signed, so SmartScreen blocks the installer the first time. Click “More info”, then “Run anyway”. Quit Stasis before you upgrade with a newer installer or uninstall it. To uninstall, go to “Settings → Apps → Installed apps”. Your Stasis settings are kept.
 
-## 使用
+## Usage
 
-下面按 macOS 版写，Windows 版的按键和少数功能不一样，见 [Windows 版的不同](#windows-版的不同)。
+This section describes the macOS version. Keys and a few features are different on Windows, see [Differences on Windows](#differences-on-windows).
 
-按 `Ctrl+Opt+A`（Control + Option + A），或点菜单栏里的 Stasis 图标再选“截图”，屏幕画面会定格，然后可以做下面这些事。表里的快捷键是默认的，大部分能改，见[快捷键](#快捷键)。
+Press `Ctrl+Opt+A` (Control + Option + A), or click the Stasis icon in the menu bar and choose “Take screenshot”. The screen freezes, and you can do the things below. The shortcuts listed here are the defaults, and most of them can be changed, see [Shortcuts](#shortcuts).
 
-| 操作 | 方法 |
+| Action | How |
 |---|---|
-| 框选区域 | 按住鼠标左键拖动，可以从一块屏幕拖到另一块。跨屏的截图按屏幕摆放的位置拼成一张，没有屏幕的地方是黑色；几块屏幕的缩放比例不同时，用其中最大的，另外几块的画面放大到同样的比例。工具栏显示在鼠标所在的屏幕上 |
-| 选中窗口或界面元素 | 还没框选时，鼠标指向哪里，蓝框就框住那里的窗口，或者窗口里的按钮、文字、图片等元素，单击选中，双击直接复制。蓝框旁边是左上角的坐标和宽高，单位是像素。没有窗口的地方框住整块屏幕。滚轮或触摸板向上扩大一层，向下缩小一层；按 `Tab`（可以改成别的键）切换只识别整个窗口。识别元素需要另外授权，见[识别窗口里的元素](#识别窗口里的元素) |
-| 恢复上次的选区 | 按空格（可以改成别的键），选中和上次截图完全相同的位置和大小，适合给同一个窗口连续截几张图。已经有选区时也能用，画好的标注留在原来的内容上，落在选区外面的暂时看不见，把选区拖大后又会显示出来；有长图时不能用。复制、保存或固定过的截图才算，取消的不算。那块显示器已经断开，或者位置、分辨率变了时，改用更早的一次。退出或重启 Stasis 后不保留 |
-| 查看像素、取色 | 框选时，鼠标右下方有一个放大镜，放大显示鼠标周围的像素，下面是鼠标处的坐标（单位是像素）和颜色，右边或下边放不下时换到另一侧。按 `C` 复制颜色，截图界面随即关闭；按 `Shift` 切换 `#530a5b` 和 `rgb(83, 10, 91)` 两种写法；按 `P` 切换坐标从主屏幕还是鼠标所在屏幕的左上角算起，只有一块屏幕时两者相同。写法和坐标的选择会记住。选好区域后放大镜消失，拖动选区的边或角时再出现 |
-| 用按键移动鼠标 | 按 `W`、`A`、`S`、`D` 或方向键，鼠标移动 1 像素（Retina 屏幕上是 2 个物理像素，和鼠标能移动的最小距离一样）；按住时连续移动，按住两个键走斜线。按住鼠标左键时也能用，框选、画标注、拖标注的手柄、拖长截图两端的把手、录屏范围的边和固定在屏幕上的图片都可以这样精确调整。没有按住鼠标时，输入文字和数值的按键仍然属于输入框，刚调过的滑块仍然用方向键加减 |
-| 调整选区 | 拖动选区的边或角，选了标注工具时也可以；没选工具时，在选区内拖动可以移动整个选区。都可以拖到另一块屏幕上 |
-| 复制到剪贴板 | 点工具栏的复制按钮，或按 `Cmd+C`、回车，或双击选区 |
-| 保存为图片 | 点工具栏的保存按钮，或按 `Cmd+S`，在对话框里选位置和格式，见[保存的格式](#保存的格式)。在对话框里点“取消”会回到选区，标注还在，可以接着改。也可以不弹出对话框，直接存进固定的文件夹，见[直接保存](#直接保存) |
-| OCR 提取文字 | 点工具栏里四角框住 T 的按钮，或按 `O`，截图界面马上关闭，识别出的文字写入剪贴板。十几行文字约 0.3 秒，四十行长句约 1.5 秒，铺满整个屏幕的小字要好几秒。长截图也可以。支持中文、英文、日文和 46 种用拉丁字母的语言，在本机识别。用马赛克盖住的文字不会被识别。没有识别到文字时会提示，剪贴板保持原样 |
-| 显示鼠标指针 | 按 `` ` ``（数字 `1` 左边的键），截图里出现鼠标指针，位置和样子都是截图那一刻的，再按一次去掉，框选前后都可以按。标注画在指针上面，马赛克也能盖住它。每次截图开始时都不显示，长图和录屏时不能用 |
-| 识别二维码 | 选区里有二维码时，二维码的正中出现一个蓝色圆点。鼠标移到圆点上，下面显示二维码的内容，点“复制”把它写入剪贴板；内容是 `http://` 或 `https://` 开头的网址时，还可以点“打开链接”，用默认浏览器打开。之后截图界面自动关闭。选了标注工具时圆点不显示。长截图停下来以后也可以用。在本机识别 |
-| 画箭头或直线 | 点工具栏左边的按钮打开工具，点按钮右侧的小箭头在“箭头”“直线”之间切换；再点一次按钮收起工具。画到选区外的部分不显示，把选区拖大后会显示出来 |
-| 画矩形或圆形 | 点工具栏的形状按钮打开工具，点按钮右侧的小箭头在“矩形”“圆形”“聚光灯”之间切换，从一个角拖到对角。按住 `Shift` 拖动，画出正方形或正圆。线条画在拖动范围的内侧，图形的外缘就是拖动的范围；线条粗到中间没有空隙时，看起来和实心一样。宽或高不到 3 像素时当作误点，不留下图形 |
-| 用聚光灯突出重点 | 点形状按钮右侧的小箭头，选“聚光灯”，再按住左键拖动。开始画第一个聚光灯时，整个选区盖上遮罩，拖出来的地方没有遮罩。可以画多个，所有聚光灯共用一层遮罩。箭头、荧光笔等其他标注在遮罩上面，颜色不变。删掉最后一个聚光灯，遮罩就消失 |
-| 写文字 | 点工具栏的文字按钮，点一下要写字的地方，框的宽度跟着内容变；或者拖出一个框，文字到框的边缘自动换行，写满后框往下变高。回车换行，按 `Esc` 或点空白处结束输入。摆放和输入时框留在选区里：碰到右边缘时先向左挪，宽度到 10 个字左右再换行；碰到下边缘时向上挪 |
-| 修改文字 | 点一下选中，再点一下或直接双击进入编辑。选中后拖动可以移动；拖左右两边或四角的手柄改变换行的宽度，拖上下两边改变框的高度。编辑时按住框的边也能移动。编辑时按 `Cmd+C`，选了几个字就复制这几个字，没有选就复制截图 |
-| 选择文字的字体 | 点二级菜单的字体框，展开已安装的字体，输入几个字母筛选，例如 `helneu` 能找到 Helvetica Neue，最接近的排在最前面。按 `↑`、`↓` 移动，按回车或用鼠标点选；按 `Esc` 或点别处收起，不换字体。系统语言是中文时，有中文名的字体显示中文名，右边是英文名，输入哪个都能找到 |
-| 调整文字的描边 | 鼠标停在二级菜单的描边图标上，展开三级菜单，改描边的粗细（1 到 10 像素）和颜色；鼠标移开后收起。菜单在下面展开，屏幕下方放不下时在上面展开。选了无描边时调这两项，描边会打开 |
-| 标序号 | 点工具栏里带圈的 1，每点一下截图放一个，数字自动加 1；按住拖动可以对准位置。二级菜单的“下一个”是下一次点击放下的数字，可以改成 0 到 999，之后从它开始加，已经放好的不变；下次截图又从 1 开始。旁边的菜单选数字类型：`1.2.3`、`I.II.III`、`a.b.c`、`A.B.C` 或 `一.二.三`。删掉中间一个，后面连着的数字自动往前补；中途改过开始数字时，前后各算各的 |
-| 用画笔随手画 | 点工具栏的画笔按钮，按住左键拖动，线条跟着鼠标走，弯的地方自动变平滑。按住 `Shift` 画直线，方向没有限制，松开后接着随手画，一笔里可以切换多次。选着画笔时，从已有的标注上起笔也是画新的一笔 |
-| 用荧光笔标出文字 | 点工具栏的荧光笔按钮，从起点拖到终点。浅色背景被染色，深色文字保持清晰 |
-| 智能打码 | 点工具栏的马赛克按钮，再点二级菜单里右上角有星的方格按钮，用当前的马赛克样式盖住电话、邮箱、身份证号、银行卡号、车牌、地址、IP 地址、访问密钥、密码和二维码。漏掉的文字点一下，盖住整行，再拖两头的手柄调整长度；也可以自己拖出矩形。盖住的地方和自己画的矩形一样，可以移动、改大小和删除，撤销时一次全部去掉。在本机识别。长截图和贴图也可以用。密码、证件号建议用噪点色块或条形码。还想盖住工号、人名等，可以自己写规则（见[智能打码规则](#智能打码规则)） |
-| 用像素马赛克打码 | 点工具栏的马赛克按钮，在二级菜单里选像素马赛克，再拖出矩形，或者换成画笔涂抹。盖住文字时，松开鼠标后在本机识别，通常要 0.1 到 0.2 秒，盖得越大越久，之后方块换成随机的深浅，只留下背景和文字的颜色，和写了什么无关；没识别完就复制或保存时，会等它识别完。没有文字的地方混合原来的颜色，看得出大概是什么。文字太小或太模糊时可能识别不到，密码、证件号建议用噪点色块或条形码 |
-| 用条形码打码 | 点工具栏的马赛克按钮，在二级菜单里选条形码，再拖出矩形。条纹是随机生成的，和盖住的内容无关，还原不出原文。条纹之间的颜色按矩形四周的背景推算，纯色和渐变的背景都能接上；背景有花纹时，接上的是平滑的颜色，没有花纹。整个选区都盖住时，条纹之间是白色。条形码只能是直角的矩形，不能调圆角，也不能用画笔涂抹 |
-| 画水平、垂直或 45° 斜线 | 画箭头、直线或荧光笔时按住 `Shift` 拖动；画完后按住 `Shift` 拖端点也一样 |
-| 调整样式 | 选中工具后，工具栏下方出现二级菜单：箭头可选等宽或渐细，直线可选直线或波浪线，矩形和圆形可选空心或实心，文字可选有描边或无描边，字体在输入框里选；序号可选实心圆形、双圈、空心圆形、只有数字或实心方形；拖滑块改粗细或字号，实心的图形没有粗细；聚光灯可选矩形或圆形，拖“暗度”滑块改四周有多暗，0 是不变暗，100 是全黑；马赛克可选像素马赛克、噪点色块或条形码；点色块换颜色，点最右边的色环可以在选色面板里点选，或输入 `#d84a2e`、`216, 74, 46` 这样的值后按回车，用过的自定义颜色列在面板底部的“最近使用”里，点一下就能再用。改动作用于选中的标注和之后画的标注；只想改之后画的，先点一下空白处取消选中 |
-| 调整矩形的圆角 | 在二级菜单的“圆角”里输入半径，或者选中矩形后拖动四角内侧带点的圆形手柄，四个角一起变。半径超过短边的一半时按一半画。矩形的短边不到 40 像素时放不下这些手柄，只能输入 |
-| 查看当前的粗细和颜色 | 选中箭头、直线、画笔或荧光笔后，鼠标指针在可以画的地方变成准星，中间圆点的大小和颜色就是线条的粗细和颜色；荧光笔的圆点是半透明的，透出下面的文字。按住鼠标画的时候只显示四条短线，粗细和颜色直接看线条。画矩形、圆形和聚光灯时指针是十字，中心就是拖动的起点，放序号时也是十字，中心是序号的正中，粗细和颜色看二级菜单 |
-| 用滚轮调粗细 | 选中工具后滚动鼠标滚轮，或在触摸板上双指上下滑：向上变粗，向下变细。选中的标注跟着变，之后画的也用这个粗细。实心的图形不受影响，文字和序号调的是字号，聚光灯调的是暗度 |
-| 用方向键微调粗细 | 用鼠标拖过滑块，或用滚轮调过以后，按 `↑` 或 `→` 加 1，按 `↓` 或 `←` 减 1，粗细和聚光灯的暗度都可以。点一下截图或收起工具后，方向键改为移动鼠标 |
-| 修改标注 | 画完的标注自动选中，也可以点已有的标注选中它，选中后显示骨架和手柄。箭头、直线和荧光笔拖两个端点改变起点或终点；画笔画的线没有手柄，形状不能改；矩形、圆形和聚光灯拖四角或四边的手柄改变大小，拖四角时按住 `Shift` 变成正方形或正圆。拖线条移动整个标注，实心的图形拖里面任何地方都可以。聚光灯要点边缘才能选中，亮的地方留给别的标注；用聚光灯工具时，拖亮的地方就能移动它。选着画笔时，要先收起工具或换成别的工具才能选中。选了标注工具时，工具会换成选中标注的类型和样式，直接在二级菜单里改 |
-| 旋转矩形、圆形或聚光灯 | 选中后把鼠标移到四角外侧，指针变成弯成直角的双向箭头时按住拖动，图形绕自己的中心旋转 |
-| 删除标注 | 选中后按 `delete` |
-| 撤销、重做 | 点工具栏的撤销或重做按钮，或按 `Cmd+Z`、`Cmd+Shift+Z`。画、移动、改大小、旋转、改样式和删除标注都可以撤销，画笔画的线和涂抹的马赛克一次去掉一笔。拖一次滑块或连续滚动滚轮算一步。正在输入文字时，先撤销输入的内容，再撤销之前的标注。撤销以后又画了新的，就不能再重做。调整选区不算在内。重新框选后从头开始记 |
-| 延长选区 | 在选区外点一下左键，选区延长到点的地方。点在左右两边时只改变宽度，点在上下时只改变高度，斜着点时两个都变。有标注时也可以用，选了标注工具时先收起工具 |
-| 重新框选 | 在选区外按住左键重新拖动，选了标注工具时先收起工具。选区上有标注时不能重新框选，要先删掉标注 |
-| 截长图 | 框选区域后点工具栏的长截图按钮，或按 `L`，在选区里滚动页面，向上向下都可以，滚过的内容拼成一张长图。旁边的缩略图随滚动更新，下面是长图现在的像素尺寸。默认上下滚动，点“横向”改成左右滚动，换方向后从现在的画面重新开始。提示接不上时，往回滚一点再继续 |
-| 微调长图的两端 | 滚轮一次滚好几行，差的一点用鼠标补：按住选区边上的把手往外拖，把选区外面的内容接进长图；往里拖，去掉多余的内容。选区贴着屏幕边缘、没法再往外拖时，先滚过头，再往里拖 |
-| 在长图上标注 | 滚动时直接点标注工具，或者再点一次长截图按钮，就停下来显示长图。滚轮和触摸板翻看长图，也可以在缩略图上点击或拖动。标注的用法和普通截图一样，只有粗细改用滑块和方向键调。再点长截图按钮可以接着滚动，画好的标注留在原来的内容上 |
-| 录屏 | 框选区域后点工具栏的录屏按钮，或按 `R`。用法见[录屏](#录屏) |
-| 固定在屏幕 | 点工具栏的图钉按钮，或按 `F`，或按鼠标中键。画好的标注一起固定，长截图也可以。用法见[固定在屏幕上的图片](#固定在屏幕上的图片) |
-| 打开历史截图，接着编辑 | 按 `<` 打开上一张历史截图，整个截图界面变回那次截图时的样子，包括当时的屏幕画面、选区和全部标注，都可以接着改，选区也可以拖到当时没框进去的地方。再按一次打开更早的一张；按 `>` 往后一张，最后回到现在的画面，刚才的选区和标注还在。`<` 和 `>` 就是键盘上的 `,` 和 `.`，按不按 `Shift` 都可以，还没有选区时也能用，也可以改成别的键。复制、保存或固定过的截图才会保留，默认保留最近 3 张，见[历史截图](#历史截图) |
-| 后退、退出截图 | 按鼠标右键后退一步：已经有选区时放弃它，回到识别窗口的阶段；还没有选区时退出截图。选区里有标注，或者长截图已经滚动过时，右键不会放弃它们；正在滚动时按右键，停下来并保留长图。按 `Esc` 直接退出截图 |
+| Select an area | Hold the left mouse button and drag. You can drag from one screen to another. A screenshot that spans several screens is put together the way the screens are arranged, and places without a screen are black. If the screens have different scale factors, the largest one is used and the other screens are scaled up to match. The toolbar appears on the screen the mouse is on |
+| Pick a window or an element | Before you select an area, a blue frame shows what is under the mouse: a window, or a button, text, or image inside it. Click to select it, or double-click to copy it right away. The position of its top-left corner and its size are shown next to the frame, in pixels. Where there is no window, the frame covers the whole screen. Scroll up with the wheel or trackpad to go out one level, and down to go in one level. Press `Tab` (you can change this) to detect whole windows only. Detecting elements needs an extra permission, see [Detect elements in windows](#detect-elements-in-windows) |
+| Restore the last selection | Press Space (you can change this) to select exactly the same place and size as last time. This is handy for taking several screenshots of the same window. It also works when you already have a selection. Your annotations stay on the content they were drawn on, and those outside the new selection are hidden until you make it larger. It doesn’t work with a scrolling capture. Only screenshots you copied, saved, or pinned count. If that display is disconnected, or its position or resolution has changed, an earlier screenshot is used. The selection is forgotten when you quit or restart Stasis |
+| Check pixels, pick a color | While you select, a magnifier at the lower right of the mouse shows the pixels around it, with the coordinates (in pixels) and the color under the mouse. It moves to the other side when there is no room. Press `C` to copy the color, which also closes the screenshot. Press `Shift` to switch between `#530a5b` and `rgb(83, 10, 91)`. Press `P` to count coordinates from the top-left corner of the main screen or of the screen the mouse is on. With one screen they are the same. Both choices are remembered. The magnifier disappears once an area is selected, and comes back while you drag an edge or corner of the selection |
+| Move the mouse with the keyboard | Press `W`, `A`, `S`, `D`, or the arrow keys to move the mouse by 1 pixel (2 physical pixels on a Retina screen, the smallest step the mouse can make). Hold a key to keep moving, or hold two to move diagonally. This also works while you hold the left mouse button, so you can place things precisely when you select an area, draw, or drag the handles of an annotation, the ends of a scrolling capture, the edges of a recording area, or a pinned image. When the mouse button isn’t held, keys go to the text or number field you are typing in, and the arrow keys adjust the slider you just used |
+| Adjust the selection | Drag an edge or corner, even while an annotation tool is open. With no tool open, drag inside the selection to move it. Both work across screens |
+| Copy to the clipboard | Click the copy button on the toolbar, press `Cmd+C` or Return, or double-click the selection |
+| Save as an image | Click the save button on the toolbar, or press `Cmd+S`, and choose a folder and a format in the dialog, see [File formats](#file-formats). Clicking “Cancel” takes you back to the selection with your annotations still there. You can also skip the dialog and save straight to a folder, see [Save directly](#save-directly) |
+| Extract text (OCR) | Click the button with a T inside four corners, or press `O`. The screenshot closes right away, and the text is copied to the clipboard. A dozen lines take about 0.3 seconds, forty long lines about 1.5 seconds, and a full screen of small text several seconds. Scrolling captures work too. It reads Chinese, English, Japanese, and 46 other languages that use the Latin alphabet, and runs on your computer. Redacted text isn’t read. If no text is found, Stasis tells you and leaves the clipboard as it was |
+| Show the mouse pointer | Press `` ` `` (left of the `1` key) to show the mouse pointer in the screenshot, with the position and shape it had when you took it. Press again to hide it. This works before and after you select an area. Annotations are drawn above the pointer, and Redact covers it too. It is always hidden at first, and isn’t available for scrolling captures and recordings |
+| Read a QR code | When there is a QR code in the selection, a blue dot appears in the middle of it. Move the mouse onto the dot to see the content, and click “Copy” to copy it. If it is a link that starts with `http://` or `https://`, you can also click “Open link” to open it in your default browser. The screenshot then closes. The dot is hidden while an annotation tool is open. It also works in a scrolling capture once you stop scrolling. Codes are read on your computer |
+| Draw an arrow or a line | Click the first button on the toolbar to open the tool. Click the small arrow on its right to switch between “Arrow” and “Line”. Click the button again to close the tool. Anything drawn outside the selection is hidden until you make the selection larger |
+| Draw a rectangle or an ellipse | Click the shape button on the toolbar to open the tool. Click the small arrow on its right to switch between “Rectangle”, “Ellipse”, and “Spotlight”. Drag from one corner to the opposite one. Hold `Shift` to draw a square or a circle. The line is drawn inside the area you drag, so the outer edge is exactly that area. When the line is so thick that there is no gap left, the shape looks filled. Shapes less than 3 pixels wide or high are treated as an accidental click and removed |
+| Point something out with a spotlight | Click the small arrow next to the shape button, choose “Spotlight”, and drag. When you draw the first one, the whole selection is dimmed except the area you drag. You can draw several, and they share the same dimming. Arrows, highlights, and other annotations are above the dimming and keep their colors. The dimming goes away when you delete the last spotlight |
+| Add text | Click the text button on the toolbar, then click where you want to write, and the box grows as you type. Or drag out a box, and the text wraps at its edge and the box gets taller when it is full. Press Return for a new line. Press `Esc` or click an empty spot to finish. The box stays inside the selection while you place it and type. At the right edge it moves left first, and only wraps when it is about ten times as wide as the font size. At the bottom edge it moves up |
+| Edit text | Click the text to select it, then click it again to edit, or just double-click it. Once selected, drag it to move it. Drag the left or right side or a corner to change where lines wrap, and the top or bottom to change the height of the box. While editing, you can also hold the edge of the box to move it. While editing, `Cmd+C` copies the characters you selected, or the screenshot if none are selected |
+| Choose a font | Click the font box in the tool options to see your installed fonts, and type a few letters to filter them. For example, `helneu` finds Helvetica Neue. The closest match comes first. Move with `↑` and `↓`, and press Return or click to choose. Press `Esc` or click elsewhere to close the list and keep the current font. When your system language is Chinese, fonts that have a Chinese name are listed under it, with the English name on the right, and you can type either one |
+| Adjust the text outline | Rest the mouse on the outline icon in the tool options to open a small menu with the outline’s width (1 to 10 pixels) and color. It closes when you move the mouse away. The menu opens below, or above when there is no room. If “Plain text” is selected, changing the width or color turns the outline on |
+| Number the steps | Click the circled 1 on the toolbar. Each click on the screenshot places a number that is 1 higher than the last. Hold and drag to place it precisely. “Next” in the tool options is the number your next click places. You can set it from 0 to 999, and counting continues from there. Numbers already placed don’t change, and your next screenshot starts from 1 again. The menu next to it sets the style: `1.2.3`, `I.II.III`, `a.b.c`, `A.B.C`, or `一.二.三`. When you delete a number in the middle, the ones that follow it move down by 1. If you changed the next number along the way, each part is counted separately |
+| Draw freehand | Click the pen button on the toolbar and drag. The line follows the mouse, and curves are smoothed. Hold `Shift` for a straight line in any direction, and release it to go on freehand. You can switch as often as you like within one stroke. While the pen is open, starting on an existing annotation also draws a new stroke |
+| Highlight text | Click the highlighter button on the toolbar and drag from one end to the other. Light backgrounds are colored, and dark text stays clear |
+| Smart redact | Click the redact button on the toolbar, then the checkered button with a star in the tool options. It covers phone numbers, emails, Chinese ID numbers, bank card numbers, Chinese license plates, addresses, IP addresses, access keys, passwords, and QR codes, using the current style. Click a line of text it missed to cover the whole line, then drag the handles at both ends to adjust its length, or drag out a rectangle yourself. The covered areas work like rectangles you drew: you can move, resize, and delete them, and one undo removes them all. Text is read on your computer. This also works in scrolling captures and pinned images. For passwords and ID numbers, use noise or barcode. To cover employee IDs, names, and so on, write your own rules, see [Smart redact rules](#smart-redact-rules) |
+| Pixelate | Click the redact button on the toolbar, choose “Pixelate” in the tool options, and drag out a rectangle, or switch to the brush and paint. When you cover text, Stasis reads it on your computer after you release the mouse, usually in 0.1 to 0.2 seconds, or longer for large areas. The blocks then get random shades that keep only the colors of the background and the text, and have nothing to do with what was written. If you copy or save before that is done, Stasis waits for it. Where there is no text, blocks mix the original colors, so you can roughly tell what was there. Text that is very small or blurry may not be found, so use noise or barcode for passwords and ID numbers |
+| Redact with a barcode | Click the redact button on the toolbar, choose “Barcode” in the tool options, and drag out a rectangle. The stripes are random and have nothing to do with what they cover, so the original can’t be recovered. The color between the stripes is worked out from the background around the rectangle, and blends into solid colors and gradients. On a patterned background you get a smooth color without the pattern. When it covers the whole selection, the color between the stripes is white. A barcode is always a rectangle with square corners, and can’t be painted with the brush |
+| Draw horizontal, vertical, or 45° lines | Hold `Shift` while you draw an arrow, a line, or a highlight. This also works when you drag an end later |
+| Change the style | When a tool is open, its options appear below the toolbar. Arrows can be even or tapered, lines straight or wavy, rectangles and ellipses outlined or filled, and text outlined or plain, with a box to choose the font. Numbers can be a filled circle, a double circle, an outlined circle, the number only, or a filled square. Drag the slider to change the line width or font size. Filled shapes have no line width. Spotlights can be rectangular or elliptical, and the “Dimming” slider sets how dark the rest is, from 0 (not dimmed) to 100 (black). Redact can be pixelate, noise, or barcode. Click a color to use it. The color wheel on the far right opens a panel where you can pick any color, or type a value such as `#d84a2e` or `216, 74, 46` and press Return. Custom colors you have used are listed under “Recent” at the bottom of the panel. Changes apply to the selected annotation and to what you draw next. To change only what you draw next, click an empty spot first to clear the selection |
+| Round the corners of a rectangle | Type a radius in “Corners” in the tool options, or select the rectangle and drag the round handles with a dot inside its corners. All four corners change together. A radius of more than half the shorter side is drawn as half. When the shorter side is less than 40 pixels, there is no room for these handles, and you can only type the radius |
+| See the current width and color | With the arrow, line, pen, or highlighter open, the mouse pointer turns into a crosshair wherever you can draw. The dot in the middle has the width and color of the line. The highlighter’s dot is see-through, so you can read the text below. While you draw, only four short lines are shown, and you see the width and color in the line itself. For rectangles, ellipses, and spotlights the pointer is a cross, and its center is where the shape starts. It is also a cross for numbers, and its center is the center of the number. In these cases, check the width and color in the tool options |
+| Change the width by scrolling | With a tool open, turn the mouse wheel or swipe up and down with two fingers on the trackpad. Up makes it thicker, down thinner. The selected annotation changes, and what you draw next uses the same width. Filled shapes don’t change. For text and numbers this changes the size, and for spotlights the dimming |
+| Fine-tune with the arrow keys | After you drag the slider or scroll, press `↑` or `→` to add 1, and `↓` or `←` to subtract 1. This works for widths and for the dimming of spotlights. After you click the screenshot or close the tool, the arrow keys move the mouse again |
+| Edit an annotation | An annotation is selected when you finish drawing it. You can also click an existing one to select it. Its outline and handles are then shown. Drag the two ends of an arrow, line, or highlight to move them. Pen strokes have no handles, and their shape can’t be changed. Drag the handles on the corners and sides of a rectangle, ellipse, or spotlight to resize it, and hold `Shift` at a corner to make a square or a circle. Drag the line to move the whole annotation. You can drag a filled shape from anywhere inside it. Click the edge of a spotlight to select it, because the bright area is left free for other annotations. With the spotlight tool open, you can drag the bright area to move it. While the pen is open, close it or switch to another tool before you select anything. When a tool is open, it switches to the type and style of the annotation you select, and you can change it in the tool options |
+| Rotate a rectangle, ellipse, or spotlight | Select it and move the mouse just outside a corner. When the pointer turns into a double arrow bent at a right angle, drag to rotate the shape around its center |
+| Delete an annotation | Select it and press `delete` |
+| Undo and redo | Click the undo or redo button on the toolbar, or press `Cmd+Z` or `Cmd+Shift+Z`. You can undo drawing, moving, resizing, rotating, changing the style, and deleting. Pen and brush strokes are removed one at a time. Dragging a slider once, or scrolling without a break, counts as one step. While you type, undo first applies to the text, then to earlier annotations. Once you draw something new after an undo, you can’t redo. Changes to the selection aren’t included. Selecting a new area starts over |
+| Extend the selection | Click outside the selection to extend it to that point. Clicking to the left or right changes only the width, above or below only the height, and diagonally both. This works with annotations too. If an annotation tool is open, close it first |
+| Select a new area | Hold the left mouse button outside the selection and drag. If an annotation tool is open, close it first. When there are annotations, delete them before you select a new area |
+| Take a scrolling capture | Select an area, click the scrolling capture button on the toolbar or press `L`, and scroll the page inside the selection, up or down. Everything you scroll past is joined into one long image. The preview next to it updates as you scroll, with the size of the image in pixels below. It scrolls up and down by default. Click “Horizontal” to scroll left and right. Switching starts over from what is on screen now. If Stasis says you scrolled too fast, go back a little and continue |
+| Fine-tune the ends of a long image | The wheel scrolls several lines at a time, so use the mouse for the rest. Drag the handles on the edges of the selection outward to add content from outside it, or inward to cut content off. When the selection is at the edge of the screen and there is no room to drag outward, scroll too far first, then drag inward |
+| Annotate a long image | Click an annotation tool while you scroll, or click the scrolling capture button again, to stop and see the long image. Use the wheel or trackpad to move through it, or click or drag in the preview. Annotation works as in a normal screenshot, except that you change the width with the slider and the arrow keys only. Click the scrolling capture button again to keep scrolling. Your annotations stay on the content they were drawn on |
+| Record the screen | Select an area and click the record button on the toolbar, or press `R`. See [Screen recording](#screen-recording) |
+| Pin to screen | Click the pushpin button on the toolbar, press `F`, or click the middle mouse button. Annotations are pinned with the image, and scrolling captures can be pinned too. See [Pinned images](#pinned-images) |
+| Go back to a past screenshot and edit it | Press `<` to open the previous screenshot. Everything looks as it did then, including the screen, the selection, and all annotations, and all of it can still be edited. You can even drag the selection to places that weren’t in it. Press `<` again for an earlier one. Press `>` for the next one, until you are back at the current screen with your selection and annotations as you left them. `<` and `>` are the `,` and `.` keys, with or without `Shift`. They also work before you select an area, and you can change them. Only screenshots you copied, saved, or pinned are kept, the last 3 by default, see [Screenshot history](#screenshot-history) |
+| Go back a step, or exit | Right-click to go back a step. If there is a selection, it is dropped and you can pick a window again. If there is none, the screenshot closes. A right-click never discards a selection with annotations or a scrolling capture you have already scrolled. During a scrolling capture, it stops scrolling and keeps the long image. Press `Esc` to exit right away |
 
-每种工具的颜色、粗细、样式和圆角，文字的字体、字号和描边，以及聚光灯的暗度会记住，下次截图沿用。最近用过的 8 种自定义颜色也会记住，所有工具和文字描边共用。箭头、直线、画笔、矩形、圆形和文字的默认颜色是 `#d84a2e`，荧光笔是 `#ffff00`，后面的常用色依次是橙 `#ff7d00`、绿 `#00b42a`、蓝 `#165eff`、白 `#ffffff`、黑 `#000000`，荧光笔没有白和黑。文字默认是系统字体、20 号字，带 2 像素的白色描边。
+Stasis remembers the color, width, style, and corners of each tool, the font, size, and outline of text, and the dimming of spotlights for your next screenshot. It also remembers the last 8 custom colors, shared by all tools and the text outline. Arrows, lines, the pen, rectangles, ellipses, and text start in `#d84a2e`, and the highlighter in `#ffff00`. The other colors are orange `#ff7d00`, green `#00b42a`, blue `#165eff`, white `#ffffff`, and black `#000000`. The highlighter has no white or black. Text uses the system font at size 20 by default, with a white outline of 2 pixels.
 
-复制、保存或固定后截图界面自动关闭，前台交还给截图前正在使用的程序，可以直接粘贴。保存对话框默认打开上次保存的文件夹（第一次是桌面），文件名形如 `截图 2026-12-21 09.30.15.png`。
+After you copy, save, or pin, the screenshot closes and you are back in the app you were using, so you can paste right away. The save dialog opens in the folder you last saved to (the desktop the first time), and files are named like `Screenshot 2026-12-21 09.30.15.png`.
 
-点菜单栏里的 Stasis 图标，还可以选“图片拼接…”“设置…”“重启 Stasis”或“退出 Stasis”，拼接图片见[图片拼接](#图片拼接)。
+The menu of the Stasis icon in the menu bar also has “Image collage…”, “Settings…”, “Restart Stasis”, and “Quit Stasis”. For collages, see [Image collage](#image-collage).
 
-### 延时截图
+### Delayed capture
 
-用来截鼠标一动就消失的内容，例如打开的菜单。选好区域后按 `T`，在下面一行选 3、5、10 或 30 秒，再点“开始”。第一次默认 5 秒，之后记住上次选的。工具栏里默认没有它的按钮，可以[自己加上](#自定义工具栏)。
+Use this for things that disappear when you move the mouse, such as an open menu. Select an area, press `T`, choose 3, 5, 10, or 30 seconds in the row below, and click “Start”. It is 5 seconds the first time, and your last choice after that. Its button isn’t on the toolbar by default, but you can [add it](#customize-the-toolbar).
 
-截图界面收起，开始倒数。要截的范围有一圈蓝色边框，旁边的方块写着还剩几秒，这时可以照常操作其他程序，打开要截的菜单。时间到了，Stasis 重新截下这个范围，回到截图界面，可以标注、复制或保存。倒数之前画的标注不保留。
+The screenshot disappears and the countdown starts. The area to capture has a blue frame, and a small square next to it shows the seconds left. You can use other apps as usual, and open the menu you want to capture. When the time is up, Stasis captures the area again and brings the screenshot back, so you can annotate, copy, or save it. Annotations drawn before the countdown aren’t kept.
 
-鼠标移到方块上，数字换成叉，点一下取消；按 `Esc` 也可以。倒数时 `Esc` 只用来取消，其他程序收不到。
+Move the mouse onto the square and the number turns into a cross. Click it, or press `Esc`, to cancel. During the countdown `Esc` only cancels, and other apps don’t receive it.
 
-### 全屏截图
+### Capture full screen
 
-在设置里给“全屏截图”设一个快捷键，默认没有。按下以后，鼠标所在的整块屏幕已经选好，按回车就复制，也可以先标注或者调整选区。
+Set a shortcut for “Capture full screen” in settings. It has none by default. When you press it, the whole screen the mouse is on is already selected. Press Return to copy it, or annotate it or adjust the selection first.
 
-### 移动工具栏
+### Move the toolbar
 
-工具栏挡住要标注的地方时，例如选区和屏幕差不多高，按住工具栏最左边的六个点，就能把它拖到这块屏幕的别处，按住按钮之间的空白也可以。之后换工具、调整选区，它都留在那里；重新框选或者下次截图时，回到选区旁边。
+If the toolbar is in your way, for example because the selection is almost as tall as the screen, drag it somewhere else on the same screen by the six dots on its left. You can also drag it by the space between the buttons. It stays there while you switch tools and adjust the selection, and goes back next to the selection when you select a new area or take another screenshot.
 
-标注[固定在屏幕上的图片](#固定在屏幕上的图片)时也能这样拖动，移动图片时工具栏跟着走。
+You can drag it the same way when you annotate [pinned images](#pinned-images), and it follows the image when you move it.
 
-### 自定义工具栏
+### Customize the toolbar
 
-选好区域后出现的工具栏，可以自己决定放哪些按钮。点菜单栏里的 Stasis 图标，选“设置…”，再选左边的“工具栏”，改了以后下次截图生效。
+You decide which buttons are on the toolbar that appears after you select an area. Click the Stasis icon in the menu bar, choose “Settings…”, then “Toolbar” on the left. Changes apply to your next screenshot.
 
-- **移除**：点一下“工具栏上的按钮”里的按钮，或者把它拖到外面。“复制”和“退出截图”只能换位置，不能移除。
-- **添加**：点一下“可以添加的按钮”里的按钮，加到最后；或者直接拖到想放的位置。
-- **换位置**：拖动按钮，蓝色的竖线标出松开后放在哪里。
-- **分隔线**：和按钮一样添加、移动和移除，可以加很多条。
-- **恢复默认**：点右上角的“恢复默认”，不再确认，马上恢复。
+- **Remove**: Click a button under “On the toolbar”, or drag it out. “Copy” and “Exit screenshot” can be moved but not removed.
+- **Add**: Click a button under “More buttons” to add it to the end, or drag it to where you want it.
+- **Reorder**: Drag a button. A blue line shows where it will go.
+- **Separator**: Add, move, and remove separators like buttons. You can add as many as you like.
+- **Restore defaults**: Click “Restore defaults” in the top-right corner. It takes effect right away, without asking.
 
-移除的只是按钮，快捷键仍然可用。工具栏里没有长截图按钮时，按 `L` 开始长截图，滚动时会显示停止和换方向的按钮。
+This only removes the button. Its shortcut keeps working. If the scrolling capture button isn’t on the toolbar, press `L` to start a scrolling capture, and the buttons to stop and to change direction appear while you scroll.
 
-### 快捷键
+### Shortcuts
 
-选好截图区域后，按一下就能打开工具或执行功能，工具再按一下收起。恢复上次的选区、显示鼠标指针和翻看历史截图，开始截图后就能用，不用先框选；只识别整个窗口要在框选之前用。鼠标停在工具栏的按钮上，会显示它现在的快捷键。
+After you select an area, press a shortcut once to open a tool or do something, and press it again to close the tool. Restoring the last selection, showing the mouse pointer, and going through past screenshots work as soon as you start a screenshot, before you select an area. “Detect windows only” has to be used before you select an area. Rest the mouse on a toolbar button to see its current shortcut.
 
-| 功能 | 默认快捷键 |
+| Action | Default shortcut |
 |---|---|
-| 截图（在任何程序里都能用） | `Ctrl+Opt+A` |
-| 全屏截图（在任何程序里都能用） | 未设置 |
-| 固定剪贴板里的图片（在任何程序里都能用） | `Ctrl+Opt+V` |
-| 恢复上次的选区 | 空格 |
-| 只识别整个窗口 | `Tab` |
-| 显示鼠标指针 | `` ` `` |
-| 上一张历史截图 | `<` |
-| 下一张历史截图 | `>` |
-| 箭头、直线、矩形、圆形、聚光灯、文字、序号、荧光笔、马赛克 | 依次是 `1` 到 `9` |
-| 画笔 | `0` |
-| 长截图 | `L` |
-| 录屏 | `R` |
-| 延时截图 | `T` |
-| 固定在屏幕 | `F` |
-| OCR 提取文字 | `O` |
-| 保存 | `Cmd+S` |
-| 复制 | `Cmd+C` |
+| Take screenshot (works in any app) | `Ctrl+Opt+A` |
+| Capture full screen (works in any app) | Not set |
+| Pin copied image (works in any app) | `Ctrl+Opt+V` |
+| Restore last selection | Space |
+| Detect windows only | `Tab` |
+| Show mouse pointer | `` ` `` |
+| Previous screenshot | `<` |
+| Next screenshot | `>` |
+| Arrow, Line, Rectangle, Ellipse, Spotlight, Text, Number, Highlighter, Redact | `1` to `9`, in this order |
+| Pen | `0` |
+| Scrolling capture | `L` |
+| Record screen | `R` |
+| Delayed capture | `T` |
+| Pin to screen | `F` |
+| Extract text (OCR) | `O` |
+| Save | `Cmd+S` |
+| Copy | `Cmd+C` |
 
-要改快捷键，点菜单栏里的 Stasis 图标，选“设置…”，在“截图”或“标注”标签页里找到功能，点一下它右边的输入框，然后按下新的快捷键。改完马上生效，按 `Esc` 取消。不想要快捷键时，点一下输入框，再点“清除”。
+To change a shortcut, click the Stasis icon in the menu bar, choose “Settings…”, find the action under the “Screenshots” or “Annotation” tab, click the field on its right, and press the new shortcut. It works right away. Press `Esc` to cancel. If you don’t want a shortcut, click the field, then “Clear”.
 
-- 在任何程序里都能用的快捷键，要带 `Cmd`、`Ctrl` 或 `Opt`，或者用 `F1` 这样的功能键，否则会影响在其他程序里打字。
-- 已经用在别处的键不能再用，设置里会说明它用在哪里。
-- 上一张、下一张历史截图的键不带 `Cmd`、`Ctrl` 或 `Opt` 时，按不按 `Shift` 都有效，所以两种都不能再给别的功能用。
-- 下面这些键是固定的，不能改：`W`、`A`、`S`、`D` 和方向键移动鼠标，`Esc` 退出，回车复制，`delete` 删除标注，`Cmd+Z` 和 `Cmd+Shift+Z` 撤销和重做。
-- 固定在屏幕上的图片，标注时也可以用工具的快捷键。
+- Shortcuts that work in any app need `Cmd`, `Ctrl`, or `Opt`, or a function key such as `F1`. Otherwise they would interfere with typing in other apps.
+- A key can only be used once. Settings tells you what it is already used for.
+- When the keys for the previous and next screenshot don’t include `Cmd`, `Ctrl`, or `Opt`, they work with and without `Shift`, so neither version can be used for anything else.
+- These keys can’t be changed: `W`, `A`, `S`, `D`, and the arrow keys move the mouse, `Esc` exits, Return copies, `delete` deletes an annotation, and `Cmd+Z` and `Cmd+Shift+Z` undo and redo.
+- The shortcuts for tools also work when you annotate pinned images.
 
-### 历史截图
+### Screenshot history
 
-复制、保存或固定过的截图会保留下来，下次截图时按 `<` 打开上一张，按 `>` 打开下一张。默认保留最近 3 张，要改的话，点菜单栏里的 Stasis 图标，选“设置…”，再选左边的“截图”，“最多保留”可以选 1 到 20 张。改小后，多出来的马上丢掉。
+Screenshots you copied, saved, or pinned are kept. During your next screenshot, press `<` to open the previous one and `>` to open the next one. The last 3 are kept by default. To change this, click the Stasis icon in the menu bar, choose “Settings…”, then “Screenshots” on the left, and set “Screenshots to keep” from 1 to 20. If you lower it, the extra ones are removed right away.
 
-保留的是整块屏幕打码之前的画面，存在磁盘的临时文件里，不占内存。5K 屏幕每张约 56 MB，接了几块屏幕就有几份，长截图占得更多。退出或重启 Stasis 后自动删除；在 Windows 上没有正常退出时，下次打开 Stasis 时删除。
+Stasis keeps the whole screen as it was before redaction, in temporary files on disk, so it doesn’t use memory. Each one takes about 56 MB on a 5K screen, times the number of screens you have, and more for scrolling captures. They are deleted when you quit or restart Stasis. On Windows, if Stasis didn’t quit normally, they are deleted the next time it opens.
 
-### 直接保存
+### Save directly
 
-不想每次都选位置时，点菜单栏里的 Stasis 图标，选“设置…”，再选左边的“截图”。下面两个选项默认都关闭，存到同一个文件夹，默认是“图片”文件夹，点“更改…”换地方。
+If you don’t want to choose a folder every time, click the Stasis icon in the menu bar, choose “Settings…”, then “Screenshots” on the left. There are two options under “Save screenshots”, both off by default. Once you turn one on, you can click “Change…” to choose another folder. Both options use the same one, which is your “Pictures” folder by default.
 
-| 选项 | 作用 |
+| Option | What it does |
 |---|---|
-| 直接保存，不弹出对话框 | 点保存按钮、按 `Cmd+S`，或者在固定的图片上选“保存图片”、在图片拼接窗口里点“保存图片”，都直接存进这个文件夹 |
-| 复制时也保存一份 | 截图时点复制按钮、按 `Cmd+C`、回车或双击选区，图片复制到剪贴板，同时存一份 |
+| Save directly, without a dialog | The save button, `Cmd+S`, “Save image” on a pinned image, and “Save image” in the image collage window all save straight to this folder |
+| Also save when copying | When you copy a screenshot with the copy button, `Cmd+C`, Return, or a double-click on the selection, it is copied to the clipboard and also saved |
 
-截图界面马上关闭，文件在后台写，5K 全屏最多 2 秒左右，这时可以开始下一次截图。存好后不提示。已经有同名的文件时，在名字后面加上 `(2)` 这样的数字。文件夹写不进去时（例如移动硬盘拔掉了），会提示并让你另选位置。
+The screenshot closes right away and the file is written in the background, which takes up to about 2 seconds for a full 5K screen. You can take another screenshot in the meantime. You aren’t told when it is done. If a file with the same name exists, a number such as `(2)` is added to the name. If Stasis can’t write to the folder, for example because an external drive was unplugged, it tells you and lets you choose another place.
 
-### 保存的格式
+### File formats
 
-保存对话框先选中默认的格式，也可以临时换成别的，只对这一次有效。直接保存时用默认的格式。默认是 PNG，要改的话，点菜单栏里的 Stasis 图标，选“设置…”，再选左边的“截图”。
+The save dialog starts with the default format. You can choose another one there, just for this time. Saving directly uses the default format. It is PNG at first. To change it, click the Stasis icon in the menu bar, choose “Settings…”, then “Screenshots” on the left, and pick one under “Default format”.
 
-选好位置后截图界面马上关闭，文件在后台写，写完才出现在文件夹里，这时可以开始下一次截图。选的位置不能写入时，会提示并让你另选；后台没能写入时也一样。写完之前退出 Stasis，会等它写完。
+Once you choose where to save, the screenshot closes right away and the file is written in the background. It appears in the folder when it is complete, and you can take another screenshot in the meantime. If Stasis can’t write to that place, right away or later in the background, it tells you and lets you choose another one. If you quit Stasis before it is done, it finishes writing first.
 
-| 格式 | 说明 |
+| Format | Notes |
 |---|---|
-| PNG | 画面没有损失，哪里都能打开 |
-| WebP | 画面没有损失，文件比 PNG 小，文字和纯色多的截图能小好几倍。仔细压缩超过 2 秒时（例如照片多的 5K 全屏）改用快的压缩，纯照片的文件会大一成左右，文字和照片混在一起的可能大一倍多。不记录缩放比例，Retina 截图在预览里会显示得大一倍。宽和高最多 16383 像素，更长的长截图不能选它，默认是 WebP 时改用 PNG |
-| JPG | 画面稍有损失，哪里都能打开。文字多的截图存成 JPG 比 PNG 还大。宽和高最多 65500 像素 |
-| AVIF | 画面稍有损失，照片多时文件最小，彩色的小字边缘会有一点模糊。旧的软件可能打不开。宽超过 16384 或高超过 8704 像素的，Windows 自带的软件打不开；超过 32768 像素的，浏览器也打不开 |
+| PNG | Lossless, opens anywhere |
+| WebP | Lossless and smaller than PNG, several times smaller for screenshots with a lot of text and solid colors. If careful compression takes more than 2 seconds, for example for a full 5K screen with many photos, Stasis switches to a faster one. Files with only photos are then about 10% larger, and files that mix text and photos can be more than twice as large. WebP doesn’t store the scale factor, so Retina screenshots look twice as large in Preview. Width and height are limited to 16383 pixels. Longer scrolling captures can’t use it, and are saved as PNG if WebP is your default |
+| JPG | Slight quality loss, opens anywhere. For screenshots with a lot of text, JPG files are larger than PNG. Width and height are limited to 65500 pixels |
+| AVIF | Slight quality loss, smallest when there are many photos. The edges of small colored text get slightly blurry. Older software may not open it. Images wider than 16384 or taller than 8704 pixels don’t open in the software that comes with Windows, and above 32768 pixels they don’t open in browsers either |
 
-### 智能打码规则
+### Smart redact rules
 
-点菜单栏里的 Stasis 图标，选“设置…”，再选左边的“智能打码”。每条规则占一行，输入后马上生效，和内置的规则一起用。默认有一个例子，可以改，也可以删。
+Click the Stasis icon in the menu bar, choose “Settings…”, then “Smart redact” on the left. Each rule has its own row. It works as soon as you type it, along with the built-in rules. There is one example to start with, which you can change or delete. Until you change the rules, the example follows the interface language: `Employee ID:\s*(\w+)` in English and `工号[:：]\s*(\w+)` in Chinese.
 
-规则是 PCRE 写法的正则表达式，常用的写法和 JavaScript 一样：
+Rules are PCRE regular expressions. Common ones are written the same way as in JavaScript:
 
-- 文字直接写，比如 `张三|李四` 盖住这两个名字。
-- `EMP-\d{6}` 盖住 `EMP-` 和后面的 6 个数字。
-- 有括号时，只盖住括号里的内容，比如 `工号[:：]\s*(\w+)` 只盖住冒号后面的号码。括号只用来分组时写成 `(?:…)`。
-- 两边不加 `/`，末尾不加 `i`、`g`。不区分大小写，要区分时在最前面写 `(?-i)`。
-- 每行文字单独匹配，同一行里隔得远的文字也分开匹配，所以一条规则不能跨行。
+- Type text as is. For example, `Alice|Bob` covers these two names.
+- `EMP-\d{6}` covers `EMP-` and the 6 digits after it.
+- If there are parentheses, only the part inside them is covered. For example, `Employee ID:\s*(\w+)` only covers the ID after the colon. Write `(?:…)` for parentheses that only group.
+- Leave out the slashes `/` around the rule and flags such as `i` and `g` at the end. Case is ignored. To make it matter, start the rule with `(?-i)`.
+- Each line of text is matched on its own, and so are pieces of text that are far apart on the same line. This means a rule can’t span lines.
 
-写错的规则不起作用，下面会说明错在哪里。文字是从图片里识别出来的，字母 `O` 可能被认成数字 `0`，也可能多出或少掉空格，规则写得宽一点不容易漏。
+A rule with a mistake doesn’t work, and the reason is shown below it. The text is read from an image, so the letter `O` may be read as the digit `0`, and spaces may be added or lost. A slightly looser rule misses less.
 
-### 外观
+### Appearance
 
-点菜单栏里的 Stasis 图标，选“设置…”，再选左边的“外观”，可以选跟随系统、浅色或深色，默认跟随系统。选好后马上生效，设置窗口、提示框，以及截图和录屏的工具栏、菜单一起变。
+Click the Stasis icon in the menu bar, choose “Settings…”, then “Appearance” on the left. You can choose “Match system”, “Light”, or “Dark”. The default is “Match system”. It applies right away to settings, alerts, and the toolbars and menus for screenshots and recordings.
 
-截图的工具栏和各个工具的二级菜单，左边是浅色，右边是深色：
+The screenshot toolbar and the options of each tool, light on the left and dark on the right:
 
-![浅色和深色的工具栏，以及箭头、矩形、文字、荧光笔、马赛克和聚光灯的二级菜单](resources/screenshots/menus.webp)
+![The toolbar in light and dark, with the options for arrow, rectangle, text, highlighter, redact, and spotlight](resources/screenshots/en/menus.webp)
 
-设置窗口，左边是浅色的“工具栏”，右边是深色的“快捷键”：
+The settings window, with “Toolbar” in light on the left and “Shortcuts” in dark on the right:
 
-![浅色和深色的设置窗口](resources/screenshots/settings.webp)
+![The settings window in light and dark](resources/screenshots/en/settings.webp)
 
-### 开机时自动启动
+### Language
 
-点菜单栏里的 Stasis 图标，选“设置…”，再选左边的“通用”，勾选“开机时自动启动”。默认不启动。登录以后只在菜单栏里显示图标，不弹出窗口。
+Click the Stasis icon in the menu bar, choose “Settings…”, then “General” on the left, and choose a “Language”. The default is “Match system”: Stasis goes through the languages in your system settings in order and uses the first one it has. If it has none of them, it uses English. If your system is in Traditional Chinese, you see Simplified Chinese.
 
-也可以在“系统设置 → 通用 → 登录项与扩展”里管理，两边会保持一致。在那里关掉以后，可能要先在那里允许才能重新打开，这时 Stasis 会提示并打开那个页面。
+Your choice applies right away to settings, the menu of the menu bar icon, and the right-click menu of pinned images. Files you save after that are named in the new language too. If the image collage window is already open, close it and open it again to see the change.
 
-### 录屏
+To add a language or improve a translation, see [Translating](#translating).
 
-框选区域后点录屏按钮，截图界面收起，屏幕恢复成实时的画面，要录的范围有一圈蓝色边框，旁边是录屏的工具栏。开始录制之前，可以拖动边框的四条边或四个角，再调整一次范围。选好下面这些选项，点“开始录制”或按回车，边框变成红色，菜单栏里的 Stasis 图标中间变成红点，表示正在录。边框里外都照常使用，可以把别的窗口拖进来；边框和工具栏不会录进去，固定在屏幕上的图片会录进去。
+### Launch at login
 
-![开始录制之前，要录的窗口有一圈蓝色边框，右下方是录屏的工具栏](resources/screenshots/recording.webp)
+Click the Stasis icon in the menu bar, choose “Settings…”, then “General” on the left, and turn on “Launch at login”. It is off by default. After you log in, only the icon appears in the menu bar, and no window opens.
 
-| 选项 | 说明 |
+You can also manage this in “System Settings → General → Login Items & Extensions”. Both places stay in sync. If you turned it off there, you may have to allow it there before you can turn it on again. Stasis tells you when that happens, and “Open system settings” takes you to that page.
+
+### Screen recording
+
+Select an area and click the record button. The screenshot closes and the screen is live again. The area to record has a blue frame, with the recording toolbar next to it. Before you start, you can still drag the four sides or corners of the frame to adjust the area. Choose from the options below, then click “Start recording” or press Return. The frame turns red, and the middle of the Stasis icon in the menu bar turns into a red dot while it records. You can use everything inside and outside the frame as usual, and drag other windows into it. The frame and the toolbar aren’t recorded. Pinned images are.
+
+![Before recording starts, the window to record has a blue frame, and the recording toolbar is at its lower right](resources/screenshots/en/recording.webp)
+
+| Option | Notes |
 |---|---|
-| 选区、全屏 | 只录框选的范围，或者录选区所在的整块屏幕。接了多块屏幕时，也只录这一块 |
-| MP4 | 微信这类聊天软件能直接播放，每秒 30 帧。画面最大 3840×2160，更大的屏幕等比缩小 |
-| WebM | 文件更小，常常只有 MP4 的一半，适合当文件发给别人。用 Chrome、Edge、Firefox、IINA 或 VLC 打开，QuickTime 打不开。每秒 30 帧，画面最大约 2560×1440 |
-| GIF | 动图，没有声音，每秒 12 帧，适合录几秒钟。画面最大约 100 万像素，例如 1364×768 |
-| 电脑声音 | 同时录下电脑播放的声音，不需要另外授权 |
-| 麦克风 | 同时录下说话的声音，第一次用时系统会询问。和电脑声音一起录时，两个声音混在一起；这时最好戴耳机，否则麦克风会把扬声器的声音再录一遍 |
-| 水波纹、凹陷 | 点击鼠标时，录屏里散开一圈波纹，或者画面像有弹性的玻璃一样向里陷一下再弹回来。只选一种，再点一次就关闭。屏幕上看不到效果，录好的画面里才有 |
-| 按键 | 在录屏的左下角显示按下的键，例如 `Cmd+C`。需要另外授权，见[录屏时显示按键](#录屏时显示按键) |
+| Selection, Full screen | Record only the selected area, or the whole screen it is on. With several screens, only that one is recorded |
+| MP4 | Plays right in chat apps such as WeChat. 30 frames per second, up to 3840×2160. Larger screens are scaled down |
+| WebM | Smaller files, often half the size of MP4, good for sending as an attachment. Opens in Chrome, Edge, Firefox, IINA, and VLC, but not in QuickTime. 30 frames per second, up to about 2560×1440 |
+| GIF | An animated image without sound, 12 frames per second. Good for a few seconds. Up to about 1 million pixels, for example 1364×768 |
+| System audio | Also records the sound your computer plays. Needs no extra permission |
+| Microphone | Also records your voice. macOS asks for permission the first time. When you record it together with system audio, the two are mixed. Wear headphones, or the microphone picks up the sound from the speakers again |
+| Ripple, Dent | When you click the mouse, a ripple spreads out in the recording, or the picture dents like springy glass and bounces back. You can choose one of them, and click it again to turn it off. You don’t see the effect on screen, only in the recording |
+| Keystrokes | Shows the keys you press in the bottom-left corner of the recording, such as `Cmd+C`. Needs an extra permission, see [Show keystrokes in recordings](#show-keystrokes-in-recordings) |
 
-这些选项会记住，下次沿用，选区或全屏除外。点最左边的录屏按钮回到截图，选区是调整后的范围，画好的标注还在；标注不会录进去。
+These options are remembered for next time, except for “Selection” and “Full screen”. Click the record button on the far left to go back to the screenshot. The selection is the area you adjusted, and your annotations are still there. Annotations aren’t recorded.
 
-录制时工具栏显示已经录了多久。工具栏挡住要点的地方时，例如录全屏时的右下角，按住上面的时间就能把它拖到这块屏幕的别处。点“暂停”先停下，时间不再走，边框变回蓝色，菜单栏图标中间的红点也变成蓝色；再点同一个位置的“继续”，接着录到同一个文件里。暂停期间的画面、声音、点击和按键都不会录进去。
+While recording, the toolbar shows how long it has been running. If it is in your way, for example in the lower-right corner when you record the full screen, drag it by the time to somewhere else on the same screen. Click “Pause” to pause. The time stops, and the frame and the dot in the menu bar icon turn blue. Click “Resume” in the same place to continue in the same file. The picture, sound, clicks, and keystrokes during the pause aren’t recorded.
 
-点“完成”停止并自动保存，点垃圾桶放弃，暂停时也可以直接点。录制或暂停时退出或重启 Stasis，会先停下来保存好。默认保存到“影片”文件夹，要换地方，点菜单栏里的 Stasis 图标，选“设置…”，再选左边的“录屏”。那个文件夹写不进去时（例如移动硬盘拔掉了），会让你另选位置。文件名形如 `录屏 2026-12-21 09.30.15.mp4`。
+Click “Done” to stop and save, or the trash can to discard the recording. Both also work while paused. If you quit or restart Stasis during a recording, it stops and saves first. Recordings are saved to your “Movies” folder. To change this, click the Stasis icon in the menu bar, choose “Settings…”, then “Recordings” on the left. If Stasis can’t write to that folder, for example because an external drive was unplugged, it lets you choose another place. Files are named like `Recording 2026-12-21 09.30.15.mp4`.
 
-只想发给别人、不想保存时，点“复制”停止，再直接粘贴到聊天软件或访达里。这时文件在系统的临时文件夹里，过几天会被系统清理。
+If you only want to send the recording and not save it, click “Copy” to stop, then paste it into a chat app or Finder. The file is in the system’s temporary folder, and the system deletes it after a few days.
 
-### 固定在屏幕上的图片
+### Pinned images
 
-图片留在选区原来的位置，一直显示在其他窗口上面，切换桌面空间后也在。可以同时固定多张，之后截图时会一起截进去。跨屏的截图只放在其中一块屏幕里。图片比屏幕大时，先缩小到整张都能看到。
+The image stays where the selection was, above all other windows, even when you switch desktops. You can pin several, and they appear in your later screenshots. An image from a screenshot that spans screens is placed on one of them. An image larger than the screen is first scaled down so you can see all of it.
 
-![两张截图固定在文档窗口上面，其中一张正在标注](resources/screenshots/pins.webp)
+![Two screenshots pinned above a document window, one of them being annotated](resources/screenshots/en/pins.webp)
 
-也可以先复制，之后再固定：复制截图后去做别的事，需要时按 `Ctrl+Opt+V`，图片出现在当初框选的位置。中间复制过文字也没关系，固定的仍然是上次复制的那张截图。截图只记到 Stasis 退出或重启为止。
+You can also copy first and pin later. Copy a screenshot, do something else, and press `Ctrl+Opt+V` when you need it. The image appears where you selected it. It doesn’t matter if you copied text in between, you still get the last screenshot you copied. Stasis remembers it until you quit or restart.
 
-在网页、聊天软件等其他程序里复制的图片，也按 `Ctrl+Opt+V` 固定，图片出现在鼠标的位置。图片的一个像素对应屏幕上的一个物理像素，所以在 Retina 屏幕上可能比网页里显示的小，拖边或角可以放大。复制的是图片文件时，固定文件里的图片；一次复制了几个文件时，固定其中第一张图片。动图只固定第一帧。剪贴板里有这样的图片时，先固定它，不固定之前复制的截图。
+`Ctrl+Opt+V` also pins images you copied in other apps, such as a browser or a chat app. They appear at the mouse. One pixel of the image is one physical pixel on the screen, so on a Retina screen an image may look smaller than on the web page. Drag a side or a corner to enlarge it. If you copied an image file, the image in the file is pinned. If you copied several files, the first image is pinned. For animated images, only the first frame is pinned. When there is such an image on the clipboard, it is pinned instead of the last screenshot you copied.
 
-图片已经固定着时，再按一次不会多出一张；关掉以后可以再按。
+If the image is already pinned, pressing the shortcut again doesn’t add another one. After you close it, you can pin it again.
 
-| 操作 | 方法 |
+| Action | How |
 |---|---|
-| 移动 | 按住图片拖动 |
-| 改变大小 | 拖四条边或四个角，长宽比不变。按住 `Shift` 拖动时，宽和高可以分开改变 |
-| 精确移动或缩放 | 按住图片或它的边、角，同时按 `W`、`A`、`S`、`D` 或方向键，每次 1 像素 |
-| 调不透明度 | 滚轮或触摸板向上变清晰，向下变透明，最低 10%。左上角显示现在的数值，停下 2 秒后消失 |
-| 复制、保存 | 点右键，选“复制图片”或“保存图片…”。打开了[直接保存](#直接保存)时是“保存图片”，不弹出对话框。画好的标注也在里面。按比例放大缩小、改变不透明度都不影响得到的图片；用 `Shift` 改过长宽比的，图片和看到的形状一样 |
-| 加入拼图 | 点右键，选“加入拼图”，和其他图片拼成一张，见[图片拼接](#图片拼接)。画好的标注也在里面 |
-| 翻转、旋转 | 点右键，选水平翻转、垂直翻转、向左旋转 90° 或向右旋转 90°，可以连续操作 |
-| 标注 | 点右键，选“标注”，图片旁边出现工具栏，里面是全部标注工具，不受[自定义工具栏](#自定义工具栏)影响，其他窗口照常使用。没有选工具时，仍然可以移动图片和改变大小。画完点工具栏或右键菜单里的“完成标注”，也可以按回车、`Esc`。之后随时可以再打开修改，翻转、旋转或改变过大小也一样 |
-| 关闭 | 双击图片 |
+| Move | Drag the image |
+| Resize | Drag one of the four sides or corners. The proportions stay the same. Hold `Shift` to change the width and height separately |
+| Move or resize precisely | Hold the image, or one of its sides or corners, and press `W`, `A`, `S`, `D`, or the arrow keys. Each press is 1 pixel |
+| Change the opacity | Scroll up with the wheel or trackpad to make it more solid, and down to make it more transparent, to 10% at the lowest. The current value is shown at the top left and disappears after 2 seconds |
+| Copy or save | Right-click and choose “Copy image” or “Save image…”. When [saving directly](#save-directly) is on, it says “Save image” and no dialog opens. Annotations are included. Resizing in proportion and changing the opacity don’t affect the image you get. If you changed the proportions with `Shift`, the image has the shape you see |
+| Add to a collage | Right-click and choose “Add to collage” to put it together with other images, see [Image collage](#image-collage). Annotations are included |
+| Flip or rotate | Right-click and choose “Flip horizontally”, “Flip vertically”, “Rotate left 90°”, or “Rotate right 90°”. You can do this several times in a row |
+| Annotate | Right-click and choose “Annotate”. A toolbar with all annotation tools appears next to the image, whatever you chose in [Customize the toolbar](#customize-the-toolbar). You can keep using other windows. With no tool open, you can still move and resize the image. When you are done, click “Done annotating” on the toolbar or in the right-click menu, or press Return or `Esc`. You can come back and make changes at any time, even after you flip, rotate, or resize the image |
+| Close | Double-click the image |
 
-### 图片拼接
+### Image collage
 
-把几张图片拼成一张。点菜单栏里的 Stasis 图标，选“图片拼接…”，打开空的图片拼接窗口；也可以右键点固定在屏幕上的图片，选“加入拼图”，窗口里就有这张图片。窗口已经开着时，再加入的图片排在最后。
+Put several images together into one, and [merge overlapping screenshots into a long image](#merge-screenshots-into-a-long-image). Click the Stasis icon in the menu bar and choose “Image collage…” to open an empty collage. Or right-click a pinned image and choose “Add to collage” to start with that image. If the window is already open, the image is added to the end.
 
-![图片拼接窗口，左边是图片列表，中间是拼好的三张手机截图，右边是设置](resources/screenshots/collage.webp)
+![The image collage window, with the list of images on the left, three phone screenshots side by side in the middle, and the settings on the right](resources/screenshots/en/collage.webp)
 
-左边是图片列表，中间是画布，显示拼好的样子，右边是设置。画布下面写着拼好以后的大小，单位是像素。
+The list of images is on the left, the canvas with the result is in the middle, and the settings are on the right. The size of the result is shown below the canvas, in pixels.
 
-| 操作 | 方法 |
+| Action | How |
 |---|---|
-| 添加图片 | 点“添加图片…”选文件，可以选几个；也可以按 `Cmd+V` 粘贴图片或图片文件，或者把图片拖进窗口的任何地方。窗口变蓝时松开鼠标，就加进来了。有文件打不开时，会告诉你是哪几个，其他的照常加进来 |
-| 选排列方式 | 在右边选“上下拼”“左右拼”或“自由摆”。上下拼和左右拼时，图片都是原来的大小。自由摆时可以放在任何位置，也可以重叠，列表里靠后的图片在上面。调整过以后换成上下拼或左右拼，会先问一下，因为图片要重新排列 |
-| 对齐图片 | 图片大小不一样时，在“对齐方式”里选：上下拼可以左对齐、居中、右对齐，左右拼可以上对齐、居中、下对齐 |
-| 换顺序 | 上下拖动左边列表里的一行。上下拼和左右拼时，也可以在画布里拖动图片，单独调过的缝隙留在原来的位置。拖到边缘附近时会自动滚动 |
-| 删除图片 | 鼠标移到列表里的一行上，点右上角的 `×`；或者点一下图片，再按 `Delete` |
-| 调图片间距 | 在右边输入数字，所有图片之间的距离一起变。只想改一处时，在画布里拖动那两张图片之间的缝隙，之后它不再跟着一起变。想恢复成一样的，点右边的“全部改成 10 px”（数字是现在的图片间距） |
-| 移动、改大小 | 自由摆时，拖动图片移动，点一下图片再拖四个角改大小。按住 `Shift` 拖动，可以拉宽或压扁 |
-| 自动吸附 | 默认打开。自由摆时，图片拖到其他图片或画布的边缘、中线附近会自动对齐；拖动缝隙时，会对齐到 0 和右边的图片间距。想留很小的缝，先把画布放大再拖，或者关掉它 |
-| 固定画布大小 | 不固定时，画布跟着图片变大变小。勾选“固定宽度”“固定高度”后输入数字，最大 20000，例如宽 100、高 4000。图片按比例缩放到放得下，不会变形，空出来的地方是背景颜色 |
-| 四周留白、背景颜色 | 留白默认四边一起改，取消勾选“四边一起改”后可以分别填。背景可以是透明、白色、黑色或别的颜色。透明的要保存成 PNG、WebP 或 AVIF，JPG 不能有透明的部分 |
-| 放大、缩小 | 点画布下面的按钮；也可以双指捏合，或者按住 `Cmd` 滚动滚轮。“看全图”显示整张拼图，“1:1”显示实际大小。只改变看到的大小，不影响得到的图片 |
-| 撤销、重做 | 点画布下面的按钮，或按 `Cmd+Z`、`Cmd+Shift+Z` |
-| 复制、保存 | 点右下角的“复制图片”“保存图片…”，或按 `Cmd+C`、`Cmd+S`。保存的格式和文件夹跟截图一样，打开了[直接保存](#直接保存)时不弹出对话框 |
+| Add images | Click “Add images…” and choose one or more files, press `Cmd+V` to paste an image or image files, or drag images anywhere into the window. When the window turns blue, release the mouse to add them. If some files can’t be opened, Stasis lists them and adds the rest |
+| Choose a layout | Choose “Column”, “Row”, or “Free” on the right. In a column or row, images keep their original size. In the free layout, you can put them anywhere, and they can overlap. Images further down the list are on top. If you made adjustments and then switch to column or row, Stasis asks first, because the images have to be rearranged |
+| Align images | When the images have different sizes, choose an “Alignment”: left, center, or right for a column, and top, center, or bottom for a row |
+| Change the order | Drag a row in the list on the left up or down. In a column or row, you can also drag images on the canvas, and gaps you adjusted yourself stay where they are. Near an edge, the view scrolls by itself |
+| Remove an image | Move the mouse over its row in the list and click the `×` in the top-right corner. Or click the image and press `Delete` |
+| Change the spacing | Type a number on the right to change the distance between all images. To change only one, drag the gap between those two images on the canvas. After that, it no longer changes with the others. To make them all the same again, click “Set all to 10 px” on the right (the number is the current spacing) |
+| Move or resize | In the free layout, drag an image to move it, or click it and drag one of its corners to resize it. Hold `Shift` while you drag to stretch it |
+| Snap | On by default. In the free layout, images line up with the edges and center lines of other images and the canvas when you drag them close. When you drag a gap, it snaps to 0 and to the spacing on the right. For a very small gap, zoom in on the canvas before you drag, or turn this off |
+| Fix the canvas size | Normally the canvas grows and shrinks with the images. Turn on “Fixed width” or “Fixed height” and type a number up to 20000, for example 100 wide and 4000 high. Images are scaled to fit without distortion, and empty space shows the background color |
+| Margins and background color | Margins change on all sides together. Turn off “Same on all sides” to set each one. The background can be transparent, white, black, or another color. Save a transparent one as PNG, WebP, or AVIF, because JPG can’t have transparent parts |
+| Zoom | Click the buttons below the canvas, pinch with two fingers, or hold `Cmd` and scroll. “Fit” shows the whole collage, and “1:1” its actual size. This only changes what you see, not the image you get |
+| Undo and redo | Click the buttons below the canvas, or press `Cmd+Z` or `Cmd+Shift+Z` |
+| Copy or save | Click “Copy image” or “Save image…” at the bottom right, or press `Cmd+C` or `Cmd+S`. The format and folder are the same as for screenshots. When [saving directly](#save-directly) is on, no dialog opens |
 
-相邻的两张图片有一段内容相同时，例如同一个网页滚动前后各截了一张，窗口上方会提示可以合成一张。点“合成一张”，重复的部分只留一份，两张图片变成一张。点“先不用”，提示就收起来，以后还可以点左边两张图片之间的“合成一张”。左右滚动的截图也可以合成，两张图片哪张在前面都可以。
+#### Merge screenshots into a long image
 
-按 `Cmd+W` 或点关闭按钮关闭窗口。还没有保存，或者保存以后又改过时，会先问要不要保存。退出和重启 Stasis 时也一样。
+If you took several screenshots of the same page while scrolling, just add them all. There’s no need to line them up yourself. Stasis compares each image with the next one, and when they share some content, a message appears at the top of the window: “Images 1 and 2 overlap and can be merged into one”. Click “Merge” to join them, with the shared part only once. If more images can be merged, Stasis goes on to the next two, until you have one long image.
 
-### 更新
+- Click “Not now” to hide the message. You can still click “Merge” between the two images on the left later.
+- It works for screenshots scrolled up and down or left and right, and either image can come first.
+- Some images aren’t recognized, for example those saved as JPG or resized, see [Known limitations](#known-limitations).
 
-Stasis 启动后会检查有没有新版本，之后每天检查一次，也可以随时打开设置，在“更新”里点“检查更新”。找到新版本后，按“更新”里的两个选项处理，默认都打开：
+#### Close the window
 
-| 选项 | 打开时 |
+Press `Cmd+W` or click the close button to close the window. If the collage hasn’t been saved, or has changed since, Stasis asks whether to save it. It also asks when you quit or restart Stasis.
+
+### Updates
+
+Stasis checks for a new version when it starts, and once a day after that. You can also check at any time with “Check for updates” under “Updates” in settings. What happens when it finds one depends on the two options there, which are both on by default:
+
+| Option | When it is on |
 | --- | --- |
-| 自动下载更新 | 找到新版本就在后台下载。关掉以后，“自动安装更新”也跟着关掉 |
-| 自动安装更新 | 下载好以后，等 5 分钟没有截图和录屏，也没有开着设置、图片拼接窗口和固定在屏幕上的图片时，替换现在的程序并重启 |
+| Download updates automatically | Downloads a new version in the background as soon as it is found. Turning this off also turns off “Install updates automatically” |
+| Install updates automatically | After the download, waits until you haven’t taken a screenshot or recorded for 5 minutes, with no settings, image collage window, or pinned images open. Then replaces Stasis and restarts it |
 
-不想等，或者关掉了自动更新时，点菜单栏里的 Stasis 图标，选“更新到 0.2.0…”这样的一项，会打开设置里的“更新”，里面有这个版本的更新说明和更新的按钮：
+If you don’t want to wait, or turned automatic updates off, click the Stasis icon in the menu bar and choose the item that looks like “Update to 0.2.0…”. It opens “Updates” in settings, with the release notes and a button for this version:
 
-| 按钮 | 什么时候显示 | 点了以后 |
+| Button | When it is shown | What it does |
 | --- | --- | --- |
-| 重启以更新 | 新版本已经下载好 | 马上重启，换成新版本 |
-| 立即更新 | 新版本还没有下载，或者上次没有更新成功 | 开始下载，下载完自动重启 |
+| Restart to update | The new version is already downloaded | Restarts right away with the new version |
+| Update now | The new version isn’t downloaded yet, or the last update failed | Downloads it, then restarts |
 
-重启后，固定在屏幕上的图片不保留。拼图还没有保存时会先问，点“取消”可以接着拼，关上图片拼接窗口以后再重启。正在截图或录屏时，会等到结束以后才替换和重启。
+Pinned images aren’t kept after the restart. If a collage hasn’t been saved, Stasis asks first. Click “Cancel” to keep working on it, and Stasis restarts after you close the image collage window. During a screenshot or a recording, it waits until you are done.
 
-不管是自动安装还是自己点更新，安装之前都会再查一次，这期间又发布了更新的版本时，直接下载和安装最新的。这时查不到最新的版本（例如没有联网），自动安装会过几分钟再试；自己点的更新照常安装已经找到的版本。
+Whether an update is installed automatically or by you, Stasis checks once more before it installs. If an even newer version has come out, it downloads and installs that one. If this check fails, for example because you are offline, an automatic update tries again a few minutes later, and an update you started installs the version already found.
 
-更新以后，已经授予的权限和设置都保留。和平时重启一样，历史截图不再保留，上次复制的截图不能再固定到原来的位置。
+Your permissions and settings are kept after an update. As with any restart, the screenshot history is cleared, and the last screenshot you copied can no longer be pinned where you took it.
 
-- 新版本从这个项目的 [GitHub Releases](https://github.com/lainbo/stasis/releases) 下载，使用系统的代理设置。macOS 版会核对签名，和现在的 Stasis 不一样时不会安装。
-- 没有更新成功时，设置的“更新”里写着原因。同一个版本装过一次还是旧的，就不再自动安装，要自己点“立即更新”。
-- 直接从安装包里打开的 Stasis 不能更新，要先拖进“应用程序”。
-- 现在的账户没有权限修改“应用程序”文件夹时不能更新，要换成管理员账户。
+- New versions are downloaded from this project’s [GitHub Releases](https://github.com/lainbo/stasis/releases), using the system’s proxy settings. The macOS version checks the signature, and doesn’t install anything signed differently from the Stasis you have.
+- If an update fails, the reason is shown under “Updates” in settings. If a version was installed once and the old one is still running, it is no longer installed automatically, and you have to click “Update now”.
+- A copy of Stasis opened straight from the disk image can’t update. Drag it to “Applications” first.
+- If your account isn’t allowed to change the “Applications” folder, Stasis can’t update. Use an administrator account.
 
-### 关于
+### About
 
-点菜单栏里的 Stasis 图标，选“设置…”，再选左边的“关于”，可以看到现在的版本，打开这个项目的 GitHub 页面、许可证和用到的开源软件的列表。
+Click the Stasis icon in the menu bar, choose “Settings…”, then “About” on the left. It shows your version, and has links to the project on GitHub, the license, and the list of open-source software Stasis uses.
 
-### Windows 版的不同
+### Differences on Windows
 
-- **按键**：`Cmd` 换成 `Ctrl`，例如复制是 `Ctrl+C`，保存是 `Ctrl+S`。重做是 `Ctrl+Y` 或 `Ctrl+Shift+Z`。截图默认是 `Ctrl+Alt+A`，固定剪贴板里的图片默认是 `Ctrl+Alt+V`。
-- **图标在任务栏右边**：左键点一下直接截图，右键打开菜单。看不到图标时，点任务栏上的 `^` 展开。
-- **不用授权**：截图、录屏、识别窗口里的元素和显示按键都可以直接用。只有录麦克风时，要在系统设置里允许桌面应用访问麦克风。
-- **识别窗口里的元素**：以管理员身份运行的程序只能识别整个窗口。
-- **跨屏框选**：几块屏幕的显示缩放相同时才可以。缩放不同的屏幕之间，选区停在开始框选的那一块上；上次的选区在另一块屏幕上时，要先删掉标注才能恢复。
-- **长截图**：滚动时按中键或右键，下面的程序不会收到。
-- **录屏**：默认保存到“视频”文件夹。显示按键时，在密码框里输入的内容也会显示出来；以管理员身份运行的程序在最前面时，收不到按键。
-- **AVIF**：宽和高最多 8704 像素，更长的长截图不能选它，默认是 AVIF 时改用 PNG。
-- **更新**：安装时 Stasis 会退出，装好后自动打开，中间不显示安装进度。安装包没有签名，只核对 GitHub 提供的校验值。没有用安装包安装的 Stasis 不能更新。
+- **Keys**: Use `Ctrl` for `Cmd`. For example, `Ctrl+C` copies and `Ctrl+S` saves. `Ctrl+Y` or `Ctrl+Shift+Z` redoes. By default, `Ctrl+Alt+A` takes a screenshot and `Ctrl+Alt+V` pins the copied image.
+- **The icon is in the system tray**: Click it to take a screenshot, and right-click it for the menu. If you don’t see it, click `^` on the taskbar.
+- **No permissions needed**: Screenshots, recordings, detecting elements in windows, and showing keystrokes all work right away. Only the microphone needs permission, in the system settings that let desktop apps use it.
+- **Detecting elements in windows**: For apps that run as administrator, only whole windows are detected.
+- **Selecting across screens**: This only works when the screens have the same display scale. Between screens with different scales, the selection stays on the one where you started. If the last selection was on another screen, delete your annotations before you restore it.
+- **Scrolling capture**: The app below doesn’t receive middle or right clicks while you scroll.
+- **Recording**: Recordings are saved to your “Videos” folder. When keystrokes are shown, they include what you type in password fields. Keys pressed while an app that runs as administrator is in front aren’t received.
+- **AVIF**: Width and height are limited to 8704 pixels. Longer scrolling captures can’t use it, and are saved as PNG if AVIF is your default.
+- **Updates**: Stasis quits during the installation and opens again when it is done, without showing progress. The installer isn’t signed, so only the checksum from GitHub is verified. If Stasis wasn’t installed with the installer, it can’t update.
 
-### 已知限制
+### Known limitations
 
-- 窗口里的元素按程序自己提供的信息识别。有的程序没有提供，只能识别整个窗口。程序太忙、0.25 秒内没有回答时，也先框住整个窗口。
-- 识别过网页里的元素以后，浏览器会保持打开无障碍支持，多占用一些内存，退出浏览器后恢复。
-- 长截图和录屏只能在一块屏幕里进行。选区跨屏时这两个按钮不能点，要先把选区缩小到一块屏幕里。
-- 截图时鼠标指针被别的程序藏起来了，按 `` ` `` 就没有指针可以显示。打字时暂时消失的指针不受影响。
-- 长截图停下来以后不能再调整选区，要先点长截图按钮回到滚动状态。
-- 关闭图片拼接窗口后，拼图不保留，不能再打开接着改。
-- 拼图里的两张图片，相同的部分要每个像素都一样，才能合成一张。上下合成的两张要一样宽，左右合成的两张要一样高。存成 JPG 的图片、放大缩小过的图片，可能认不出来。
-- 长截图时，滚动中显示的滚动条、正在播放的视频会留在长图里。整屏都是空白或者每一行都一样时，认不出滚动了多远。
-- 识别文字时，同一行的内容用空格连在一起，所以并排的几栏文字要一栏一栏地框选。识别完之前不能开始下一次截图，很长的长图要等好几秒。
-- 智能打码可能漏掉或多盖，发出去之前要检查一遍。不识别人脸，也不会自动认出人名，要盖住的名字可以写成规则。
-- 单独一个“1”或“一”，以及上下完全对齐、行距又很小的短行，可能识别不到。竖排和倾斜的文字不支持。
-- 文字不能旋转。文字比选区还高时，超出下边缘的部分看不见，把选区拖大后会显示出来。
-- 全局快捷键按 ANSI 键盘上的按键位置注册。其他布局的键盘上，要按的键可能和设置里显示的不同。
-- 全局快捷键和其他程序或系统的重复时，macOS 通常不会告诉 Stasis，设置里也就没有提示。改完按了没有反应，或者别的程序也有反应时，换一个再试。
-- 历史截图不能再接着滚动截长图。截图时选区所在的显示器已经断开，或者位置、分辨率变了，会跳过那一张。
-- 录屏时不能截图，要先结束录屏。
-- 全屏播放视频时，录成 WebM 可能达不到每秒 30 帧，这时录成 MP4。
-- 固定在屏幕上的图片，退出或重启 Stasis 后不保留。
-- 长截图滚动时按鼠标中键或右键，下面的程序也会收到这次点击。中键正好点在网页链接上时，浏览器可能会打开它。右键弹出的菜单会马上关闭，但有的终端设置了按右键粘贴，仍然会粘贴。
-- 长截图里没有固定在屏幕上的图片。它们不跟着页面滚动，截进去会挡住内容。
+- Elements in windows are detected from what each app reports about itself. For apps that report nothing, only the whole window is detected. If an app is busy and doesn’t answer within 0.25 seconds, Stasis starts with the whole window.
+- After elements on a web page have been detected, the browser keeps its accessibility support on and uses some more memory until you quit it.
+- Scrolling captures and recordings work on one screen only. When the selection spans screens, these two buttons are disabled until you make it fit on one screen.
+- If another app was hiding the mouse pointer when you took the screenshot, `` ` `` has no pointer to show. A pointer that only disappears while you type is fine.
+- Once you stop a scrolling capture, you can’t adjust the selection. Click the scrolling capture button to go back to scrolling first.
+- A collage isn’t kept after you close its window, and you can’t open it again.
+- Two images in a collage can only be merged if every pixel of the shared part is the same. Images merged top to bottom must have the same width, and images merged side by side the same height. Images saved as JPG or resized may not be recognized.
+- Scroll bars that show while you scroll, and videos that are playing, end up in a scrolling capture. If the whole screen is blank, or every line looks the same, Stasis can’t tell how far you scrolled.
+- When text is extracted, text on the same line is joined with spaces, so select columns one at a time. You can’t start another screenshot until it is done, which takes several seconds for a very long image.
+- Smart redact can miss things or cover too much, so check before you share. It doesn’t detect faces or names. For names you want to cover, write a rule.
+- A single “1” or “一”, and short lines that are exactly aligned and very close together, may not be read. Vertical and slanted text isn’t supported.
+- Text can’t be rotated. If it is taller than the selection, the part below the bottom edge is hidden until you make the selection larger.
+- Global shortcuts are registered by the position of the keys on an ANSI keyboard. On other layouts, the key you have to press may differ from the one shown in settings.
+- When a global shortcut is also used by another app or the system, macOS usually doesn’t tell Stasis, so settings can’t warn you. If a new shortcut does nothing, or another app responds too, try a different one.
+- You can’t go on scrolling in a scrolling capture from the history. If the display with the selection has been disconnected, or its position or resolution has changed, that screenshot is skipped.
+- You can’t take a screenshot while you record. End the recording first.
+- If a video plays in full screen, a WebM recording may not reach 30 frames per second. Record an MP4 in this case.
+- Pinned images aren’t kept when you quit or restart Stasis.
+- If you click the middle or right mouse button during a scrolling capture, the app below receives the click too. A middle click on a link may open it in the browser. A menu opened by a right-click closes right away, but some terminals are set to paste on a right-click, and still do.
+- Pinned images don’t appear in scrolling captures. They don’t scroll with the page and would cover the content.
 
-## 构建
+## Build
 
-需要：
+You need:
 
-- Apple 芯片的 Mac，macOS 15.2 或更新版本
-- Xcode Command Line Tools（`xcode-select --install`），不需要完整的 Xcode
+- A Mac with Apple silicon and macOS 15.2 or later
+- Xcode Command Line Tools (`xcode-select --install`). The full Xcode isn’t needed
 - Homebrew
 
-安装依赖（cmake、ninja、qtbase、qtimageformats、qtsvg）：
+Install the dependencies (cmake, ninja, qtbase, qtimageformats, qtsvg):
 
 ```bash
 brew bundle
 ```
 
-创建本机开发用的签名证书，只需要做一次：
+Create a signing certificate for local development. You only need to do this once:
 
 ```bash
 ./scripts/create-local-signing-identity.sh
 ```
 
-构建并运行全部检查：
+Build and run all checks:
 
 ```bash
 cmake --workflow --preset debug
 ```
 
-第一次构建时，会从 Hugging Face 下载文字识别的模型（31 MB），从 GitHub 下载运行模型的 ONNX Runtime（33 MB），还会下载录制 WebM 用的 SVT-AV1 和 libwebm、识别二维码用的 ZXing-C++、保存 WebP 用的 libwebp、保存 AVIF 用的 libavif 的源代码并编译，都会校验内容。
+The first build downloads the text recognition models from Hugging Face (31 MB) and ONNX Runtime, which runs them, from GitHub (33 MB). It also downloads and compiles the source code of SVT-AV1 and libwebm for recording WebM, ZXing-C++ for QR codes, libwebp for saving WebP, and libavif for saving AVIF. Every download is verified.
 
-检查包括代码约定（`scripts/lint.py`）、截图界面的端到端测试（`tests/e2e`），以及测试有没有运行到全部界面代码（`tests/coverage.py`）。测试在后台运行，不占用屏幕，也不改动剪贴板和已保存的设置。
+The checks cover the code conventions (`scripts/lint.py`), end-to-end tests of the interface (`tests/e2e`), and whether the tests run all of the interface code (`tests/coverage.py`). The end-to-end tests also check that the text fits in every language. They run in the background, without using your screen or changing your clipboard and saved settings.
 
-运行：
+Run it:
 
 ```bash
 open build/debug/Stasis.app
 ```
 
-### 生成安装包
+### Build the installers
 
 ```bash
 ./scripts/package.sh
 ```
 
-生成 `build/Stasis-<版本号>.dmg`，里面有运行需要的全部库，可以发给其他 Apple 芯片、macOS 15.2 及以后的 Mac 使用，不需要安装 Homebrew。第一次运行会下载官方的 Qt（32 MB）。脚本不运行 `cmake --workflow --preset debug` 里的检查，发布前要先运行一遍。
+This creates `build/Stasis-<version>.dmg` with all the libraries it needs. It runs on other Apple silicon Macs with macOS 15.2 or later, without Homebrew. The first run downloads the official Qt (32 MB). The script doesn’t run the checks in `cmake --workflow --preset debug`, so run them before you publish.
 
-Windows 的安装包要在 Windows 上生成。需要 Visual Studio 2022 生成工具（勾选“使用 C++ 的桌面开发”）、CMake、Ninja、PowerShell 7，以及官方的 Qt 6.12.1（MSVC 2022 64-bit，加上 Qt Image Formats）。打开“x64 Native Tools Command Prompt for VS 2022”，进入项目文件夹，把第一行改成自己的 Qt 文件夹：
+The Windows installer has to be built on Windows. You need the Visual Studio 2022 Build Tools (with “Desktop development with C++”), CMake, Ninja, PowerShell 7, and the official Qt 6.12.1 (MSVC 2022 64-bit, with Qt Image Formats). Open “x64 Native Tools Command Prompt for VS 2022”, go to the project folder, and change the first line to your own Qt folder:
 
 ```bat
 set CMAKE_PREFIX_PATH=C:\Qt\6.12.1\msvc2022_64
 pwsh scripts\package.ps1
 ```
 
-生成 `build\Stasis-<版本号>-Setup.exe`，可以发给其他 64 位的 Windows 10（2004 及以后）和 Windows 11 使用。第一次运行会下载制作安装包的 Inno Setup（14 MB）。
+This creates `build\Stasis-<version>-Setup.exe`, which runs on 64-bit Windows 10 (version 2004 or later) and Windows 11. The first run downloads Inno Setup, which makes the installer (14 MB).
 
-每次发布 macOS 版都要用同一张签名证书。换了证书，已经安装的 Stasis 会拒绝更新，用户只能自己下载新的安装包，再重新授予录屏权限。证书和私钥只在创建它的 Mac 的登录钥匙串里，要自己备份。
+Sign every macOS release with the same certificate. If the certificate changes, installed copies of Stasis refuse the update, and users have to download the new version themselves and grant the screen recording permission again. The certificate and its private key are only in the login keychain of the Mac that created them, so keep a backup.
 
-### 发布新版本
+### Publish a new version
 
-发布到 GitHub Releases 以后，用户的 Stasis 会在一天内发现新版本，默认自动下载和安装。以 0.2.0 为例：
+Once a version is on GitHub Releases, users’ copies of Stasis find it within a day, and download and install it automatically by default. For example, to publish 0.2.0:
 
-1. 把 `CMakeLists.txt` 里 `project(Stasis VERSION 0.1.0 …)` 的版本号改成 `0.2.0`，本文件开头的“当前版本”也一起改。
-2. 运行 `cmake --workflow --preset debug`，全部通过后运行 `./scripts/package.sh`，生成 `build/Stasis-0.2.0.dmg`。在 Windows 上也运行一遍检查和 `scripts\package.ps1`，把生成的 `Stasis-0.2.0-Setup.exe` 复制到 Mac 的 `build` 里。手边没有开着的 Windows 电脑时，先做第 3 步，再[在 GitHub 上生成](#在-github-上生成-windows-安装包)。
-3. 提交并推送到 GitHub。标签 `v0.2.0` 会在下一步自动创建，指向 `main` 分支最新的提交。
-4. 创建 Release，上传安装包：
+1. Change the version in `project(Stasis VERSION 0.1.0 …)` in `CMakeLists.txt` to `0.2.0`, along with the current version at the top of each README.
+2. Run `cmake --workflow --preset debug`. When everything passes, run `./scripts/package.sh` to create `build/Stasis-0.2.0.dmg`. Run the checks and `scripts\package.ps1` on Windows too, and copy `Stasis-0.2.0-Setup.exe` to `build` on the Mac. If you don’t have a Windows computer at hand, do step 3 first, then [build it on GitHub](#build-the-windows-installer-on-github).
+3. Commit and push to GitHub. The next step creates the tag `v0.2.0` automatically, on the latest commit of `main`.
+4. Create the release and upload the installers:
 
 ```bash
-gh release create v0.2.0 build/Stasis-0.2.0.dmg build/Stasis-0.2.0-Setup.exe --title "Stasis 0.2.0" --notes "- 这个版本改了什么"
+gh release create v0.2.0 build/Stasis-0.2.0.dmg build/Stasis-0.2.0-Setup.exe --title "Stasis 0.2.0" --notes "- What changed in this version"
 ```
 
-更新说明会原样显示在用户的设置里，看到的人都已经装好了，所以只写这个版本改了什么，不写安装方法。用 Markdown 写，内容多时换成 `--notes-file <文件>`。
+The release notes are shown as they are in users’ settings. Everyone who sees them has Stasis installed, so only write what changed, not how to install it. Write them in Markdown, and use `--notes-file <file>` when there is a lot to say.
 
-- 标签是 `v` 加上版本号，和 `CMakeLists.txt` 里的一样。安装包用脚本生成的文件名，不要改名。
-- 新的版本号要比上一个大，用户才会收到更新。
-- 两个系统的安装包放在同一个 Release 里。少了一个时，那个系统的用户收不到这次更新，用 `gh release upload v0.2.0 <安装包>` 补上以后就能收到。
-- 草稿和标为 Pre-release 的不会推送给用户，可以先用来试安装包。
+- The tag is `v` plus the version, the same as in `CMakeLists.txt`. Don’t rename the installers the scripts create.
+- The new version has to be higher than the last one, or users won’t get the update.
+- Put the installers for both systems in the same release. If one is missing, users on that system don’t get the update until you add it with `gh release upload v0.2.0 <installer>`.
+- Drafts and pre-releases aren’t sent to users, so you can use them to try out the installers.
 
-### 在 GitHub 上生成 Windows 安装包
+### Build the Windows installer on GitHub
 
-GitHub 的 Windows 机器会从头构建，运行同样的检查，再生成安装包。它用的是推送到 `main` 的代码，所以要先推送。
+A Windows machine on GitHub builds everything from scratch, runs the same checks, and creates the installer. It uses the code on `main`, so push first.
 
 ```bash
 gh workflow run windows.yml
 ```
 
-命令会输出这次运行的网址，最后的数字是编号。用 `gh run watch <编号>` 等它完成，再把安装包下载到 `build`：
+The command prints the address of the run, which ends in its ID. Wait for it with `gh run watch <run-id>`, then download the installer to `build`:
 
 ```bash
-gh run download <编号> -n windows-setup -D build
+gh run download <run-id> -n windows-setup -D build
 ```
 
-检查和打包同时进行。检查没有通过时这次运行会显示失败，这时即使有安装包也不要发布。安装包在 GitHub 上保留 7 天。
+The checks and the installer run at the same time. If a check fails, the run is marked as failed. Don’t publish the installer then, even if there is one. GitHub keeps it for 7 days.
 
-### 签名证书和录屏权限
+### Signing certificate and screen recording permission
 
-macOS 按应用的代码签名记住“录屏与系统录音”权限。构建时用钥匙串里名为“Stasis Local Development”的证书签名，签名身份固定，重新构建后权限仍然有效。
+macOS ties the “Screen & System Audio Recording” permission to an app’s code signature. Builds are signed with the “Stasis Local Development” certificate in your keychain, so the signature stays the same and the permission still works after you build again.
 
-找不到这个证书，或者当前环境读不到登录钥匙串（例如 AI 编程工具的沙盒）时，构建会报错停止，原来的 `Stasis.app` 保持不变。换到本机终端里构建即可。
+If the certificate isn’t found, or the login keychain can’t be read (for example in the sandbox of an AI coding tool), the build stops with an error, and the existing `Stasis.app` isn’t changed. Build from a terminal on your Mac instead.
 
-只想构建和运行测试、不使用 `Stasis.app` 时，可以改用临时签名。临时签名每次构建都会变化，录屏权限会失效，所以要放在单独的构建目录里：
+If you only want to build and run the tests, and don’t need `Stasis.app`, you can use an ad hoc signature. It changes with every build, and the screen recording permission stops working, so use a separate build folder:
 
 ```bash
 cmake --preset debug -B build/adhoc -DSTASIS_CODESIGN_IDENTITY=-
 ```
 
-第一次截图时 Stasis 会提示需要权限，点“打开系统设置”，在“隐私与安全性 → 录屏与系统录音”里打开 Stasis 的开关，再按系统提示退出并重新打开 Stasis。
+Stasis asks for the permission the first time you take a screenshot. Click “Open system settings”, turn on Stasis under “Privacy & Security → Screen & System Audio Recording”, then quit and reopen Stasis when macOS prompts you.
 
-需要从头测试授权流程时，可以清除已授予的权限：
+To test this from the start again, remove the permission:
 
 ```bash
 tccutil reset ScreenCapture com.stasis.Stasis
 ```
 
-### 识别窗口里的元素
+### Detect elements in windows
 
-识别整个窗口只需要录屏权限。识别窗口里的按钮、文字、图片，还要允许 Stasis 读取其他程序的界面，点菜单栏里的 Stasis 图标，再选“允许识别窗口里的按钮和图片…”申请。已经有权限时，菜单里没有这一项。
+Detecting whole windows only needs the screen recording permission. To detect buttons, text, and images inside them, Stasis also has to be allowed to read the interface of other apps. Click the Stasis icon in the menu bar and choose “Allow detecting buttons and images in windows…”. The item isn’t shown if Stasis already has the permission.
 
-- macOS 27.3 及以后：在“隐私与安全性 → 系统与App保护覆盖”里添加 Stasis。建议点“选取App”，只选需要识别的程序，并设为“始终”。“覆盖系统保护”会让 Stasis 能控制整台 Mac，不是必需的。
-- 更早的版本：在“隐私与安全性”的“辅助功能”里打开 Stasis 的开关，macOS 27.0 到 27.2 里这一项的英文名是 Device Control and Data Access。
+- macOS 27.3 and later: Add Stasis under “Privacy & Security → System & App Protection Override”. We suggest “Choose Apps”, with only the apps you need, set to “Always”. “Override System Protections” lets Stasis control the whole Mac and isn’t needed.
+- Earlier versions: Turn on Stasis under “Accessibility” in “Privacy & Security”. On macOS 27.0 to 27.2, it is called “Device Control and Data Access”.
 
-### 录屏时显示按键
+### Show keystrokes in recordings
 
-要在录屏里显示按键，得允许 Stasis 知道你按了什么。第一次打开“按键”选项时会提示，点“打开系统设置”，在“隐私与安全性 → 输入监控”里打开 Stasis 的开关，再按系统提示重新打开 Stasis。只有正在录制并且打开了这个选项时才监听，按键只画在录屏里。在密码框里输入时，系统不会提供按键。
+To show keystrokes in a recording, Stasis has to know which keys you press. It asks the first time you turn on “Keystrokes”. Click “Open system settings”, turn on Stasis under “Privacy & Security → Input Monitoring”, then reopen Stasis when macOS prompts you. Stasis only listens while it records with this option on, and the keys only appear in the recording. macOS doesn’t report the keys you press in password fields.
 
-## 排查问题
+## Translating
 
-- 崩溃报告在 `~/Library/Logs/DiagnosticReports/`，文件名以 `Stasis-` 开头。
-- 从终端直接运行 `build/debug/Stasis.app/Contents/MacOS/Stasis` 可以看到 Qt 输出的警告和日志。
-- 全局快捷键没有生效时，Stasis 启动时会提示，可以到设置里换一个。这时仍然可以从菜单栏图标开始截图。
+Translations are welcome, and you don’t need to know how to code. All the text in the interface is in `translations/`, one JSON file per language. The English `en.json` is the reference.
 
-## 许可证
+1. Copy `translations/en.json` and name the copy after your language tag (BCP 47), for example `fr.json` for French or `zh-Hant.json` for Traditional Chinese. If there is already a file for your language, edit that one.
+2. Translate only the text to the right of the colon. Don’t change the keys on the left. The first line, `language.name`, is the name of the language in that language, for example `Français`. It appears under “Language” in settings.
+3. Keep placeholders such as `%1` and `%2`. Stasis replaces them with shortcuts, numbers, file names, and so on. You can move them around in the sentence.
+4. Delete the lines you haven’t translated. Stasis shows them in English. Always keep `language.name`.
+5. Install what you need as described in [Build](#build), and run `cmake --workflow --preset debug`. It checks the JSON format, keys, and placeholders, then opens the interface in every language and looks for text that doesn’t fit or is cut off. If something doesn’t fit, try a shorter wording first.
+6. Open a pull request. If you can’t build Stasis, open one anyway and mention that you haven’t run the checks.
 
-Stasis 以 [MIT 许可证](LICENSE) 发布。程序动态链接 Qt 6，Qt 按 LGPLv3 授权使用。文字识别用的是飞桨 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 的 PP-OCRv6 模型（Apache-2.0）和 [ONNX Runtime](https://github.com/microsoft/onnxruntime)（MIT）。录制 WebM 用的是 [SVT-AV1](https://gitlab.com/AOMediaCodec/SVT-AV1)（BSD-3-Clause-Clear）和 [libwebm](https://github.com/webmproject/libwebm)（BSD-3-Clause），Windows 版还用到 [Opus](https://opus-codec.org)（BSD-3-Clause）。识别二维码用的是 [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp)（Apache-2.0）。保存 WebP 用的是 [libwebp](https://chromium.googlesource.com/webm/libwebp)（BSD-3-Clause），保存 AVIF 用的是 [libavif](https://github.com/AOMediaCodec/libavif)（BSD-2-Clause）和 SVT-AV1。
+To see the result, build Stasis, run `open build/debug/Stasis.app`, and choose your language under “General” in settings.
+
+You can also translate this README. Copy `README.md` to `README.<language tag>.md`, and add a link to the line at the top of every README. Keep the heading levels, code blocks, and images in the same order as in English. You can use the English images at first. Then, in the JSON file for your language, change `settings.about.openSource.file` to the license section of your README, for example `README.fr.md#licence`, and the link under “About” in settings opens it. If you don’t translate the README, delete that line.
+
+## Troubleshooting
+
+- Crash reports are in `~/Library/Logs/DiagnosticReports/`. Their names start with `Stasis-`.
+- To see the warnings and logs from Qt, run `build/debug/Stasis.app/Contents/MacOS/Stasis` in a terminal.
+- If a global shortcut isn’t working, Stasis tells you when it starts and lists every one that isn’t. Click “Open Stasis settings” to choose a different one. You can still take screenshots from the Stasis icon in the menu bar.
+
+## License
+
+Stasis is released under the [MIT License](LICENSE). It links dynamically to Qt 6, which is used under the LGPLv3. Text recognition uses the PP-OCRv6 models from [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (Apache-2.0) and [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT). Recording WebM uses [SVT-AV1](https://gitlab.com/AOMediaCodec/SVT-AV1) (BSD-3-Clause-Clear) and [libwebm](https://github.com/webmproject/libwebm) (BSD-3-Clause), and the Windows version also uses [Opus](https://opus-codec.org) (BSD-3-Clause). Reading QR codes uses [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp) (Apache-2.0). Saving WebP uses [libwebp](https://chromium.googlesource.com/webm/libwebp) (BSD-3-Clause), and saving AVIF uses [libavif](https://github.com/AOMediaCodec/libavif) (BSD-2-Clause) and SVT-AV1.

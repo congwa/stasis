@@ -10,7 +10,7 @@ namespace stasis {
 // 用户自己写的智能打码规则，保存在 QSettings 里。每条是一个 PCRE 正则表达式，不区分大小写。
 
 // 告诉用户怎么写的例子，没有改过规则时用的也是它。
-const QString &exampleMosaicRule();
+QString exampleMosaicRule();
 
 QStringList mosaicRules();
 void setMosaicRules(const QStringList &rules);

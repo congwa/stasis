@@ -22,9 +22,17 @@ constexpr int kDefaultHighlighterWidth = 16;
 constexpr int kDefaultFontSize = 20;
 constexpr int kDefaultNumberSize = 18;
 
-using platform::tr;
-
 } // namespace
+
+QString ToolVariant::name() const
+{
+    return platform::tr(nameKey);
+}
+
+QString ToolSpec::name() const
+{
+    return platform::tr(nameKey);
+}
 
 const QList<ToolSpec> &toolSpecs()
 {
@@ -35,64 +43,63 @@ const QList<ToolSpec> &toolSpecs()
     using annotation::SpotlightAnnotation;
     using annotation::TextAnnotation;
 
-    // 第一次调用时才建立，这时已经有 QApplication，界面文字可以翻译。
     static const QList<ToolSpec> specs{
         {
             .tool = Tool::Arrow,
-            .name = tr("箭头"),
+            .nameKey = QT_TR_NOOP("tool.arrow"),
             .icon = QStringLiteral(":/icons/arrow.svg"),
             .settingsKey = QStringLiteral("arrow"),
             .defaultShortcut = Qt::Key_1,
             // 顺序和 ArrowAnnotation::Variant 一致。
-            .variants = {{tr("等宽箭头"), QStringLiteral(":/icons/arrow.svg")},
-                         {tr("渐细箭头"), QStringLiteral(":/icons/arrow-tapered.svg")}},
+            .variants = {{QT_TR_NOOP("tool.arrow.even"), QStringLiteral(":/icons/arrow.svg")},
+                         {QT_TR_NOOP("tool.arrow.tapered"), QStringLiteral(":/icons/arrow-tapered.svg")}},
             .defaultStyle = {ui::kPrimaryColor, kDefaultWidth, ArrowAnnotation::Uniform},
         },
         {
             .tool = Tool::Line,
-            .name = tr("直线"),
+            .nameKey = QT_TR_NOOP("tool.line"),
             .icon = QStringLiteral(":/icons/line.svg"),
             .settingsKey = QStringLiteral("line"),
             .defaultShortcut = Qt::Key_2,
             // 顺序和 LineAnnotation::Variant 一致。
-            .variants = {{tr("直线"), QStringLiteral(":/icons/line.svg")},
-                         {tr("波浪线"), QStringLiteral(":/icons/line-wavy.svg")}},
+            .variants = {{QT_TR_NOOP("tool.line.straight"), QStringLiteral(":/icons/line.svg")},
+                         {QT_TR_NOOP("tool.line.wavy"), QStringLiteral(":/icons/line-wavy.svg")}},
             .defaultStyle = {ui::kPrimaryColor, kDefaultWidth, LineAnnotation::Straight},
         },
         {
             .tool = Tool::Rectangle,
-            .name = tr("矩形"),
+            .nameKey = QT_TR_NOOP("tool.rectangle"),
             .icon = QStringLiteral(":/icons/rectangle.svg"),
             .settingsKey = QStringLiteral("rectangle"),
             .defaultShortcut = Qt::Key_3,
             // 顺序和 ShapeAnnotation::Variant 一致。
-            .variants = {{tr("空心矩形"), QStringLiteral(":/icons/rectangle.svg")},
-                         {tr("实心矩形"), QStringLiteral(":/icons/rectangle-filled.svg"), false}},
+            .variants = {{QT_TR_NOOP("tool.rectangle.outlined"), QStringLiteral(":/icons/rectangle.svg")},
+                         {QT_TR_NOOP("tool.rectangle.filled"), QStringLiteral(":/icons/rectangle-filled.svg"), false}},
             .defaultStyle = {ui::kPrimaryColor, kDefaultWidth, ShapeAnnotation::Outlined},
             .isShape = true,
             .hasCornerRadius = true,
         },
         {
             .tool = Tool::Ellipse,
-            .name = tr("圆形"),
+            .nameKey = QT_TR_NOOP("tool.ellipse"),
             .icon = QStringLiteral(":/icons/ellipse.svg"),
             .settingsKey = QStringLiteral("ellipse"),
             .defaultShortcut = Qt::Key_4,
             // 顺序和 ShapeAnnotation::Variant 一致。
-            .variants = {{tr("空心圆形"), QStringLiteral(":/icons/ellipse.svg")},
-                         {tr("实心圆形"), QStringLiteral(":/icons/ellipse-filled.svg"), false}},
+            .variants = {{QT_TR_NOOP("tool.ellipse.outlined"), QStringLiteral(":/icons/ellipse.svg")},
+                         {QT_TR_NOOP("tool.ellipse.filled"), QStringLiteral(":/icons/ellipse-filled.svg"), false}},
             .defaultStyle = {ui::kPrimaryColor, kDefaultWidth, ShapeAnnotation::Outlined},
             .isShape = true,
         },
         {
             .tool = Tool::Spotlight,
-            .name = tr("聚光灯"),
+            .nameKey = QT_TR_NOOP("tool.spotlight"),
             .icon = QStringLiteral(":/icons/spotlight.svg"),
             .settingsKey = QStringLiteral("spotlight"),
             .defaultShortcut = Qt::Key_5,
             // 顺序和 SpotlightAnnotation::Variant 一致。
-            .variants = {{tr("矩形聚光灯"), QStringLiteral(":/icons/rectangle.svg"), false},
-                         {tr("圆形聚光灯"), QStringLiteral(":/icons/ellipse.svg"), false}},
+            .variants = {{QT_TR_NOOP("tool.spotlight.rectangle"), QStringLiteral(":/icons/rectangle.svg"), false},
+                         {QT_TR_NOOP("tool.spotlight.ellipse"), QStringLiteral(":/icons/ellipse.svg"), false}},
             // 颜色和粗细用不到。
             .defaultStyle = {ui::kPrimaryColor, kDefaultWidth, SpotlightAnnotation::Rectangle},
             .isShape = true,
@@ -100,45 +107,45 @@ const QList<ToolSpec> &toolSpecs()
         },
         {
             .tool = Tool::Text,
-            .name = tr("文字"),
+            .nameKey = QT_TR_NOOP("tool.text"),
             .icon = QStringLiteral(":/icons/text.svg"),
             .settingsKey = QStringLiteral("text"),
             .defaultShortcut = Qt::Key_6,
             // 顺序和 TextAnnotation::Variant 一致。
-            .variants = {{tr("描边文字"), QStringLiteral(":/icons/text-outlined.svg"), true, true},
-                         {tr("无描边文字"), QStringLiteral(":/icons/text-plain.svg")}},
+            .variants = {{QT_TR_NOOP("tool.text.outlined"), QStringLiteral(":/icons/text-outlined.svg"), true, true},
+                         {QT_TR_NOOP("tool.text.plain"), QStringLiteral(":/icons/text-plain.svg")}},
             .defaultStyle = {ui::kPrimaryColor, kDefaultFontSize, TextAnnotation::WithOutline},
         },
         {
             .tool = Tool::Number,
-            .name = tr("序号"),
+            .nameKey = QT_TR_NOOP("tool.number"),
             .icon = QStringLiteral(":/icons/number-outlined.svg"),
             .settingsKey = QStringLiteral("number"),
             .defaultShortcut = Qt::Key_7,
             // 顺序和 NumberAnnotation::Variant 一致。
-            .variants = {{tr("实心圆形"), QStringLiteral(":/icons/number-filled.svg")},
-                         {tr("双圈圆形"), QStringLiteral(":/icons/number-ringed.svg")},
-                         {tr("空心圆形"), QStringLiteral(":/icons/number-outlined.svg")},
-                         {tr("只有数字"), QStringLiteral(":/icons/number-plain.svg")},
-                         {tr("实心方形"), QStringLiteral(":/icons/number-square.svg")}},
+            .variants = {{QT_TR_NOOP("tool.number.filled"), QStringLiteral(":/icons/number-filled.svg")},
+                         {QT_TR_NOOP("tool.number.ringed"), QStringLiteral(":/icons/number-ringed.svg")},
+                         {QT_TR_NOOP("tool.number.outlined"), QStringLiteral(":/icons/number-outlined.svg")},
+                         {QT_TR_NOOP("tool.number.plain"), QStringLiteral(":/icons/number-plain.svg")},
+                         {QT_TR_NOOP("tool.number.square"), QStringLiteral(":/icons/number-square.svg")}},
             .defaultStyle = {ui::kPrimaryColor, kDefaultNumberSize, NumberAnnotation::Filled},
         },
         {
             .tool = Tool::Pen,
-            .name = tr("画笔"),
+            .nameKey = QT_TR_NOOP("tool.pen"),
             .icon = QStringLiteral(":/icons/pen.svg"),
             .settingsKey = QStringLiteral("pen"),
             .defaultShortcut = Qt::Key_0,
-            .variants = {{tr("画笔"), QStringLiteral(":/icons/pen.svg")}},
+            .variants = {{QT_TR_NOOP("tool.pen.solid"), QStringLiteral(":/icons/pen.svg")}},
             .defaultStyle = {ui::kPrimaryColor, kDefaultWidth},
         },
         {
             .tool = Tool::Highlighter,
-            .name = tr("荧光笔"),
+            .nameKey = QT_TR_NOOP("tool.highlighter"),
             .icon = QStringLiteral(":/icons/highlighter.svg"),
             .settingsKey = QStringLiteral("highlighter"),
             .defaultShortcut = Qt::Key_8,
-            .variants = {{tr("荧光笔"), QStringLiteral(":/icons/highlighter.svg")}},
+            .variants = {{QT_TR_NOOP("tool.highlighter.solid"), QStringLiteral(":/icons/highlighter.svg")}},
             .defaultStyle = {ui::kHighlighterColor, kDefaultHighlighterWidth, LineAnnotation::Straight},
             // 系统指针不能和画面正片叠底，用半透明代替：看得清下面的文字，也认得出颜色。
             .cursorDotOpacity = 0.5,
@@ -147,15 +154,14 @@ const QList<ToolSpec> &toolSpecs()
         },
         {
             .tool = Tool::Mosaic,
-            .name = tr("马赛克"),
+            .nameKey = QT_TR_NOOP("tool.mosaic"),
             .icon = QStringLiteral(":/icons/mosaic.svg"),
             .settingsKey = QStringLiteral("mosaic"),
             .defaultShortcut = Qt::Key_9,
             // 顺序和 MosaicTextures::Variant 一致。
-            .variants = {{tr("像素马赛克"), QStringLiteral(":/icons/mosaic.svg"), false},
-                         {tr("噪点色块：完全盖住原来的内容"), QStringLiteral(":/icons/noise.svg"), false},
-                         {tr("条形码：完全盖住原来的内容，背景和周围接上"), QStringLiteral(":/icons/barcode.svg"),
-                          false}},
+            .variants = {{QT_TR_NOOP("tool.mosaic.pixels"), QStringLiteral(":/icons/mosaic.svg"), false},
+                         {QT_TR_NOOP("tool.mosaic.noise"), QStringLiteral(":/icons/noise.svg"), false},
+                         {QT_TR_NOOP("tool.mosaic.barcode"), QStringLiteral(":/icons/barcode.svg"), false}},
             .defaultStyle = {ui::kBlue, 28, annotation::MosaicTextures::Pixels},
             .isShape = true,
             .hasCornerRadius = true,

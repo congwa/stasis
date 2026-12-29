@@ -210,27 +210,27 @@ private:
 };
 
 ToolbarPage::ToolbarPage()
-    : m_restoreButton(new QPushButton(tr("恢复默认"), this))
+    : m_restoreButton(new QPushButton(tr("settings.restoreDefaults"), this))
     , m_dragged(new QLabel(this))
 {
     m_restoreButton->setObjectName("restoreToolbar");
     connect(m_restoreButton, &QPushButton::clicked, this, [this] { changeItems(defaultToolbar()); });
-    createHeader(this, tr("工具栏"), m_restoreButton, tr("选好截图区域后出现的工具栏，改了以后下次截图生效。"));
+    createHeader(this, tr("settings.toolbar.title"), m_restoreButton, tr("settings.toolbar.hint"));
     auto *content = new ScrollingContent;
     layout()->addWidget(content);
 
     m_toolbar = new Area(QStringLiteral("toolbarButtons"), content->widget());
     m_problem = createProblem(content->widget());
-    m_problem->setText(tr("“复制”和“退出截图”要留在工具栏里"));
+    m_problem->setText(tr("settings.toolbar.required"));
     m_available = new Area(QStringLiteral("availableButtons"), content->widget());
     QVBoxLayout *layout = content->contentLayout();
-    layout->addWidget(createHeading(tr("工具栏上的按钮"), 1, content->widget()));
-    layout->addWidget(createDetail(tr("拖动换位置，点一下移除。移除以后，快捷键仍然可用。"), content->widget()));
+    layout->addWidget(createHeading(tr("settings.toolbar.shown"), 1, content->widget()));
+    layout->addWidget(createDetail(tr("settings.toolbar.shown.hint"), content->widget()));
     layout->addWidget(m_toolbar);
     layout->addWidget(m_problem);
     layout->addSpacing(kGroupSpacing);
-    layout->addWidget(createHeading(tr("可以添加的按钮"), 1, content->widget()));
-    layout->addWidget(createDetail(tr("点一下加到最后，或者拖到上面想放的位置。"), content->widget()));
+    layout->addWidget(createHeading(tr("settings.toolbar.available"), 1, content->widget()));
+    layout->addWidget(createDetail(tr("settings.toolbar.available.hint"), content->widget()));
     layout->addWidget(m_available);
     layout->addStretch();
 
@@ -253,7 +253,7 @@ void ToolbarPage::showItems(const QStringList &items)
     m_restoreButton->setEnabled(items != defaultToolbar());
     m_problem->hide();
 
-    const ToolbarButton separator{.id = kToolbarSeparator, .name = tr("分隔线"), .icon = {}};
+    const ToolbarButton separator{.id = kToolbarSeparator, .name = tr("settings.toolbar.separator"), .icon = {}};
     // 分隔线可以加很多条，所以一直在下面。
     QList<Cell *> available{createCell(separator, {})};
     QList<Cell *> shown(items.size());

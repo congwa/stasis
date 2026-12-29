@@ -42,7 +42,7 @@ QString setLoginItem(bool on)
     settings.sync();
     return settings.status() == QSettings::NoError
         ? QString()
-        : QCoreApplication::translate("stasis::platform", "没能写入注册表，可能被安全软件拦住了。");
+        : QCoreApplication::translate("stasis::platform", "launchAtLogin.registryFailed");
 }
 
 void openLoginItemSettings()

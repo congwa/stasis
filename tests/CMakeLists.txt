@@ -1,6 +1,7 @@
 # 代码约定和覆盖检查用到 Xcode 的工具，检查的是同一份代码，只在 macOS 上运行。
 if(APPLE)
     add_test(NAME lint COMMAND "${CMAKE_SOURCE_DIR}/scripts/lint.py")
+    add_test(NAME bundle COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/bundle.py" "$<TARGET_BUNDLE_DIR:Stasis>")
 endif()
 
 # support/Fakes.h 用 Qt 内部的接口代替系统的浅色和深色外观。
@@ -15,7 +16,10 @@ set(source_list "${CMAKE_CURRENT_BINARY_DIR}/sources.txt")
 file(CONFIGURE OUTPUT "${source_list}" CONTENT "${test_sources};${support_sources}" @ONLY)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source_list}")
 # 平台接口由 support/Fakes.cpp 实现，头文件里的信号仍然要由 moc 生成。
-qt_add_executable(StasisE2E ${test_sources} ${support_sources} "${CMAKE_SOURCE_DIR}/src/platform/GlobalHotkey.h")
+qt_add_executable(StasisE2E ${test_sources} ${support_sources} "${CMAKE_SOURCE_DIR}/src/platform/GlobalHotkey.h"
+    "${CMAKE_SOURCE_DIR}/src/app/Application.cpp" "${CMAKE_SOURCE_DIR}/src/app/Application.h")
+# 只翻译了一部分的语言，和 translations/ 里的放在一起。
+qt_add_resources(StasisE2E test_translations PREFIX / BASE support FILES support/translations/zh-SG.json)
 target_include_directories(StasisE2E PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 # 每个测试类都引用它，里面的 Qt 头文件只解析一次。
 target_precompile_headers(StasisE2E PRIVATE support/Fixture.h)

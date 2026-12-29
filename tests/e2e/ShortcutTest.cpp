@@ -226,7 +226,7 @@ void ShortcutTest::shortcutCanBeChanged()
     openSettings();
     // 列出工具栏里的全部工具，显示现在的快捷键。
     for (const ToolSpec &spec : toolSpecs())
-        QCOMPARE(shownShortcut(spec.name), spec.defaultShortcut.toString(QKeySequence::NativeText));
+        QCOMPARE(shownShortcut(spec.name()), spec.defaultShortcut.toString(QKeySequence::NativeText));
     QCOMPARE(shownShortcut("长截图"), "L");
     QCOMPARE(shownShortcut("保存"), nativeKeys("Cmd+S"));
 

@@ -182,7 +182,7 @@ void StyleTest::propertyBarIsEvenlyPadded()
     for (const ToolSpec &spec : toolSpecs()) {
         QVERIFY(openTool(spec));
         const auto [left, right] = visiblePadding(propertyBar());
-        const QByteArray actual = QStringLiteral("%1：左 %2，右 %3").arg(spec.name).arg(left).arg(right).toUtf8();
+        const QByteArray actual = QStringLiteral("%1：左 %2，右 %3").arg(spec.name()).arg(left).arg(right).toUtf8();
         // 滑杆两端画到哪里各种系统样式不同，可以差 1 像素。
         QVERIFY2(std::abs(right - 12) <= 1, actual);
         // 有样式按钮时，左边是按钮的底色，离边缘近一些。
@@ -567,7 +567,7 @@ void StyleTest::drawingCursorShowsWidthAndColor()
         const int width = spec.defaultStyle.width;
         QVERIFY(openTool(spec));
         QTest::mouseMove(m_overlay, blank);
-        QVERIFY2(showsDot(spec, width, color), qPrintable(spec.name));
+        QVERIFY2(showsDot(spec, width, color), qPrintable(spec.name()));
         // 系统按图片的色彩空间显示指针，要和截图画面一致，否则颜色会有偏差。
         QCOMPARE(m_overlay->cursor().pixmap().toImage().colorSpace(), QColorSpace(QColorSpace::DisplayP3));
 
@@ -577,19 +577,19 @@ void StyleTest::drawingCursorShowsWidthAndColor()
         for (int quarter = 0; quarter < 4; ++quarter) {
             const QRect right(dotEdge, -3, 12 * kScale, 6);
             const QRect strip = QTransform().rotate(90 * quarter).mapRect(right).translated(blank * kScale);
-            QVERIFY2(after.copy(strip) != withoutCursor.copy(strip), qPrintable(spec.name));
+            QVERIFY2(after.copy(strip) != withoutCursor.copy(strip), qPrintable(spec.name()));
         }
 
         // 鼠标停着不动时滚动滚轮，圆点跟着变。
         scroll(3);
-        QVERIFY2(showsDot(spec, width + 3, color), qPrintable(spec.name));
+        QVERIFY2(showsDot(spec, width + 3, color), qPrintable(spec.name()));
 
         // 在二级菜单里改了样式，鼠标回到截图上时已经是新的。
         QTest::mouseClick(colorButtons()[2], Qt::LeftButton);
         propertyBar()->findChild<QSlider *>()->setValue(annotation::kMaxWidth);
         QTest::mouseMove(m_overlay, blank);
         const QColor green(0x00, 0xb4, 0x2a);
-        QVERIFY2(showsDot(spec, annotation::kMaxWidth, green), qPrintable(spec.name));
+        QVERIFY2(showsDot(spec, annotation::kMaxWidth, green), qPrintable(spec.name()));
 
         // 正在画的时候只有四条短线跟着鼠标，中间没有圆点，按住 Shift、线条不经过鼠标时也一样。
         const QPoint end = blank + QPoint(150, 40);
@@ -603,9 +603,9 @@ void StyleTest::drawingCursorShowsWidthAndColor()
             const QRect above((end - QPoint(2, 16)) * kScale, QSize(4, 8) * kScale);
             return with.copy(dot) == without.copy(dot) && with.copy(above) != without.copy(above);
         };
-        QVERIFY2(showsOnlyLines(), qPrintable(spec.name));
+        QVERIFY2(showsOnlyLines(), qPrintable(spec.name()));
         QTest::keyPress(m_overlay, Qt::Key_Shift);
-        QVERIFY2(showsOnlyLines(), qPrintable(spec.name));
+        QVERIFY2(showsOnlyLines(), qPrintable(spec.name()));
         QTest::keyRelease(m_overlay, Qt::Key_Shift);
         QTest::mouseRelease(m_overlay, Qt::LeftButton, {}, end);
         QTest::keyClick(m_overlay, Qt::Key_Backspace);

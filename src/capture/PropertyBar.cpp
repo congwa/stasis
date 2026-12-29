@@ -91,7 +91,7 @@ public:
     OutlineMenu(ToolState *tools, const QColorTransform &toDisplay, QWidget *parent)
         : QWidget(parent)
         , m_width(new Slider(annotation::kMinOutlineWidth, annotation::kMaxOutlineWidth,
-                             PropertyBar::tr("描边粗细（像素）"), this))
+                             PropertyBar::tr("options.outline.width"), this))
         , m_widthLabel(createValueLabel(annotation::kMaxOutlineWidth, this))
         , m_color(new ui::ColorControl(toDisplay, this))
     {
@@ -103,7 +103,7 @@ public:
         auto *layout = new QHBoxLayout(this);
         layout->setContentsMargins(kSidePadding, kPadding, kSidePadding - kSwatchPadding, kPadding);
         layout->setSpacing(4);
-        layout->addWidget(new QLabel(PropertyBar::tr("描边"), this));
+        layout->addWidget(new QLabel(PropertyBar::tr("options.outline"), this));
         layout->addWidget(m_width);
         layout->addWidget(m_widthLabel);
         layout->addWidget(ui::createPanelSeparator(this));
@@ -194,14 +194,11 @@ PropertyBar::PropertyBar(ToolState *tools, const QColorTransform &toDisplay, QWi
     , m_colorSeparator(ui::createPanelSeparator(this))
     , m_color(new ui::ColorControl(toDisplay, this))
     , m_blockGroup(new QWidget(this))
-    , m_blockSize(new Slider(annotation::kMinBlockSize, annotation::kMaxBlockSize,
-                             tr("色块越大越看不清。像素马赛克有可能被还原，密码、证件号请用“噪点色块”或“条形码”"),
+    , m_blockSize(new Slider(annotation::kMinBlockSize, annotation::kMaxBlockSize, tr("options.mosaic.blockSize.hint"),
                              m_blockGroup))
     , m_blockLabel(createValueLabel(annotation::kMaxBlockSize, m_blockGroup))
     , m_dimmingGroup(new QWidget(this))
-    , m_dimming(new Slider(0, annotation::kMaxDimming,
-                           tr("聚光灯以外有多暗，0 是不变暗，100 是全黑。在画面上滚动也能调，方向键可以微调"),
-                           m_dimmingGroup))
+    , m_dimming(new Slider(0, annotation::kMaxDimming, tr("options.dimming.hint"), m_dimmingGroup))
     , m_dimmingLabel(createValueLabel(annotation::kMaxDimming, m_dimmingGroup))
 {
     ui::applyPanelStyle(this);
@@ -221,18 +218,17 @@ PropertyBar::PropertyBar(ToolState *tools, const QColorTransform &toDisplay, QWi
         m_modeButtons->addButton(button, id);
         modes->addWidget(button);
     };
-    addMode(0, QStringLiteral("rectangle"), QStringLiteral(":/icons/rectangle-filled.svg"), tr("用矩形打码"));
-    addMode(1, QStringLiteral("brush"), QStringLiteral(":/icons/brush.svg"),
-            tr("用画笔打码。滚轮调粗细，画完不能修改，只能撤销。条形码只能用矩形"));
+    addMode(0, QStringLiteral("rectangle"), QStringLiteral(":/icons/rectangle-filled.svg"),
+            tr("options.mosaic.rectangle"));
+    addMode(1, QStringLiteral("brush"), QStringLiteral(":/icons/brush.svg"), tr("options.mosaic.brush"));
     m_smartMosaic->setObjectName(QStringLiteral("smartMosaic"));
     m_smartMosaic->setIcon(ui::createIcon(QStringLiteral(":/icons/smart-mosaic.svg")));
-    m_smartMosaic->setToolTip(tr("智能打码：自动盖住手机号、邮箱、证件号、银行卡号、地址、密码和二维码。"
-                                 "可能有遗漏，发出去之前检查一下"));
+    m_smartMosaic->setToolTip(tr("options.mosaic.smart"));
     m_smartMosaicStatus->setObjectName(QStringLiteral("smartMosaicStatus"));
     modes->addWidget(m_smartMosaic);
     modes->addWidget(m_smartMosaicStatus);
 
-    m_font->setToolTip(tr("字体"));
+    m_font->setToolTip(tr("options.font"));
     createNumberGroup();
 
     m_blockSize->setObjectName(QStringLiteral("blockSize"));
@@ -240,13 +236,13 @@ PropertyBar::PropertyBar(ToolState *tools, const QColorTransform &toDisplay, QWi
     blocks->setContentsMargins(0, 0, kSwatchPadding, 0);
     blocks->setSpacing(4);
     blocks->addWidget(ui::createPanelSeparator(m_blockGroup));
-    blocks->addWidget(new QLabel(tr("块大小"), m_blockGroup));
+    blocks->addWidget(new QLabel(tr("options.mosaic.blockSize"), m_blockGroup));
     blocks->addWidget(m_blockSize);
     blocks->addWidget(m_blockLabel);
 
-    auto *radiusLabel = new QLabel(tr("圆角"), m_cornerRadiusGroup);
+    auto *radiusLabel = new QLabel(tr("options.cornerRadius"), m_cornerRadiusGroup);
     m_cornerRadius->setObjectName(QStringLiteral("cornerRadius"));
-    m_cornerRadius->setToolTip(tr("圆角大小。也可以选中矩形，拖动四角内侧的圆点"));
+    m_cornerRadius->setToolTip(tr("options.cornerRadius.hint"));
     auto *radiusLayout = new QHBoxLayout(m_cornerRadiusGroup);
     radiusLayout->setContentsMargins(0, 0, 0, 0);
     radiusLayout->setSpacing(4);
@@ -258,7 +254,7 @@ PropertyBar::PropertyBar(ToolState *tools, const QColorTransform &toDisplay, QWi
     // 数值靠着菜单的右边，没有色块那样自带的空白，在这里补上。
     dimmingLayout->setContentsMargins(0, 0, kSwatchPadding, 0);
     dimmingLayout->setSpacing(4);
-    dimmingLayout->addWidget(new QLabel(tr("暗度"), m_dimmingGroup));
+    dimmingLayout->addWidget(new QLabel(tr("options.dimming"), m_dimmingGroup));
     dimmingLayout->addWidget(m_dimming);
     dimmingLayout->addWidget(m_dimmingLabel);
 
@@ -305,7 +301,7 @@ void PropertyBar::createNumberGroup()
     auto *menu = new QMenu(m_numbering);
     connect(menu, &QMenu::aboutToShow, menu, [menu] { platform::preparePopupWindow(menu); });
     m_numbering->setObjectName(QStringLiteral("numbering"));
-    m_numbering->setToolTip(tr("换成罗马数字、字母或汉字"));
+    m_numbering->setToolTip(tr("options.numbering"));
     m_numbering->setMenu(menu);
     m_numbering->setPopupMode(QToolButton::InstantPopup);
     // 箭头在文字右边。
@@ -325,14 +321,14 @@ void PropertyBar::createNumberGroup()
     m_numbering->setFixedWidth(width);
 
     m_nextNumber->setObjectName(QStringLiteral("nextNumber"));
-    m_nextNumber->setToolTip(tr("下一个序号从几开始，之后每次加 1。下次截图又从 1 开始"));
+    m_nextNumber->setToolTip(tr("options.nextNumber.hint"));
     m_nextNumber->setValue(m_tools->nextNumber());
 
     auto *layout = new QHBoxLayout(m_numberGroup);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(4);
     layout->addWidget(m_numbering);
-    layout->addWidget(new QLabel(tr("下一个"), m_numberGroup));
+    layout->addWidget(new QLabel(tr("options.nextNumber"), m_numberGroup));
     layout->addWidget(m_nextNumber);
     layout->addWidget(ui::createPanelSeparator(m_numberGroup));
 }
@@ -356,7 +352,7 @@ void PropertyBar::rebuildVariants()
         if (variants[i].hasOutline)
             button->installEventFilter(this);
         else
-            button->setToolTip(variants[i].name);
+            button->setToolTip(variants[i].name());
         button->setCheckable(true);
         m_variantButtons->addButton(button, int(i));
         m_variantLayout->addWidget(button);
@@ -392,7 +388,7 @@ void PropertyBar::syncWithStyle()
     m_numberGroup->setVisible(number);
     m_numbering->setText(numberingName(annotation::Numbering(style.numbering)));
     m_widthName->setVisible(brush || text || number);
-    m_widthName->setText(brush ? tr("粗细") : tr("字号"));
+    m_widthName->setText(brush ? tr("options.width") : tr("options.fontSize"));
     const bool hasWidth = brush || std::ranges::any_of(spec.variants, &ToolVariant::hasWidth);
     m_width->setVisible(hasWidth);
     m_widthLabel->setVisible(hasWidth);
@@ -404,8 +400,7 @@ void PropertyBar::syncWithStyle()
     m_blockSize->setValue(style.blockSize);
     m_blockLabel->setNum(style.blockSize);
     const QSignalBlocker blocker(m_width);
-    m_width->setToolTip(text || number ? tr("字号。在画面上滚动也能调")
-                                       : tr("粗细。在画面上滚动也能调，方向键可以微调"));
+    m_width->setToolTip(text || number ? tr("options.fontSize.hint") : tr("options.width.hint"));
     m_width->setRange(m_tools->minWidth(), m_tools->maxWidth());
     m_width->setValue(style.width);
     m_widthLabel->setNum(style.width);

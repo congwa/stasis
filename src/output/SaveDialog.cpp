@@ -33,9 +33,7 @@ QString askSavePath(const QString &title, const QString &fileName, const QString
 
 void showSaveError(const QString &title, const QString &path)
 {
-    ui::showWarning(
-        title,
-        tr("没能写入 %1，可能是没有权限，或者磁盘满了。请换一个文件夹再试。").arg(QDir::toNativeSeparators(path)));
+    ui::showWarning(title, tr("save.failed.detail").arg(QDir::toNativeSeparators(path)));
 }
 
 } // namespace stasis::output

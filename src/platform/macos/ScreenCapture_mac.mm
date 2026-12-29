@@ -134,8 +134,7 @@ void queryFilters(void (^done)(Filters *filters, NSError *error))
 
 QString captureProblem(NSError *error)
 {
-    return tr("没能截到屏幕画面，请再截一次。系统给出的原因：%1")
-        .arg(QString::fromNSString(error.localizedDescription));
+    return tr("screen.failed.reason").arg(QString::fromNSString(error.localizedDescription));
 }
 
 // 把 cgImage 画满 image，颜色转换到 colorSpace。
@@ -219,7 +218,7 @@ void captureDisplays(Filters *filters, Jobs jobs, Done done)
     for (CaptureJob &job : *jobs) {
         SCContentFilter *filter = filters[@(job.displayId)];
         if (!filter) {
-            job.error = tr("有一块屏幕找不到了，可能刚断开连接。请再截一次。");
+            job.error = tr("screen.disconnected");
             continue;
         }
 
@@ -240,7 +239,7 @@ void captureDisplays(Filters *filters, Jobs jobs, Done done)
                                       if (image) {
                                           target->image = toQImage(image, target->colorSpace, target->geometry);
                                           if (target->image.isNull())
-                                              target->error = tr("没能读出屏幕画面，请再截一次。");
+                                              target->error = tr("screen.unreadable");
                                       } else {
                                           target->error = captureProblem(error);
                                       }
@@ -416,7 +415,7 @@ std::unique_ptr<ScreenStream> startScreenStream(const QRect &area, std::function
         });
     };
     receiver.errorHandler = ^(NSString *reason) {
-        const QString text = tr("截取中断了，已经拼好的部分还能保存。原因：%1").arg(QString::fromNSString(reason));
+        const QString text = tr("screen.interrupted").arg(QString::fromNSString(reason));
         dispatch_async(dispatch_get_main_queue(), ^{
             if (StasisStreamReceiver *current = weakReceiver; current && !current.stopped)
                 onError(text);
@@ -437,7 +436,7 @@ std::unique_ptr<ScreenStream> startScreenStream(const QRect &area, std::function
                                          if (SCContentFilter *filter = displayFilter(content, displayId, false))
                                              startStream(receiver, filter, source);
                                          else
-                                             receiver.errorHandler(tr("这块屏幕找不到了").toNSString());
+                                             receiver.errorHandler(tr("screen.missing").toNSString());
                                      });
                                  }];
     return std::make_unique<DisplayStream>(receiver);

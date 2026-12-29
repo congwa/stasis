@@ -70,6 +70,9 @@ private:
 
     PinnedImage(const QImage &image, const QPoint &topLeft, const QRect &screen, ToolState *tools);
 
+    // 用现在的状态和语言填右键菜单。
+    void fillMenu();
+
     // pos 从图片的左上角算起。
     Qt::Edges edgesAt(const QPoint &pos) const;
     // 图片原来的大小，单位是逻辑像素。拉伸过时是拉伸以后的。

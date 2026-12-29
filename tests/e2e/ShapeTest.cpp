@@ -747,7 +747,7 @@ void ShapeTest::sliderIsFilledWithAccentColor()
                 const QColor filled = slider->grab().toImage().pixelColor(10, slider->height() / 2);
                 const bool isAccent = sameColor(filled, slider->palette().color(QPalette::Accent));
                 QVERIFY2(isAccent == slider->isEnabled(),
-                         qPrintable(spec.name + spec.variants[i].name + "：" + filled.name()));
+                         qPrintable(spec.name() + spec.variants[i].name() + "：" + filled.name()));
             }
         }
     }

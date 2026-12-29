@@ -446,7 +446,7 @@ qint64 toSamples(qint64 time)
             });
         };
         if (!self->_clock.isStarted()) {
-            report(tr("没有录到画面，请再录一次。"));
+            report(tr("recording.failed.nothing"));
             return;
         }
         const qint64 end = self->_last + kNanoseconds / self->_options.framesPerSecond;
@@ -523,7 +523,7 @@ std::unique_ptr<ScreenRecording> startScreenRecording(const RecordingOptions &op
                                          else
                                              [weakRecorder stopWithReason:error
                                                                ? QString::fromNSString(error.localizedDescription)
-                                                               : tr("这块屏幕找不到了")];
+                                                               : tr("screen.missing")];
                                      });
                                  }];
     return std::make_unique<DisplayRecording>(recorder);

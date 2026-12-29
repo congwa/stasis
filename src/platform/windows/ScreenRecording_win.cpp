@@ -206,7 +206,7 @@ public:
             if (event != WAIT_OBJECT_0 + 1 && m_lastFrame >= 0)
                 continue;
             if (capture.isClosed())
-                throw winrt::hresult_error(E_FAIL, winrt::hstring(tr("这块屏幕找不到了").toStdWString()));
+                throw winrt::hresult_error(E_FAIL, winrt::hstring(tr("screen.missing").toStdWString()));
             // 在该送出画面的时刻暂停和继续，前后两帧的间隔才和平时一样。
             if (m_state->isPaused) {
                 if (m_clock.isRunning())
@@ -230,7 +230,7 @@ public:
     QString finish()
     {
         if (m_lastFrame < 0)
-            return tr("没有录到画面，请再录一次。");
+            return tr("recording.failed.nothing");
         writeSoundUntil(timeOf(m_lastFrame + 1));
         if (m_writer)
             m_writer->finish();

@@ -15,6 +15,7 @@
 #include "settings/SettingsWindow.h"
 #include "ui/Alerts.h"
 #include "ui/Appearance.h"
+#include "ui/Language.h"
 #include "ui/ShortcutField.h"
 #include "update/Updater.h"
 
@@ -33,10 +34,10 @@ Application::Application(QObject *parent)
     , m_globalShortcuts(new GlobalShortcuts(this))
     , m_updater(new update::Updater(this))
 {
+    ui::applySavedLanguage();
     ui::applySavedColorScheme();
-    const platform::GlobalHotkey *captureHotkey = m_globalShortcuts->hotkey(captureCommand());
     const auto startRegion = [this] { startCapture(&CaptureSession::start); };
-    connect(captureHotkey, &platform::GlobalHotkey::activated, this, startRegion);
+    connect(m_globalShortcuts->hotkey(captureCommand()), &platform::GlobalHotkey::activated, this, startRegion);
     connect(m_globalShortcuts->hotkey(fullScreenCommand()), &platform::GlobalHotkey::activated, this,
             [this] { startCapture(&CaptureSession::startFullScreen); });
     connect(m_globalShortcuts->hotkey(pinCopiedCommand()), &platform::GlobalHotkey::activated, this,
@@ -49,41 +50,7 @@ Application::Application(QObject *parent)
             connect(collage::collageWindow(), &QObject::destroyed, this, &Application::restart);
     });
 
-    QAction *captureAction = m_menu.addAction(captureCommand().name, this, startRegion);
-    connect(&m_menu, &QMenu::aboutToShow, captureAction, [captureAction, captureHotkey] {
-        const QString shortcut = ui::shortcutText(captureHotkey->shortcut());
-#ifdef Q_OS_WIN
-        // 菜单按快捷键自己写的文字里，Windows 徽标键是 Meta。制表符后面的文字显示在快捷键的位置。
-        captureAction->setText(captureCommand().name + u'\t' + shortcut);
-#else
-        // macOS 的菜单只会用符号显示快捷键，所以写在名称后面。
-        captureAction->setText(shortcut.isEmpty() ? captureCommand().name
-                                                  : tr("%1（%2）").arg(captureCommand().name, shortcut));
-#endif
-    });
-    m_menu.addAction(tr("图片拼接…"), qApp, [] { collage::showCollage(); });
-    m_menu.addSeparator();
-    // 有新版本时才显示。
-    QAction *updateAction = m_menu.addAction({}, this, [this] {
-        openSettings();
-        m_settings->showUpdates();
-    });
-    connect(&m_menu, &QMenu::aboutToShow, updateAction, [this, updateAction] {
-        updateAction->setText(tr("更新到 %1…").arg(m_updater->newVersion()));
-        updateAction->setVisible(!m_updater->newVersion().isEmpty());
-    });
-    m_menu.addAction(tr("设置…"), this, &Application::openSettings);
-    // 已经有权限时不显示。
-    QAction *elementAccessAction =
-        m_menu.addAction(tr("允许识别窗口里的按钮和图片…"), qApp, [] { platform::requestElementAccess(); });
-    connect(&m_menu, &QMenu::aboutToShow, elementAccessAction,
-            [elementAccessAction] { elementAccessAction->setVisible(!platform::hasElementAccess()); });
-    m_menu.addSeparator();
-    m_menu.addAction(tr("重启 Stasis"), this, [this] {
-        if (collage::closeCollage())
-            restart();
-    });
-    m_menu.addAction(tr("退出 Stasis"), qApp, &QApplication::quit);
+    createMenu();
     qApp->installEventFilter(this);
 
     showRecording(RecordingState::Stopped);
@@ -100,7 +67,7 @@ Application::Application(QObject *parent)
     QStringList problems;
     for (const Command &command : m_globalShortcuts->registerAll()) {
         problems.append(
-            tr("“%1”的快捷键 %2").arg(command.name, ui::shortcutText(Shortcuts::shared()->shortcut(command))));
+            QStringLiteral("%1  %2").arg(command.name, ui::shortcutText(Shortcuts::shared()->shortcut(command))));
     }
     // 事件循环开始以后再提示，提示框开着时才能退出和重启。
     if (!problems.isEmpty())
@@ -113,8 +80,52 @@ Application::~Application()
     delete m_settings;
 }
 
-bool Application::eventFilter(QObject *, QEvent *event)
+void Application::createMenu()
 {
+    m_menu.clear();
+    const platform::GlobalHotkey *captureHotkey = m_globalShortcuts->hotkey(captureCommand());
+    QAction *captureAction =
+        m_menu.addAction(captureCommand().name, this, [this] { startCapture(&CaptureSession::start); });
+    connect(&m_menu, &QMenu::aboutToShow, captureAction, [captureAction, captureHotkey] {
+        const QString shortcut = ui::shortcutText(captureHotkey->shortcut());
+#ifdef Q_OS_WIN
+        // 菜单按快捷键自己写的文字里，Windows 徽标键是 Meta。制表符后面的文字显示在快捷键的位置。
+        captureAction->setText(captureCommand().name + u'\t' + shortcut);
+#else
+        // macOS 的菜单只会用符号显示快捷键，所以写在名称后面。
+        captureAction->setText(shortcut.isEmpty() ? captureCommand().name
+                                                  : tr("menu.captureWithShortcut").arg(shortcut));
+#endif
+    });
+    m_menu.addAction(tr("menu.collage"), qApp, [] { collage::showCollage(); });
+    m_menu.addSeparator();
+    // 有新版本时才显示。
+    QAction *updateAction = m_menu.addAction({}, this, [this] {
+        openSettings();
+        m_settings->showUpdates();
+    });
+    connect(&m_menu, &QMenu::aboutToShow, updateAction, [this, updateAction] {
+        updateAction->setText(tr("menu.update").arg(m_updater->newVersion()));
+        updateAction->setVisible(!m_updater->newVersion().isEmpty());
+    });
+    m_menu.addAction(tr("menu.settings"), this, &Application::openSettings);
+    // 已经有权限时不显示。
+    QAction *elementAccessAction =
+        m_menu.addAction(tr("menu.allowElements"), qApp, [] { platform::requestElementAccess(); });
+    connect(&m_menu, &QMenu::aboutToShow, elementAccessAction,
+            [elementAccessAction] { elementAccessAction->setVisible(!platform::hasElementAccess()); });
+    m_menu.addSeparator();
+    m_menu.addAction(tr("menu.restart"), this, [this] {
+        if (collage::closeCollage())
+            restart();
+    });
+    m_menu.addAction(tr("menu.quit"), qApp, &QApplication::quit);
+}
+
+bool Application::eventFilter(QObject *object, QEvent *event)
+{
+    if (object == qApp && event->type() == QEvent::LanguageChange)
+        createMenu();
     // 菜单里的“退出”、⌘Q 和注销电脑都会发出这个事件。
     if (event->type() != QEvent::Quit || (collage::closeCollage() && !exitAfterRecording(0)))
         return false;
@@ -141,7 +152,7 @@ void Application::pinCopied()
     if (m_capturing || m_prompting)
         return;
     if (!pinCopiedImage())
-        showWarning(tr("没有可以固定的图片"), tr("先截图并复制，或者在其他程序里复制一张图片。"));
+        showWarning(tr("alert.nothingToPin"), tr("alert.nothingToPin.detail"));
 }
 
 void Application::openSettings()
@@ -183,7 +194,7 @@ void Application::showRecording(RecordingState state)
         platform::setTrayIcon(&m_trayIcon, QStringLiteral(":/icons/tray-paused.svg"), false);
         break;
     }
-    m_trayIcon.setToolTip(state == RecordingState::Recording ? tr("Stasis 正在录屏") : QStringLiteral("Stasis"));
+    m_trayIcon.setToolTip(state == RecordingState::Recording ? tr("menu.recording") : QStringLiteral("Stasis"));
 }
 
 void Application::startCapture(const std::function<void(CaptureSession *)> &start)
@@ -205,7 +216,7 @@ void Application::captureScreens(const std::function<void(CaptureSession *)> &st
     platform::captureScreens(QGuiApplication::screens(), [this, start](platform::ScreenCaptureResult result) {
         if (!result.error.isEmpty()) {
             setCapturing(false);
-            showWarning(tr("截图失败"), result.error);
+            showWarning(tr("alert.captureFailed"), result.error);
             return;
         }
         m_session = new CaptureSession(result.frames, result.windows, m_history, this);
@@ -225,20 +236,18 @@ void Application::captureScreens(const std::function<void(CaptureSession *)> &st
 
 void Application::showPermissionHelp()
 {
-    if (confirm(tr("截图需要录屏权限"),
-                tr("点“打开系统设置”，找到“录屏与系统录音”，打开 Stasis 的开关，再按提示重新打开 Stasis。"),
-                tr("打开系统设置")))
+    if (confirm(tr("alert.screenAccess"), tr("alert.screenAccess.detail"), tr("alert.openSystemSettings")))
         platform::requestScreenCaptureAccess();
 }
 
 void Application::showShortcutProblems(const QStringList &problems)
 {
 #ifdef Q_OS_MACOS
-    const QString hint = tr("%1 可能被其他程序占用了，请到设置里换一个。截图也可以从菜单栏里的 Stasis 图标开始。");
+    const QString hint = tr("alert.shortcutsTaken.macos");
 #else
-    const QString hint = tr("%1 可能被其他程序占用了，请到设置里换一个。截图也可以点任务栏右边的 Stasis 图标。");
+    const QString hint = tr("alert.shortcutsTaken.windows");
 #endif
-    if (confirm(tr("快捷键没有生效"), hint.arg(problems.join(tr("、"))), tr("打开设置")))
+    if (confirm(tr("alert.shortcutsTaken"), hint.arg(problems.join(u'\n')), tr("alert.shortcutsTaken.open")))
         openSettings();
 }
 

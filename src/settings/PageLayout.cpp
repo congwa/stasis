@@ -92,6 +92,7 @@ QLabel *createProblem(QWidget *parent)
 {
     auto *label = new QLabel(parent);
     label->setObjectName("problem");
+    label->setWordWrap(true);
     QPalette palette;
     palette.setColor(QPalette::WindowText, ui::kPrimaryColor);
     label->setPalette(palette);
@@ -133,7 +134,7 @@ QLabel *addDirectory(Card *card, const QString &dialogTitle, QString (*directory
         label->setToolTip(path);
     };
     show();
-    auto *button = new QPushButton(tr("更改…"), row);
+    auto *button = new QPushButton(tr("settings.changeDirectory"), row);
     QObject::connect(button, &QPushButton::clicked, row, [row, show, dialogTitle, directory, setDirectory] {
         const QString path = QFileDialog::getExistingDirectory(row, dialogTitle, directory());
         if (path.isEmpty())
@@ -143,7 +144,7 @@ QLabel *addDirectory(Card *card, const QString &dialogTitle, QString (*directory
     });
     QGridLayout *layout = createRowLayout(row);
     layout->setColumnStretch(0, 1);
-    layout->addWidget(new QLabel(tr("保存到"), row), 0, 0);
+    layout->addWidget(new QLabel(tr("settings.saveTo"), row), 0, 0);
     layout->addWidget(label, 0, 1);
     layout->addWidget(button, 0, 2);
     card->layout()->addWidget(row);

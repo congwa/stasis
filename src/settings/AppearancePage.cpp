@@ -13,7 +13,7 @@ namespace stasis::settings {
 
 AppearancePage::AppearancePage()
 {
-    createHeader(this, tr("外观"), nullptr, tr("选好后马上生效，截图时的工具栏和菜单也一起变。"));
+    createHeader(this, tr("settings.appearance.title"), nullptr, tr("settings.appearance.hint"));
     auto *content = new ScrollingContent;
     layout()->addWidget(content);
     auto *card = new Card(content->widget());
@@ -22,9 +22,9 @@ AppearancePage::AppearancePage()
 
     auto *schemes = new QButtonGroup(this);
     for (const auto &[scheme, name] : {
-             std::pair(Qt::ColorScheme::Unknown, tr("跟随系统")),
-             std::pair(Qt::ColorScheme::Light, tr("浅色")),
-             std::pair(Qt::ColorScheme::Dark, tr("深色")),
+             std::pair(Qt::ColorScheme::Unknown, tr("settings.appearance.system")),
+             std::pair(Qt::ColorScheme::Light, tr("settings.appearance.light")),
+             std::pair(Qt::ColorScheme::Dark, tr("settings.appearance.dark")),
          }) {
         auto *row = new QWidget(card);
         auto *button = new QRadioButton(name, row);

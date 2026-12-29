@@ -3,10 +3,16 @@
 #include "platform/LoginItem.h"
 #include "settings/PageLayout.h"
 #include "ui/Alerts.h"
+#include "ui/Language.h"
 
 #include <QCheckBox>
+#include <QComboBox>
+#include <QGridLayout>
 #include <QGuiApplication>
+#include <QLabel>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 namespace stasis::settings {
 
@@ -15,9 +21,9 @@ namespace {
 QString startupHint()
 {
 #ifdef Q_OS_MACOS
-    return GeneralPage::tr("自动启动时不弹出窗口，只在菜单栏里显示图标。");
+    return GeneralPage::tr("settings.general.launchAtLogin.macos");
 #else
-    return GeneralPage::tr("自动启动时不弹出窗口，只在任务栏右边显示图标。");
+    return GeneralPage::tr("settings.general.launchAtLogin.windows");
 #endif
 }
 
@@ -25,10 +31,9 @@ QString startupHint()
 QString deniedHint()
 {
 #ifdef Q_OS_MACOS
-    return GeneralPage::tr(
-        "Stasis 的自动启动在系统设置里关掉了。点“打开系统设置”，在“登录项与扩展”里打开 Stasis 的开关。");
+    return GeneralPage::tr("settings.general.launchDenied.macos");
 #else
-    return GeneralPage::tr("Stasis 的自动启动在系统设置里关掉了。点“打开系统设置”，在“启动”里打开 Stasis 的开关。");
+    return GeneralPage::tr("settings.general.launchDenied.windows");
 #endif
 }
 
@@ -36,15 +41,30 @@ QString deniedHint()
 
 GeneralPage::GeneralPage()
 {
-    createHeader(this, tr("通用"), nullptr, startupHint());
+    createHeader(this, tr("settings.general.title"), nullptr);
     auto *content = new ScrollingContent;
     layout()->addWidget(content);
     auto *card = new Card(content->widget());
     content->contentLayout()->addWidget(card);
     content->contentLayout()->addStretch();
 
-    auto *button = new QCheckBox(tr("开机时自动启动"));
-    addOption(card, button);
+    auto *row = new QWidget(card);
+    auto *language = new QComboBox(row);
+    language->addItem(tr("settings.general.language.system"));
+    for (const ui::Language &each : ui::languages())
+        language->addItem(each.name, each.tag);
+    language->setCurrentIndex(std::max(language->findData(ui::savedLanguage()), 0));
+    connect(language, &QComboBox::activated, this, [language] { ui::setLanguage(language->currentData().toString()); });
+    QGridLayout *rowLayout = createRowLayout(row);
+    rowLayout->setColumnStretch(0, 1);
+    rowLayout->addWidget(new QLabel(tr("settings.general.language"), row), 0, 0);
+    rowLayout->addWidget(language, 0, 1);
+    card->layout()->addWidget(row);
+
+    auto *button = new QCheckBox(tr("settings.general.launchAtLogin"));
+    QLabel *hint = createDetail(startupHint(), card);
+    hint->setWordWrap(true);
+    addOption(card, button)->addWidget(hint);
 
     const auto refresh = [button] { button->setChecked(platform::loginItem() == platform::LoginItem::On); };
     refresh();
@@ -54,10 +74,10 @@ GeneralPage::GeneralPage()
         const QString problem = platform::setLoginItem(on);
         refresh();
         if (platform::loginItem() == platform::LoginItem::Denied) {
-            if (ui::confirm(tr("要在系统设置里允许"), deniedHint(), tr("打开系统设置")))
+            if (ui::confirm(tr("settings.general.launchDenied"), deniedHint(), tr("alert.openSystemSettings")))
                 platform::openLoginItemSettings();
         } else if (!problem.isEmpty()) {
-            ui::showWarning(tr("没能更改自动启动"), problem);
+            ui::showWarning(tr("settings.general.launchFailed"), problem);
         }
     });
 }

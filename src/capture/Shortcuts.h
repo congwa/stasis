@@ -30,24 +30,24 @@ struct Command {
     bool ignoresShift = false;
 };
 
-const Command &captureCommand();
-const Command &fullScreenCommand();
-const Command &pinCopiedCommand();
+Command captureCommand();
+Command fullScreenCommand();
+Command pinCopiedCommand();
 // 选区换成上次截图的位置和大小，已经有选区时标注留在原来的内容上。
-const Command &restoreSelectionCommand();
+Command restoreSelectionCommand();
 // 在识别界面元素和只识别整个窗口之间切换，只在还没有选区时有作用。
-const Command &windowsOnlyCommand();
-const Command &longCaptureCommand();
-const Command &recordCommand();
-const Command &delayedCaptureCommand();
-const Command &pinCommand();
-const Command &extractTextCommand();
-const Command &saveCommand();
-const Command &copyCommand();
-const Command &pointerCommand();
+Command windowsOnlyCommand();
+Command longCaptureCommand();
+Command recordCommand();
+Command delayedCaptureCommand();
+Command pinCommand();
+Command extractTextCommand();
+Command saveCommand();
+Command copyCommand();
+Command pointerCommand();
 // 翻看历史截图，默认是键盘上印着 < 和 > 的键。
-const Command &earlierCaptureCommand();
-const Command &laterCaptureCommand();
+Command earlierCaptureCommand();
+Command laterCaptureCommand();
 // 打开标注工具。
 Command toolCommand(const ToolSpec &spec);
 // 不在工具栏上，用全局快捷键执行的功能。

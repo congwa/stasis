@@ -42,7 +42,7 @@ ShortcutRow::ShortcutRow(Command command, QWidget *parent)
     : QWidget(parent)
     , m_command(std::move(command))
     , m_field(new ui::ShortcutField(this))
-    , m_clearButton(new QPushButton(tr("清除"), this))
+    , m_clearButton(new QPushButton(tr("settings.shortcuts.clear"), this))
     , m_problem(createProblem(this))
 {
     m_clearButton->setObjectName("clear");
@@ -59,7 +59,7 @@ ShortcutRow::ShortcutRow(Command command, QWidget *parent)
     layout->addWidget(m_clearButton, 0, 2, Qt::AlignTop);
     layout->addWidget(m_field, 0, 3);
     if (!m_command.availability.isEmpty())
-        layout->addWidget(createDetail(m_command.availability, this), 1, 1);
+        layout->addWidget(createDetail(m_command.availability, this), 1, 1, 1, 3);
     layout->addWidget(m_problem, 2, 1, 1, 3);
 
     const auto showShortcut = [this] {

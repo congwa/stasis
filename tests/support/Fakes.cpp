@@ -3,6 +3,7 @@
 #include "platform/ContentDetection.h"
 #include "platform/FontNames.h"
 #include "platform/GlobalHotkey.h"
+#include "platform/TrayIcon.h"
 #include "platform/Windowing.h"
 
 #include <QColorSpace>
@@ -267,6 +268,41 @@ void requestKeyPressAccess()
 void closeOutsideMenus()
 {
     outsideMenusClosed = true;
+}
+
+bool hasElementAccess()
+{
+    return false;
+}
+
+void requestElementAccess()
+{
+    accessSettingsOpened = true;
+}
+
+bool hasScreenCaptureAccess()
+{
+    return false;
+}
+
+void requestScreenCaptureAccess()
+{
+    accessSettingsOpened = true;
+}
+
+// 没有截屏权限，不会真的截屏。
+void prepareScreenCapture()
+{
+    Q_UNREACHABLE();
+}
+
+void captureScreens(const QList<QScreen *> &, std::function<void(ScreenCaptureResult)>)
+{
+    Q_UNREACHABLE();
+}
+
+void setTrayIcon(QSystemTrayIcon *, const QString &, bool)
+{
 }
 
 std::unique_ptr<ElementFinder> createElementFinder()

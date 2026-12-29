@@ -49,10 +49,9 @@ QString timeText(qint64 time)
 QString microphoneHelp()
 {
 #ifdef Q_OS_WIN
-    return ScreenRecorder::tr(
-        "打开“麦克风访问权限”“让应用访问麦克风”和“让桌面应用访问麦克风”这三个开关，再回来点一次。");
+    return ScreenRecorder::tr("recording.microphone.denied.windows");
 #else
-    return ScreenRecorder::tr("在“麦克风”的列表里打开 Stasis 的开关，再回来点一次。");
+    return ScreenRecorder::tr("recording.microphone.denied.macos");
 #endif
 }
 
@@ -135,9 +134,9 @@ ScreenRecorder::ScreenRecorder(const QRect &screen, const QRect &selection, qrea
     MouseKeys::enableIn(m_barWindow.get());
 
     auto *areas = new QActionGroup(this);
-    QAction *selectionAction = createOption(tr("选区"), {}, tr("只录框选的范围"));
+    QAction *selectionAction = createOption(tr("recording.selection"), {}, tr("recording.selection.hint"));
     areas->addAction(selectionAction)->setChecked(true);
-    m_fullScreenAction = createOption(tr("全屏"), {}, tr("录这一块屏幕的全部内容"));
+    m_fullScreenAction = createOption(tr("recording.fullScreen"), {}, tr("recording.fullScreen.hint"));
     areas->addAction(m_fullScreenAction);
     connect(m_fullScreenAction, &QAction::toggled, this, [this] {
         placeWindows();
@@ -145,7 +144,8 @@ ScreenRecorder::ScreenRecorder(const QRect &screen, const QRect &selection, qrea
     });
     createOptions();
 
-    auto *startAction = new QAction(ui::createIcon(QStringLiteral(":/icons/record-start.svg")), tr("开始录制"), this);
+    auto *startAction =
+        new QAction(ui::createIcon(QStringLiteral(":/icons/record-start.svg")), tr("recording.start"), this);
     startAction->setPriority(QAction::HighPriority);
     startAction->setShortcuts(kConfirmKeys);
     showShortcutInToolTip(startAction);
@@ -153,20 +153,25 @@ ScreenRecorder::ScreenRecorder(const QRect &screen, const QRect &selection, qrea
     m_recordingActions = new QActionGroup(this);
     m_pauseAction = m_recordingActions->addAction(QString());
     m_pauseAction->setPriority(QAction::HighPriority);
-    connect(m_pauseAction, &QAction::triggered, this, [this] { setPaused(!m_isPaused); });
-    m_stopAction = m_recordingActions->addAction(ui::createIcon(QStringLiteral(":/icons/record-stop.svg")), tr("完成"));
-    m_stopAction->setToolTip(tr("停止录制，保存到 %1").arg(QDir::toNativeSeparators(output::recordingDirectory())));
+    connect(m_pauseAction, &QAction::triggered, this, [this] {
+        setPaused(!m_isPaused);
+        // 按钮上的字变了，工具栏要变宽或变窄。
+        placeWindows();
+    });
+    m_stopAction = m_recordingActions->addAction(ui::createIcon(QStringLiteral(":/icons/record-stop.svg")),
+                                                 tr("recording.finish"));
+    m_stopAction->setToolTip(tr("recording.finish.hint").arg(QDir::toNativeSeparators(output::recordingDirectory())));
     m_stopAction->setPriority(QAction::HighPriority);
     connect(m_stopAction, &QAction::triggered, this, &ScreenRecorder::stopRecording);
-    QAction *copyAction = m_recordingActions->addAction(ui::createIcon(copyCommand().icon), tr("复制"));
-    copyAction->setToolTip(tr("停止录制，复制录好的文件，不保存"));
+    QAction *copyAction = m_recordingActions->addAction(ui::createIcon(copyCommand().icon), tr("recording.copy"));
+    copyAction->setToolTip(tr("recording.copy.hint"));
     connect(copyAction, &QAction::triggered, this, [this] {
         m_copies = true;
         stopRecording();
     });
     QAction *discardAction =
-        m_recordingActions->addAction(ui::createIcon(QStringLiteral(":/icons/trash.svg")), tr("放弃"));
-    discardAction->setToolTip(tr("放弃这次录屏"));
+        m_recordingActions->addAction(ui::createIcon(QStringLiteral(":/icons/trash.svg")), tr("recording.discard"));
+    discardAction->setToolTip(tr("recording.discard.hint"));
     connect(discardAction, &QAction::triggered, this, &ScreenRecorder::discard);
 
     QList<QList<QAction *>> items{{recordAction}, {}, {selectionAction}, {m_fullScreenAction}, {}};
@@ -223,12 +228,10 @@ void ScreenRecorder::createOptions()
     const QSettings settings;
     m_formats = new QActionGroup(this);
     for (const FormatOption &option : {
-             FormatOption{recording::Format::Mp4, QStringLiteral("MP4"), QStringLiteral("mp4"),
-                          tr("发到聊天软件里能直接播放")},
+             FormatOption{recording::Format::Mp4, QStringLiteral("MP4"), QStringLiteral("mp4"), tr("recording.mp4")},
              FormatOption{recording::Format::WebM, QStringLiteral("WebM"), QStringLiteral("webm"),
-                          tr("文件更小，适合当文件发，用浏览器或播放器打开")},
-             FormatOption{recording::Format::Gif, QStringLiteral("GIF"), QStringLiteral("gif"),
-                          tr("动图，没有声音，适合录几秒钟")},
+                          tr("recording.webm")},
+             FormatOption{recording::Format::Gif, QStringLiteral("GIF"), QStringLiteral("gif"), tr("recording.gif")},
          }) {
         QAction *action = createOption(option.name, {}, option.detail);
         action->setData(QVariant::fromValue(option));
@@ -237,12 +240,12 @@ void ScreenRecorder::createOptions()
         action->setChecked(m_formats->actions().size() == 1 || settings.value(kFormatKey) == option.suffix);
     }
 
-    m_systemAudioAction =
-        createOption(tr("电脑声音"), QStringLiteral(":/icons/speaker.svg"), tr("同时录下电脑播放的声音"));
+    m_systemAudioAction = createOption(tr("recording.systemAudio"), QStringLiteral(":/icons/speaker.svg"),
+                                       tr("recording.systemAudio.hint"));
     m_systemAudioAction->setChecked(settings.value(kSystemAudioKey).toBool());
     connect(m_systemAudioAction, &QAction::triggered, this, [](bool on) { QSettings().setValue(kSystemAudioKey, on); });
-    m_microphoneAction =
-        createOption(tr("麦克风"), QStringLiteral(":/icons/microphone.svg"), tr("同时录下麦克风的声音"));
+    m_microphoneAction = createOption(tr("recording.microphone"), QStringLiteral(":/icons/microphone.svg"),
+                                      tr("recording.microphone.hint"));
     m_microphoneAction->setChecked(settings.value(kMicrophoneKey).toBool() && platform::hasMicrophoneAccess());
     connect(m_microphoneAction, &QAction::triggered, this, &ScreenRecorder::setMicrophoneOn);
     const auto updateSound = [this] {
@@ -258,10 +261,10 @@ void ScreenRecorder::createOptions()
     m_clickEffects = new QActionGroup(this);
     // 再点一次选中的就都不选。
     m_clickEffects->setExclusionPolicy(QActionGroup::ExclusionPolicy::ExclusiveOptional);
-    QAction *ripple = createOption(tr("水波纹"), QStringLiteral(":/icons/click-ripple.svg"),
-                                   tr("点击鼠标时，录屏里散开一圈波纹。再点一次关闭"));
-    QAction *dent = createOption(tr("凹陷"), QStringLiteral(":/icons/click-dent.svg"),
-                                 tr("点击鼠标时，录屏里的画面向里陷一下。再点一次关闭"));
+    QAction *ripple =
+        createOption(tr("recording.ripple"), QStringLiteral(":/icons/click-ripple.svg"), tr("recording.ripple.hint"));
+    QAction *dent =
+        createOption(tr("recording.dent"), QStringLiteral(":/icons/click-dent.svg"), tr("recording.dent.hint"));
     const int saved = settings.value(kClickEffectKey, int(recording::ClickEffect::Ripple)).toInt();
     for (const auto &[action, effect] :
          {std::pair(ripple, recording::ClickEffect::Ripple), std::pair(dent, recording::ClickEffect::Dent)}) {
@@ -271,8 +274,8 @@ void ScreenRecorder::createOptions()
     connect(m_clickEffects, &QActionGroup::triggered, this,
             [this] { QSettings().setValue(kClickEffectKey, int(clickEffect())); });
 
-    m_keysAction = createOption(tr("按键"), QStringLiteral(":/icons/keyboard.svg"),
-                                tr("在录屏的左下角显示按下的键，比如 %1").arg(ui::shortcutText(QKeySequence::Copy)));
+    m_keysAction = createOption(tr("recording.keys"), QStringLiteral(":/icons/keyboard.svg"),
+                                tr("recording.keys.hint").arg(ui::shortcutText(QKeySequence::Copy)));
     m_keysAction->setChecked(settings.value(kKeysKey).toBool() && platform::hasKeyPressAccess());
     connect(m_keysAction, &QAction::triggered, this, &ScreenRecorder::setKeysOn);
 }
@@ -299,7 +302,7 @@ void ScreenRecorder::setMicrophoneOn(bool on)
             if (granted) {
                 recorder->m_microphoneAction->setChecked(true);
                 recorder->setMicrophoneOn(true);
-            } else if (recorder->askToOpenSettings(tr("没有使用麦克风的权限"), microphoneHelp())) {
+            } else if (recorder->askToOpenSettings(tr("recording.microphone.denied"), microphoneHelp())) {
                 platform::openMicrophoneSettings();
             }
         });
@@ -312,9 +315,7 @@ void ScreenRecorder::setKeysOn(bool on)
 {
     if (on && !platform::hasKeyPressAccess()) {
         m_keysAction->setChecked(false);
-        if (askToOpenSettings(tr("显示按键需要“输入监控”权限"),
-                              tr("在“输入监控”的列表里打开 Stasis 的开关，再按提示重新打开 Stasis。"
-                                 "按键只画在录屏里，不会保存到别的地方。")))
+        if (askToOpenSettings(tr("recording.keys.denied"), tr("recording.keys.denied.detail")))
             platform::requestKeyPressAccess();
         return;
     }
@@ -326,7 +327,7 @@ bool ScreenRecorder::askToOpenSettings(const QString &title, const QString &deta
     // 对话框的层级比这些窗口低，先收起来。
     hide();
     platform::activateApp();
-    const bool accepted = ui::confirm(title, detail, tr("打开系统设置"));
+    const bool accepted = ui::confirm(title, detail, tr("alert.openSystemSettings"));
     show();
     return accepted;
 }
@@ -398,10 +399,10 @@ void ScreenRecorder::setPaused(bool paused)
 {
     m_isPaused = paused;
     m_recording->setPaused(paused);
-    m_pauseAction->setText(paused ? tr("继续") : tr("暂停"));
+    m_pauseAction->setText(paused ? tr("recording.resume") : tr("recording.pause"));
     m_pauseAction->setIcon(ui::createIcon(paused ? QStringLiteral(":/icons/record-start.svg")
                                                  : QStringLiteral(":/icons/record-pause.svg")));
-    m_pauseAction->setToolTip(paused ? tr("接着录到同一个文件里") : tr("暂停录制，之后可以接着录"));
+    m_pauseAction->setToolTip(paused ? tr("recording.resume.hint") : tr("recording.pause.hint"));
     m_frame->setColor(paused ? kAccent : ui::kPrimaryColor);
     emit recordingChanged(paused ? RecordingState::Paused : RecordingState::Recording);
 }
@@ -430,15 +431,16 @@ void ScreenRecorder::finishRecording(const QString &error)
     platform::activateApp();
     if (!error.isEmpty() || !isWritten) {
         QFile::remove(m_path);
-        const QString reason = error.isEmpty() ? tr("没能写入文件，可能是磁盘满了。") : error;
-        ui::showWarning(tr("录屏失败"), m_stopReason.isEmpty() ? reason : m_stopReason);
+        const QString reason = error.isEmpty() ? tr("recording.failed.write") : error;
+        ui::showWarning(tr("recording.failed"), m_stopReason.isEmpty() ? reason : m_stopReason);
     } else if (m_copies) {
         output::copyFile(m_path);
     } else {
         const QString path = output::saveRecording(m_path);
         if (!path.isEmpty() && !m_stopReason.isEmpty())
-            ui::showWarning(tr("录制中断"),
-                            tr("%1\n\n已经录到的部分保存在 %2").arg(m_stopReason, QDir::toNativeSeparators(path)));
+            ui::showWarning(tr("recording.stopped"),
+                            m_stopReason + QStringLiteral("\n\n")
+                                + tr("recording.stopped.saved").arg(QDir::toNativeSeparators(path)));
     }
     emit finished();
 }

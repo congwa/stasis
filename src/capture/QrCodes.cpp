@@ -101,12 +101,13 @@ public:
         m_text->viewport()->setCursor(Qt::ArrowCursor);
         m_text->document()->setDocumentMargin(0);
 
-        auto *copyAction = new QAction(ui::createIcon(QStringLiteral(":/icons/copy.svg")), QrCodes::tr("复制"), this);
+        auto *copyAction =
+            new QAction(ui::createIcon(QStringLiteral(":/icons/copy.svg")), QrCodes::tr("qrCode.copy"), this);
         connect(copyAction, &QAction::triggered, codes, [this, codes] { emit codes->copyRequested(m_content); });
         auto *copy = ui::createPanelButton(this);
         copy->setDefaultAction(copyAction);
         auto *openAction =
-            new QAction(ui::createIcon(QStringLiteral(":/icons/open-link.svg")), QrCodes::tr("打开链接"), this);
+            new QAction(ui::createIcon(QStringLiteral(":/icons/open-link.svg")), QrCodes::tr("qrCode.open"), this);
         connect(openAction, &QAction::triggered, codes,
                 [this, codes] { emit codes->openRequested(webAddress(m_content)); });
         m_open->setDefaultAction(openAction);

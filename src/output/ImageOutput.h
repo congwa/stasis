@@ -1,7 +1,5 @@
 #pragma once
 
-#include "platform/Translation.h"
-
 #include <QList>
 #include <QString>
 
@@ -28,8 +26,8 @@ struct ImageFormat {
     // 文件的扩展名，也是保存设置时用的名字。
     QString suffix;
     QString name;
-    // 在设置里说明它适合什么。
-    QString detail;
+    // 在设置里说明它适合什么，这是 translations/ 里的键。
+    const char *detailKey;
     // 图片的宽和高最多多少像素。
     int maxSide;
     // 交给 QImageWriter 的画质。WebP 和 AVIF 不由它写，填 -1。
@@ -54,10 +52,12 @@ void setSavesCopies(bool saves);
 QString imageDirectory();
 void setImageDirectory(const QString &directory);
 
+// 保存的图片是什么，决定对话框的标题和文件名。
+enum class ImageKind { Screenshot, Collage };
+
 // 保存图片，返回要不要保存。弹出对话框让用户选位置和格式，选的位置不能写入时提示原因，让用户另选，直到选好或者取消。
 // savesDirectly() 时不弹出对话框。文件都在后台写，这里不等，没能写入时再提示原因，让用户另选位置。
-// kind 是图片的叫法，写在对话框的标题和文件名里。
-bool saveImage(const QImage &image, const QString &kind = platform::tr("截图"));
+bool saveImage(const QImage &image, ImageKind kind = ImageKind::Screenshot);
 
 // 在截图界面里复制了 image。savesCopies() 时在后台保存，没能写入时和上面一样。
 void saveCopiedImage(const QImage &image);

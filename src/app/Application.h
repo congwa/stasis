@@ -37,10 +37,11 @@ public:
 
     // 截下屏幕，再用 start 打开截图界面。
     void startCapture(const std::function<void(CaptureSession *)> &start);
-    // 退出时先存好正在录的内容。
+    // 退出时先存好正在录的内容。换了界面语言时重新建立菜单。
     bool eventFilter(QObject *object, QEvent *event) override;
 
 private:
+    void createMenu();
     // 正在录屏时，录好存下来以后再重新启动。
     void restart();
     // 正在录屏时停下来保存，存好以后以 exitCode 结束程序。没有在录时什么也不做，返回 false。

@@ -2,7 +2,7 @@
 
 // 用自己生成的截图画面打开真实的截图界面，发送鼠标和键盘事件，检查导出的图片和界面状态。
 // 在 Qt 的离屏模式下运行，不显示窗口，也不接触系统剪贴板和用户设置。
-// 不覆盖 src/app 和 src/platform：截屏、权限、全局快捷键、真实的窗口层级要运行 Stasis.app 检查。
+// src/app 只检查菜单栏图标的菜单，不覆盖 src/platform：截屏、权限、全局快捷键、真实的窗口层级要运行 Stasis.app 检查。
 
 #include "support/Fakes.h"
 #include "support/Frames.h"
@@ -68,9 +68,17 @@ public:
         }
         // 最小化以后恢复时，显示的通知来自系统，层级还是原来的。
         if (event->type() == QEvent::Show && !event->spontaneous() && widget->isWindow()
-            && !qobject_cast<QDialog *>(widget) && !preparedWindows.remove(widget))
+            && !qobject_cast<QDialog *>(widget) && !belongsToSettings(widget) && !preparedWindows.remove(widget))
             unprepared.append(widget->metaObject()->className());
         return false;
+    }
+
+private:
+    // 设置窗口是普通的窗口，从里面展开的列表会显示在它上面。
+    static bool belongsToSettings(const QWidget *widget)
+    {
+        const QWidget *parent = widget->parentWidget();
+        return parent && qobject_cast<settings::SettingsWindow *>(parent->window());
     }
 };
 

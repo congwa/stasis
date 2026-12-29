@@ -75,8 +75,10 @@ SettingsPanel::SettingsPanel(Document *document, const QColorSpace &space, QWidg
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(kRowSpacing);
 
-    layout->addWidget(createTitle(tr("排列"), this));
-    m_arrangement = addChoices(layout, {tr("上下拼"), tr("左右拼"), tr("自由摆")});
+    layout->addWidget(createTitle(tr("collage.arrangement"), this));
+    m_arrangement = addChoices(
+        layout,
+        {tr("collage.arrangement.vertical"), tr("collage.arrangement.horizontal"), tr("collage.arrangement.free")});
     connect(m_arrangement, &QButtonGroup::idClicked, this, &SettingsPanel::arrange);
     m_arrangementHint = createHint({}, this);
     layout->addWidget(m_arrangementHint);
@@ -87,13 +89,13 @@ SettingsPanel::SettingsPanel(Document *document, const QColorSpace &space, QWidg
     auto *alignmentLayout = new QVBoxLayout(m_alignmentGroup);
     alignmentLayout->setContentsMargins(0, 0, 0, kGroupSpacing);
     alignmentLayout->setSpacing(kRowSpacing);
-    alignmentLayout->addWidget(createTitle(tr("对齐方式"), m_alignmentGroup));
-    m_alignment = addChoices(alignmentLayout, {{}, tr("居中"), {}});
+    alignmentLayout->addWidget(createTitle(tr("collage.alignment"), m_alignmentGroup));
+    m_alignment = addChoices(alignmentLayout, {{}, tr("collage.alignment.center"), {}});
     connect(m_alignment, &QButtonGroup::idClicked, this,
             [this](int id) { m_document->change([id](Collage &collage) { collage.setAlignment(Alignment(id)); }); });
 
     m_spacing = createField(QStringLiteral("spacing"), kMaxSpacing, &Collage::setSpacing);
-    layout->addLayout(createRow(createTitle(tr("图片间距"), this), m_spacing));
+    layout->addLayout(createRow(createTitle(tr("collage.spacing"), this), m_spacing));
     m_ownGaps = new QWidget(this);
     m_ownGapsText = createHint({}, m_ownGaps);
     m_unifyButton = ui::createAlignedButton<QPushButton>({}, m_ownGaps);
@@ -104,28 +106,28 @@ SettingsPanel::SettingsPanel(Document *document, const QColorSpace &space, QWidg
     ownGapsLayout->addWidget(m_ownGapsText, 1);
     ownGapsLayout->addWidget(m_unifyButton);
     layout->addWidget(m_ownGaps);
-    auto *snapping = ui::createAlignedButton<QCheckBox>(tr("自动吸附"), this);
+    auto *snapping = ui::createAlignedButton<QCheckBox>(tr("collage.snap"), this);
     snapping->setChecked(true);
     connect(snapping, &QCheckBox::clicked, this, &SettingsPanel::snappingChanged);
     layout->addWidget(snapping);
-    layout->addWidget(createHint(tr("拖到边缘、中线附近时自动对齐。想留很小的缝，先放大画布。"), this));
+    layout->addWidget(createHint(tr("collage.snap.hint"), this));
     layout->addSpacing(kGroupSpacing);
 
-    layout->addWidget(createTitle(tr("画布大小"), this));
+    layout->addWidget(createTitle(tr("collage.canvas"), this));
     m_width = createField(QStringLiteral("width"), kMaxSide, [](Collage &collage, int value) {
         collage.setCanvas(std::max(1, value), collage.height(), collage.margins());
     });
     m_height = createField(QStringLiteral("height"), kMaxSide, [](Collage &collage, int value) {
         collage.setCanvas(collage.width(), std::max(1, value), collage.margins());
     });
-    m_fixesWidth = ui::createAlignedButton<QCheckBox>(tr("固定宽度"), this);
+    m_fixesWidth = ui::createAlignedButton<QCheckBox>(tr("collage.canvas.fixedWidth"), this);
     connect(m_fixesWidth, &QCheckBox::clicked, this, [this](bool fixes) {
         m_document->change([fixes](Collage &collage) {
             const int now = collage.layOut().canvas.width();
             collage.setCanvas(fixes ? std::optional(now) : std::nullopt, collage.height(), collage.margins());
         });
     });
-    m_fixesHeight = ui::createAlignedButton<QCheckBox>(tr("固定高度"), this);
+    m_fixesHeight = ui::createAlignedButton<QCheckBox>(tr("collage.canvas.fixedHeight"), this);
     connect(m_fixesHeight, &QCheckBox::clicked, this, [this](bool fixes) {
         m_document->change([fixes](Collage &collage) {
             const int now = collage.layOut().canvas.height();
@@ -134,28 +136,28 @@ SettingsPanel::SettingsPanel(Document *document, const QColorSpace &space, QWidg
     });
     layout->addLayout(createRow(m_fixesWidth, m_width));
     layout->addLayout(createRow(m_fixesHeight, m_height));
-    layout->addWidget(createHint(tr("图片按比例缩放，不会变形，空出来的地方是背景颜色。"), this));
+    layout->addWidget(createHint(tr("collage.canvas.hint"), this));
     layout->addSpacing(kGroupSpacing);
 
-    layout->addWidget(createTitle(tr("四周留白"), this));
+    layout->addWidget(createTitle(tr("collage.margins"), this));
     m_top = createMargin(QStringLiteral("top"), &QMargins::setTop);
     m_bottom = createMargin(QStringLiteral("bottom"), &QMargins::setBottom);
     m_left = createMargin(QStringLiteral("left"), &QMargins::setLeft);
     m_right = createMargin(QStringLiteral("right"), &QMargins::setRight);
-    auto *margins = new QGridLayout;
-    margins->setHorizontalSpacing(kGroupSpacing);
-    margins->setVerticalSpacing(kRowSpacing);
-    margins->addLayout(createRow(new QLabel(tr("上"), this), m_top), 0, 0);
-    margins->addLayout(createRow(new QLabel(tr("下"), this), m_bottom), 0, 1);
-    margins->addLayout(createRow(new QLabel(tr("左"), this), m_left), 1, 0);
-    margins->addLayout(createRow(new QLabel(tr("右"), this), m_right), 1, 1);
-    layout->addLayout(margins);
-    m_sameMargins = ui::createAlignedButton<QCheckBox>(tr("四边一起改"), this);
+    m_margins = new QGridLayout;
+    m_margins->setHorizontalSpacing(kGroupSpacing);
+    m_margins->setVerticalSpacing(kRowSpacing);
+    m_margins->addLayout(createRow(new QLabel(tr("collage.margins.top"), this), m_top), 0, 0);
+    m_margins->addLayout(createRow(new QLabel(tr("collage.margins.bottom"), this), m_bottom), 0, 1);
+    m_margins->addLayout(createRow(new QLabel(tr("collage.margins.left"), this), m_left), 1, 0);
+    m_margins->addLayout(createRow(new QLabel(tr("collage.margins.right"), this), m_right), 1, 1);
+    layout->addLayout(m_margins);
+    m_sameMargins = ui::createAlignedButton<QCheckBox>(tr("collage.margins.same"), this);
     m_sameMargins->setChecked(true);
     layout->addWidget(m_sameMargins);
     layout->addSpacing(kGroupSpacing);
 
-    layout->addWidget(createTitle(tr("背景颜色"), this));
+    layout->addWidget(createTitle(tr("collage.background"), this));
     m_background = new ui::ColorControl(ui::fromSRgb(space), this);
     m_background->setPresets({Qt::transparent, Qt::white, Qt::black});
     connect(m_background, &ui::ColorControl::colorChanged, this, [this](const QColor &color) {
@@ -172,6 +174,11 @@ SettingsPanel::SettingsPanel(Document *document, const QColorSpace &space, QWidg
 
     connect(document, &Document::changed, this, &SettingsPanel::refresh);
     refresh();
+}
+
+int SettingsPanel::neededWidth() const
+{
+    return m_margins->minimumSize().width();
 }
 
 QButtonGroup *SettingsPanel::addChoices(QVBoxLayout *layout, const QStringList &names)
@@ -242,12 +249,13 @@ void SettingsPanel::arrange(int id)
     const Collage &collage = m_document->collage();
     if (id == int(collage.arrangement()))
         return;
-    const QString name = m_arrangement->button(id)->text();
+    const bool toVertical = Arrangement(id) == Arrangement::Vertical;
     const QString undo = ui::shortcutText(QKeySequence(QKeySequence::Undo));
     if (Arrangement(id) != Arrangement::Free && collage.isAdjusted()
-        && !ui::confirm(tr("改成“%1”？").arg(name),
-                        tr("所有图片会重新排列，你调好的样子会变。改错了可以按 %1 撤销。").arg(undo),
-                        tr("改成%1").arg(name))) {
+        && !ui::confirm(toVertical ? tr("collage.rearrange.vertical") : tr("collage.rearrange.horizontal"),
+                        tr("collage.rearrange.detail").arg(undo),
+                        toVertical ? tr("collage.rearrange.vertical.accept")
+                                   : tr("collage.rearrange.horizontal.accept"))) {
         // 点的时候已经选中了，改回来。
         refresh();
         return;
@@ -258,8 +266,8 @@ void SettingsPanel::arrange(int id)
 void SettingsPanel::unifyGaps()
 {
     const Collage &collage = m_document->collage();
-    if (ui::confirm(tr("把所有间距都改成 %1 px？").arg(collage.spacing()),
-                    tr("你单独调过的 %1 处也会一起改。").arg(collage.ownGaps()), tr("全部改")))
+    if (ui::confirm(tr("collage.spacing.unify.confirm").arg(collage.spacing()),
+                    tr("collage.spacing.unify.detail").arg(collage.ownGaps()), tr("collage.spacing.unify.accept")))
         m_document->change(&Collage::unifyGaps);
 }
 
@@ -268,19 +276,20 @@ void SettingsPanel::refresh()
     const Collage &collage = m_document->collage();
     const bool isFree = collage.arrangement() == Arrangement::Free;
     m_arrangement->button(int(collage.arrangement()))->setChecked(true);
-    m_arrangementHint->setText(isFree ? tr("拖动图片移动，拖四个角改大小，按住 Shift 可以拉宽或压扁")
-                                      : tr("拖动图片换顺序，拖动图片之间的缝隙改间距"));
+    m_arrangementHint->setText(isFree ? tr("collage.arrangement.free.hint") : tr("collage.arrangement.hint"));
 
     const bool isVertical = collage.arrangement() == Arrangement::Vertical;
     m_alignmentGroup->setVisible(!isFree);
-    m_alignment->button(int(Alignment::Start))->setText(isVertical ? tr("左对齐") : tr("上对齐"));
-    m_alignment->button(int(Alignment::End))->setText(isVertical ? tr("右对齐") : tr("下对齐"));
+    m_alignment->button(int(Alignment::Start))
+        ->setText(isVertical ? tr("collage.alignment.left") : tr("collage.alignment.top"));
+    m_alignment->button(int(Alignment::End))
+        ->setText(isVertical ? tr("collage.alignment.right") : tr("collage.alignment.bottom"));
     m_alignment->button(int(collage.alignment()))->setChecked(true);
 
     m_spacing->setEnabled(!isFree);
     m_spacing->setValue(collage.spacing());
-    m_ownGapsText->setText(tr("有 %1 处单独调过").arg(collage.ownGaps()));
-    m_unifyButton->setText(tr("全部改成 %1 px").arg(collage.spacing()));
+    m_ownGapsText->setText(tr("collage.spacing.own").arg(collage.ownGaps()));
+    m_unifyButton->setText(tr("collage.spacing.unify").arg(collage.spacing()));
     m_ownGaps->setVisible(!isFree && collage.ownGaps() > 0);
 
     const bool hasImages = !collage.items().isEmpty();

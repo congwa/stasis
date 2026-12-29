@@ -50,6 +50,7 @@ constexpr QSize kMinSize(990, 560);
 // 窗口的标题栏，和窗口与屏幕边缘之间至少留的空隙。
 constexpr int kScreenMargin = 60;
 constexpr int kLeftWidth = 170;
+// 右边的宽度。有的语言放不下，那时右边和整个窗口都加宽，画布不变。
 constexpr int kRightWidth = 256;
 constexpr int kMargin = 10;
 constexpr int kRightMargin = 18;
@@ -81,7 +82,7 @@ QStringList localFiles(const QMimeData &data)
 // 会弹出对话框时带省略号。
 QString saveText()
 {
-    return output::savesDirectly() ? CollageWindow::tr("保存图片") : CollageWindow::tr("保存图片…");
+    return output::savesDirectly() ? CollageWindow::tr("collage.save") : CollageWindow::tr("collage.saveAs");
 }
 
 // 拖进来的内容能接收时盖在整个窗口上，告诉用户可以松手了。
@@ -110,7 +111,7 @@ protected:
         painter.drawRect(QRectF(rect()).adjusted(half, half, -half, -half));
 
         // 下面的图片什么颜色都可能有，文字垫上底色才看得清。
-        const QString text = CollageWindow::tr("松开鼠标，加入拼图");
+        const QString text = CollageWindow::tr("collage.drop");
         QRect label = painter.boundingRect(rect(), Qt::AlignCenter, text).adjusted(-24, -14, 24, 14);
         painter.setPen(Qt::NoPen);
         painter.setBrush(ui::kBlue);
@@ -151,12 +152,10 @@ CollageWindow::CollageWindow()
     , m_document(new Document(this))
 {
     setAttribute(Qt::WA_DeleteOnClose);
-    setWindowTitle(tr("图片拼接"));
+    setWindowTitle(tr("collage.title"));
     // 点空白处时接收焦点，结束在输入框里的输入。
     setFocusPolicy(Qt::ClickFocus);
     setAcceptDrops(true);
-    setMinimumSize(kMinSize);
-    resize(kSize.boundedTo(screen()->availableGeometry().size() - QSize(kScreenMargin, kScreenMargin)));
 
     auto *layout = new QHBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -164,6 +163,9 @@ CollageWindow::CollageWindow()
     layout->addLayout(createLeftSide());
     layout->addLayout(createMiddle(), 1);
     layout->addLayout(createRightSide());
+    const QSize extra(m_rightWidth - kRightWidth, 0);
+    setMinimumSize(kMinSize + extra);
+    resize((kSize + extra).boundedTo(screen()->availableGeometry().size() - QSize(kScreenMargin, kScreenMargin)));
 
     new QShortcut(QKeySequence::Close, this, this, &QWidget::close);
     new QShortcut(QKeySequence::Paste, this, this, [this] {
@@ -190,7 +192,7 @@ QLayout *CollageWindow::createLeftSide()
     m_list = new ImageList(m_document, this);
     m_list->setFixedWidth(kLeftWidth - 2 * kMargin);
     connect(m_list, &ImageList::joinClicked, this, &CollageWindow::joinAt);
-    QPushButton *addButton = ui::createAlignedButton<QPushButton>(tr("添加图片…"), this);
+    QPushButton *addButton = ui::createAlignedButton<QPushButton>(tr("collage.add"), this);
     connect(addButton, &QPushButton::clicked, this, &CollageWindow::chooseFiles);
 
     auto *layout = new QVBoxLayout;
@@ -208,10 +210,10 @@ QLayout *CollageWindow::createMiddle()
     m_suggestion->setObjectName(QStringLiteral("suggestion"));
     ui::applyPanelStyle(m_suggestion);
     m_suggestionText = new QLabel(m_suggestion);
-    auto *joinButton = ui::createAlignedButton<QPushButton>(tr("合成一张"), m_suggestion);
+    auto *joinButton = ui::createAlignedButton<QPushButton>(tr("collage.join"), m_suggestion);
     connect(joinButton, &QPushButton::clicked, this, [this] { joinAt(m_suggested); });
-    auto *laterButton = ui::createAlignedButton<QPushButton>(tr("先不用"), m_suggestion);
-    laterButton->setToolTip(tr("以后可以点左边两张图之间的“合成一张”"));
+    auto *laterButton = ui::createAlignedButton<QPushButton>(tr("collage.join.later"), m_suggestion);
+    laterButton->setToolTip(tr("collage.join.later.hint"));
     connect(laterButton, &QPushButton::clicked, this, &CollageWindow::dismissSuggestion);
     auto *suggestionLayout = new QHBoxLayout(m_suggestion);
     suggestionLayout->setContentsMargins(12, 8, 8, 8);
@@ -224,11 +226,11 @@ QLayout *CollageWindow::createMiddle()
     ui::applyPanelStyle(bar);
     auto *left = new QHBoxLayout;
     left->setSpacing(kButtonSpacing);
-    m_undoAction =
-        addButton(left, QStringLiteral(":/icons/undo.svg"), tr("撤销"), QKeySequence::keyBindings(QKeySequence::Undo));
+    m_undoAction = addButton(left, QStringLiteral(":/icons/undo.svg"), tr("command.undo"),
+                             QKeySequence::keyBindings(QKeySequence::Undo));
     connect(m_undoAction, &QAction::triggered, m_document, &Document::undo);
-    m_redoAction =
-        addButton(left, QStringLiteral(":/icons/redo.svg"), tr("重做"), QKeySequence::keyBindings(QKeySequence::Redo));
+    m_redoAction = addButton(left, QStringLiteral(":/icons/redo.svg"), tr("command.redo"),
+                             QKeySequence::keyBindings(QKeySequence::Redo));
     connect(m_redoAction, &QAction::triggered, m_document, &Document::redo);
     left->addStretch();
 
@@ -238,21 +240,21 @@ QLayout *CollageWindow::createMiddle()
     auto *right = new QHBoxLayout;
     right->setSpacing(kButtonSpacing);
     right->addStretch();
-    connect(addButton(right, QStringLiteral(":/icons/zoom-out.svg"), tr("缩小")), &QAction::triggered, m_canvas,
-            &Canvas::zoomOut);
+    connect(addButton(right, QStringLiteral(":/icons/zoom-out.svg"), tr("collage.zoomOut")), &QAction::triggered,
+            m_canvas, &Canvas::zoomOut);
     auto *zoom = new QLabel(this);
     zoom->setObjectName(QStringLiteral("zoom"));
     zoom->setFixedWidth(kZoomWidth);
     zoom->setAlignment(Qt::AlignCenter);
-    const auto showZoom = [this, zoom] { zoom->setText(tr("%1%").arg(qRound(m_canvas->zoom() * 100))); };
+    const auto showZoom = [this, zoom] { zoom->setText(tr("collage.zoom").arg(qRound(m_canvas->zoom() * 100))); };
     connect(m_canvas, &Canvas::zoomChanged, zoom, showZoom);
     showZoom();
     right->addWidget(zoom);
-    connect(addButton(right, QStringLiteral(":/icons/zoom-in.svg"), tr("放大")), &QAction::triggered, m_canvas,
-            &Canvas::zoomIn);
-    connect(addButton(right, {}, tr("看全图")), &QAction::triggered, m_canvas, &Canvas::zoomToFit);
-    QAction *actualSize = addButton(right, {}, tr("1:1"));
-    actualSize->setToolTip(tr("实际大小\n图片的一个像素对应屏幕的一个像素"));
+    connect(addButton(right, QStringLiteral(":/icons/zoom-in.svg"), tr("collage.zoomIn")), &QAction::triggered,
+            m_canvas, &Canvas::zoomIn);
+    connect(addButton(right, {}, tr("collage.zoomToFit")), &QAction::triggered, m_canvas, &Canvas::zoomToFit);
+    QAction *actualSize = addButton(right, {}, QStringLiteral("1:1"));
+    actualSize->setToolTip(tr("collage.actualSize.hint"));
     connect(actualSize, &QAction::triggered, m_canvas, [this] { m_canvas->setZoom(1); });
 
     auto *barLayout = new QGridLayout(bar);
@@ -281,7 +283,8 @@ QLayout *CollageWindow::createMiddle()
 QLayout *CollageWindow::createRightSide()
 {
     auto *settings = new SettingsPanel(m_document, m_colorSpace, this);
-    settings->setFixedWidth(kRightWidth - 2 * kRightMargin);
+    m_rightWidth = std::max(kRightWidth, settings->neededWidth() + 2 * kRightMargin);
+    settings->setFixedWidth(m_rightWidth - 2 * kRightMargin);
     connect(settings, &SettingsPanel::snappingChanged, m_canvas, &Canvas::setSnapping);
     // 窗口放不下全部设置时可以滚动。滚动条占用右边的空隙，不挡住设置。
     auto *content = new QWidget;
@@ -294,7 +297,7 @@ QLayout *CollageWindow::createRightSide()
     scrollArea->setFrameShape(QFrame::NoFrame);
     scrollArea->setWidgetResizable(true);
     scrollArea->setWidget(content);
-    scrollArea->setFixedWidth(kRightWidth - kRightMargin);
+    scrollArea->setFixedWidth(m_rightWidth - kRightMargin);
 
     const auto createButton = [this](const QString &name, QKeySequence::StandardKey key, auto run) {
         QPushButton *button = ui::createAlignedButton<QPushButton>({}, this);
@@ -304,8 +307,8 @@ QLayout *CollageWindow::createRightSide()
         new QShortcut(key, this, button, &QPushButton::click);
         return button;
     };
-    m_copyButton = createButton(tr("复制图片"), QKeySequence::Copy, &CollageWindow::copy);
-    m_saveButton = createButton(tr("保存图片"), QKeySequence::Save, &CollageWindow::save);
+    m_copyButton = createButton(tr("collage.copy"), QKeySequence::Copy, &CollageWindow::copy);
+    m_saveButton = createButton(tr("collage.save"), QKeySequence::Save, &CollageWindow::save);
     auto *buttons = new QHBoxLayout;
     buttons->setContentsMargins(0, 0, kRightMargin, 0);
     buttons->setSpacing(kMargin);
@@ -361,8 +364,7 @@ bool CollageWindow::confirmClose()
         return true;
     // 退出 Stasis 时，窗口可能在其他程序的后面。
     bringToFront();
-    const ui::SaveChoice choice =
-        ui::askToSave(tr("保存这张拼图吗？"), tr("不保存的话，关掉以后就找不回来了。"), saveText());
+    const ui::SaveChoice choice = ui::askToSave(tr("collage.close"), tr("collage.close.detail"), saveText());
     return choice == ui::SaveChoice::Save ? save() : choice == ui::SaveChoice::Discard;
 }
 
@@ -370,7 +372,7 @@ void CollageWindow::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
     const QColor color = palette().color(QPalette::WindowText);
-    const int right = width() - kRightWidth;
+    const int right = width() - m_rightWidth;
     painter.fillRect(0, 0, kLeftWidth, height(), ui::withOpacity(color, 0.04));
     painter.fillRect(kLeftWidth - 1, 0, 1, height(), ui::withOpacity(color, 0.1));
     painter.fillRect(right, 0, 1, height(), ui::withOpacity(color, 0.1));
@@ -403,8 +405,8 @@ void CollageWindow::chooseFiles()
     QSettings settings;
     const QString directory =
         settings.value(kDirectoryKey, QStandardPaths::writableLocation(QStandardPaths::DesktopLocation)).toString();
-    const QStringList paths =
-        QFileDialog::getOpenFileNames(this, tr("添加图片"), directory, tr("图片 (%1)").arg(patterns.join(u' ')));
+    const QStringList paths = QFileDialog::getOpenFileNames(this, tr("collage.add.title"), directory,
+                                                            tr("collage.add.filter").arg(patterns.join(u' ')));
     if (paths.isEmpty())
         return;
     settings.setValue(kDirectoryKey, QFileInfo(paths.first()).absolutePath());
@@ -435,8 +437,8 @@ void CollageWindow::addRead(const QStringList &paths, QList<QImage> images)
         this,
         [this, unread] {
             bringToFront();
-            ui::showWarning(tr("有 %1 个文件打不开").arg(unread.size()),
-                            tr("%1 不是图片，或者已经损坏。").arg(unread.join(u'、')));
+            ui::showWarning(tr("collage.unreadable").arg(unread.size()),
+                            tr("collage.unreadable.detail").arg(unread.join(tr("list.separator"))));
         },
         Qt::QueuedConnection);
 }
@@ -473,7 +475,7 @@ void CollageWindow::refresh()
     m_copyButton->setEnabled(hasImages);
     m_saveButton->setEnabled(hasImages);
     const QSize size = collage.layOut().canvas;
-    m_size->setText(hasImages ? tr("%1 × %2 px").arg(size.width()).arg(size.height()) : QString());
+    m_size->setText(hasImages ? QStringLiteral("%1 × %2 px").arg(size.width()).arg(size.height()) : QString());
     updateJoins();
 }
 
@@ -481,24 +483,24 @@ void CollageWindow::updateExportNames()
 {
     if (m_doneTimer.isActive())
         return;
-    m_copyButton->setText(tr("复制图片"));
+    m_copyButton->setText(tr("collage.copy"));
     m_saveButton->setText(saveText());
 }
 
 void CollageWindow::copy()
 {
     output::copyImage(m_document->collage().render());
-    m_copyButton->setText(tr("已复制"));
+    m_copyButton->setText(tr("collage.copied"));
     m_doneTimer.start();
 }
 
 bool CollageWindow::save()
 {
     const Collage collage = m_document->collage();
-    if (!output::saveImage(collage.render(), tr("拼图")))
+    if (!output::saveImage(collage.render(), output::ImageKind::Collage))
         return false;
     m_saved = collage;
-    m_saveButton->setText(tr("已保存"));
+    m_saveButton->setText(tr("collage.saved"));
     m_doneTimer.start();
     return true;
 }
@@ -537,8 +539,7 @@ void CollageWindow::updateJoins()
     if (suggested == joinable.cend())
         return;
     m_suggested = *suggested;
-    m_suggestionText->setText(
-        tr("第 %1 张和第 %2 张有一段内容相同，可以合成一张").arg(m_suggested + 1).arg(m_suggested + 2));
+    m_suggestionText->setText(tr("collage.join.suggestion").arg(m_suggested + 1).arg(m_suggested + 2));
 }
 
 void CollageWindow::joinAt(int index)

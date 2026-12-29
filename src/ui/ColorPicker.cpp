@@ -172,8 +172,8 @@ ColorPicker::ColorPicker(const QColorTransform &toDisplay, QWidget *parent)
     };
 
     m_input = new QLineEdit(panel);
-    m_input->setPlaceholderText(tr("HEX 或 RGB，回车确认"));
-    m_input->setToolTip(tr("例如 #d84a2e 或 216, 74, 46"));
+    m_input->setPlaceholderText(tr("options.color.input"));
+    m_input->setToolTip(tr("options.color.input.hint"));
     connect(m_input, &QLineEdit::returnPressed, this, &ColorPicker::applyInput);
     connect(m_input, &QLineEdit::textEdited, this, [this] { setInputValid(true); });
 
@@ -182,7 +182,7 @@ ColorPicker::ColorPicker(const QColorTransform &toDisplay, QWidget *parent)
     // 色块的圆点四周有空白，少留一些边距，圆点才和上面的渐变左边对齐。
     recentLayout->setContentsMargins(2, 0, 2, 2);
     recentLayout->setSpacing(2);
-    auto *title = new QLabel(tr("最近使用"), m_recent);
+    auto *title = new QLabel(tr("options.color.recent"), m_recent);
     title->setIndent(4);
     recentLayout->addWidget(title);
     m_recentRow = new QHBoxLayout;

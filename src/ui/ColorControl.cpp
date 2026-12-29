@@ -18,7 +18,7 @@ ColorControl::ColorControl(const QColorTransform &toDisplay, QWidget *parent)
     m_layout->setSpacing(2);
 
     m_custom = new ColorSwatch(toDisplay, QColor(), true, this);
-    m_custom->setToolTip(tr("自定义颜色"));
+    m_custom->setToolTip(tr("options.color.custom"));
     connect(m_custom, &QAbstractButton::clicked, this, [this] {
         // 正在用的可能还没有列出，例如上次截图留下的。先记下来，换成别的以后还能找回来。
         rememberCustomColor();
@@ -38,7 +38,7 @@ void ColorControl::setPresets(const QList<QColor> &colors)
     m_presets.clear();
     for (const QColor &color : colors) {
         auto *swatch = new ColorSwatch(m_toDisplay, color, false, this);
-        swatch->setToolTip(color.alpha() == 0 ? tr("透明") : color.name());
+        swatch->setToolTip(color.alpha() == 0 ? tr("options.color.transparent") : color.name());
         connect(swatch, &QAbstractButton::clicked, this, [this, color] { choose(color); });
         m_layout->insertWidget(int(m_presets.size()), swatch);
         // 控件正显示时，新加的色块默认要等到事件循环才显示，外面的菜单算尺寸时会漏掉它们。

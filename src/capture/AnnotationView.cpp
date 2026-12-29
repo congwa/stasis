@@ -62,7 +62,7 @@ AnnotationView::AnnotationView(const QImage &image, ToolState *tools, Qt::Window
     MouseKeys::enableIn(this);
 
     // 只有快捷键，不放进工具栏。
-    auto *deleteAction = new QAction(tr("删除标注"), this);
+    auto *deleteAction = new QAction(tr("command.deleteAnnotation"), this);
     deleteAction->setShortcuts(kDeleteKeys);
     connect(deleteAction, &QAction::triggered, this, &AnnotationView::deleteSelectedAnnotation);
     addAction(deleteAction);
@@ -564,7 +564,7 @@ void AnnotationView::startSmartMosaic()
     // 盖住的地方要能选中和调整，漏掉的要能点一下补上，用画笔时都做不到。
     m_tools->setBrush(false);
     m_propertyBar->setSmartMosaicEnabled(false);
-    m_propertyBar->setSmartMosaicStatus(tr("正在识别…"));
+    m_propertyBar->setSmartMosaicStatus(tr("options.mosaic.smart.running"));
     updatePanels();
 
     const QImage image = exportedImage({});
@@ -599,18 +599,18 @@ void AnnotationView::startSmartMosaic()
                 annotations.add(holder->createMosaic(style, area));
         }
         if (!content.secrets.isEmpty())
-            bar->setSmartMosaicStatus(tr("盖住了 %1 处，漏掉的点一下补上").arg(content.secrets.size()));
+            bar->setSmartMosaicStatus(tr("options.mosaic.smart.found").arg(content.secrets.size()));
         else if (!lines.isEmpty())
-            bar->setSmartMosaicStatus(tr("没有找到隐私信息，点文字盖住整行"));
+            bar->setSmartMosaicStatus(tr("options.mosaic.smart.nothing"));
         else
-            bar->setSmartMosaicStatus(tr("没有识别到文字，请手动打码"));
+            bar->setSmartMosaicStatus(tr("options.mosaic.smart.noText"));
         holder->updateAnnotations(holder->visibleArea());
         holder->updatePanels();
     };
     QtConcurrent::run(findPrivateContent, image, mosaicPatterns()).then(this, showContent).onFailed(this, [this] {
         m_propertyBar->setSmartMosaicEnabled(true);
         AnnotationView *holder = annotationHolder();
-        holder->m_propertyBar->setSmartMosaicStatus(tr("没能识别文字，请手动打码"));
+        holder->m_propertyBar->setSmartMosaicStatus(tr("options.mosaic.smart.failed"));
         holder->updatePanels();
     });
 }

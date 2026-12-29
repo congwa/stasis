@@ -14,6 +14,7 @@
 #include "settings/UpdatePage.h"
 #include "ui/Colors.h"
 
+#include <QComboBox>
 #include <QHBoxLayout>
 #include <QListWidget>
 #include <QPainter>
@@ -70,13 +71,22 @@ public:
 } // namespace
 
 SettingsWindow::SettingsWindow(GlobalShortcuts *globalShortcuts, CaptureHistory &history, update::Updater *updater)
+    : m_globalShortcuts(globalShortcuts)
+    , m_history(history)
+    , m_updater(updater)
 {
     setAttribute(Qt::WA_DeleteOnClose);
-    setWindowTitle(tr("Stasis 设置"));
     // 点空白处时接收焦点，正在等用户按键的框就会取消。
     setFocusPolicy(Qt::ClickFocus);
     new QShortcut(QKeySequence::Close, this, this, &QWidget::close);
+    createContent();
+    setMinimumHeight(kMinHeight);
+    resize(sizeHint().width(), std::min(kDefaultHeight, screen()->availableGeometry().height() - kScreenMargin));
+}
 
+void SettingsWindow::createContent()
+{
+    setWindowTitle(tr("settings.title"));
     auto *menu = new QListWidget(this);
     menu->setFixedWidth(kMenuWidth - 2 * kMenuMargin);
     menu->setFrameShape(QFrame::NoFrame);
@@ -86,23 +96,23 @@ SettingsWindow::SettingsWindow(GlobalShortcuts *globalShortcuts, CaptureHistory 
     pages->setFixedWidth(kPageWidth);
     connect(menu, &QListWidget::currentRowChanged, pages, &QStackedWidget::setCurrentIndex);
 
-    new QListWidgetItem(QIcon(QStringLiteral(":/icons/keyboard.svg")), tr("快捷键"), menu);
-    pages->addWidget(new ShortcutsPage(globalShortcuts));
-    new QListWidgetItem(QIcon(QStringLiteral(":/icons/capture.svg")), tr("截图"), menu);
-    pages->addWidget(new CapturePage(history));
-    new QListWidgetItem(QIcon(QStringLiteral(":/icons/toolbar.svg")), tr("工具栏"), menu);
+    new QListWidgetItem(QIcon(QStringLiteral(":/icons/keyboard.svg")), tr("settings.shortcuts.title"), menu);
+    pages->addWidget(new ShortcutsPage(m_globalShortcuts));
+    new QListWidgetItem(QIcon(QStringLiteral(":/icons/capture.svg")), tr("settings.screenshots.title"), menu);
+    pages->addWidget(new CapturePage(m_history));
+    new QListWidgetItem(QIcon(QStringLiteral(":/icons/toolbar.svg")), tr("settings.toolbar.title"), menu);
     pages->addWidget(new ToolbarPage);
-    new QListWidgetItem(QIcon(QStringLiteral(":/icons/smart-mosaic.svg")), tr("智能打码"), menu);
+    new QListWidgetItem(QIcon(QStringLiteral(":/icons/smart-mosaic.svg")), tr("settings.mosaic.title"), menu);
     pages->addWidget(new MosaicPage);
-    new QListWidgetItem(QIcon(QStringLiteral(":/icons/record.svg")), tr("录屏"), menu);
+    new QListWidgetItem(QIcon(QStringLiteral(":/icons/record.svg")), tr("settings.recordings.title"), menu);
     pages->addWidget(new RecordingPage);
-    new QListWidgetItem(QIcon(QStringLiteral(":/icons/appearance.svg")), tr("外观"), menu);
+    new QListWidgetItem(QIcon(QStringLiteral(":/icons/appearance.svg")), tr("settings.appearance.title"), menu);
     pages->addWidget(new AppearancePage);
-    new QListWidgetItem(QIcon(QStringLiteral(":/icons/general.svg")), tr("通用"), menu);
+    new QListWidgetItem(QIcon(QStringLiteral(":/icons/general.svg")), tr("settings.general.title"), menu);
     pages->addWidget(new GeneralPage);
-    m_updates = new QListWidgetItem(QIcon(QStringLiteral(":/icons/update.svg")), tr("更新"), menu);
-    pages->addWidget(new UpdatePage(updater));
-    new QListWidgetItem(QIcon(QStringLiteral(":/icons/about.svg")), tr("关于"), menu);
+    m_updates = new QListWidgetItem(QIcon(QStringLiteral(":/icons/update.svg")), tr("settings.updates.title"), menu);
+    pages->addWidget(new UpdatePage(m_updater));
+    new QListWidgetItem(QIcon(QStringLiteral(":/icons/about.svg")), tr("settings.about.title"), menu);
     pages->addWidget(new AboutPage);
     menu->setCurrentRow(0);
     m_menu = menu;
@@ -115,13 +125,27 @@ SettingsWindow::SettingsWindow(GlobalShortcuts *globalShortcuts, CaptureHistory 
     menuLayout->addWidget(menu);
     layout->addLayout(menuLayout);
     layout->addWidget(pages);
-    setMinimumHeight(kMinHeight);
-    resize(sizeHint().width(), std::min(kDefaultHeight, screen()->availableGeometry().height() - kScreenMargin));
 }
 
 void SettingsWindow::showUpdates()
 {
     m_menu->setCurrentItem(m_updates);
+}
+
+void SettingsWindow::changeEvent(QEvent *event)
+{
+    QWidget::changeEvent(event);
+    if (event->type() != QEvent::LanguageChange)
+        return;
+    const int page = m_menu->currentRow();
+    // 只有“语言”是下拉框，用键盘换语言时可以接着换。
+    const bool choosesWithKeyboard = qobject_cast<QComboBox *>(focusWidget());
+    qDeleteAll(findChildren<QWidget *>(Qt::FindDirectChildrenOnly));
+    delete layout();
+    createContent();
+    m_menu->setCurrentRow(page);
+    if (choosesWithKeyboard)
+        findChild<QComboBox *>()->setFocus();
 }
 
 void SettingsWindow::closeEvent(QCloseEvent *event)

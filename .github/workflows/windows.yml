@@ -1,6 +1,6 @@
 name: windows
 
-# 手边没有开着的 Windows 电脑时，在这里检查并生成 Windows 安装包。只能手动运行，步骤见 README 的“发布新版本”。
+# 手边没有开着的 Windows 电脑时，在这里检查并生成 Windows 安装包。只能手动运行，步骤见 README.zh-Hans.md 的“发布新版本”。
 on: workflow_dispatch
 
 permissions:

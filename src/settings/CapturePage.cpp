@@ -25,19 +25,18 @@ QString historyHint()
     const Command &command = earlierCaptureCommand();
     const QKeySequence shortcut = Shortcuts::shared()->shortcut(command);
     if (shortcut.isEmpty())
-        return CapturePage::tr("在“快捷键”里设好“%1”，截图时就能打开截过的图接着改。").arg(command.name);
-    return CapturePage::tr("截图时按 %1 打开上一张截过的图，选区和标注都在，能接着改。")
-        .arg(shortcutText(command, shortcut));
+        return CapturePage::tr("settings.screenshots.history.noShortcut");
+    return CapturePage::tr("settings.screenshots.history.hint").arg(shortcutText(command, shortcut));
 }
 
 } // namespace
 
 CapturePage::CapturePage(CaptureHistory &history)
 {
-    createHeader(this, tr("截图"), nullptr);
+    createHeader(this, tr("settings.screenshots.title"), nullptr);
     auto *content = new ScrollingContent;
     layout()->addWidget(content);
-    content->contentLayout()->addWidget(createHeading(tr("历史截图"), 1, content->widget()));
+    content->contentLayout()->addWidget(createHeading(tr("settings.screenshots.history"), 1, content->widget()));
     QLabel *hint = createDetail(historyHint(), content->widget());
     hint->setWordWrap(true);
     connect(Shortcuts::shared(), &Shortcuts::changed, hint, [hint] { hint->setText(historyHint()); });
@@ -48,31 +47,34 @@ CapturePage::CapturePage(CaptureHistory &history)
     auto *row = new QWidget(card);
     auto *limit = new QSpinBox(row);
     limit->setRange(1, CaptureHistory::kMaxLimit);
-    limit->setSuffix(tr(" 张"));
+    // 数量前后的文字，语言不同位置也不同。
+    const QString limitText = tr("settings.screenshots.keep.value");
+    limit->setPrefix(limitText.section(QStringLiteral("%1"), 0, 0));
+    limit->setSuffix(limitText.section(QStringLiteral("%1"), 1));
     limit->setValue(history.limit());
     // 输入完才生效。改小会丢掉较早的历史截图，输入 15 时不能先当成 1。
     limit->setKeyboardTracking(false);
     connect(limit, &QSpinBox::valueChanged, this, [&history](int value) { history.setLimit(value); });
     QGridLayout *layout = createRowLayout(row);
     layout->setColumnStretch(0, 1);
-    layout->addWidget(new QLabel(tr("最多保留"), row), 0, 0);
+    layout->addWidget(new QLabel(tr("settings.screenshots.keep"), row), 0, 0);
     layout->addWidget(limit, 0, 1);
-    layout->addWidget(
-        createDetail(tr("1 到 %1 张。存在磁盘上，5K 屏幕每张约 56 MB。").arg(CaptureHistory::kMaxLimit), row), 1, 0, 1,
-        2);
+    layout->addWidget(createDetail(tr("settings.screenshots.keep.hint").arg(CaptureHistory::kMaxLimit), row), 1, 0, 1,
+                      2);
     card->layout()->addWidget(row);
 
     content->contentLayout()->addSpacing(kGroupSpacing);
-    content->contentLayout()->addWidget(createHeading(tr("保存截图"), 1, content->widget()));
+    content->contentLayout()->addWidget(createHeading(tr("settings.screenshots.save"), 1, content->widget()));
     auto *saveCard = new Card(content->widget());
     content->contentLayout()->addWidget(saveCard);
-    auto *directOption = new QCheckBox(tr("直接保存，不弹出对话框"));
+    auto *directOption = new QCheckBox(tr("settings.screenshots.saveDirectly"));
     directOption->setChecked(output::savesDirectly());
     addOption(saveCard, directOption);
-    auto *copiesOption = new QCheckBox(tr("复制时也保存一份"));
+    auto *copiesOption = new QCheckBox(tr("settings.screenshots.saveCopies"));
     copiesOption->setChecked(output::savesCopies());
     addOption(saveCard, copiesOption);
-    QLabel *directory = addDirectory(saveCard, tr("截图保存到"), output::imageDirectory, output::setImageDirectory);
+    QLabel *directory =
+        addDirectory(saveCard, tr("settings.screenshots.directory"), output::imageDirectory, output::setImageDirectory);
     directory->setObjectName("imageDirectory");
     // 两个都没有勾选时，用不到这个文件夹。
     const auto refresh = [row = directory->parentWidget()] {
@@ -89,8 +91,8 @@ CapturePage::CapturePage(CaptureHistory &history)
     });
 
     content->contentLayout()->addSpacing(kGroupSpacing);
-    content->contentLayout()->addWidget(createHeading(tr("默认保存格式"), 1, content->widget()));
-    content->contentLayout()->addWidget(createDetail(tr("弹出保存对话框时，还可以换成别的。"), content->widget()));
+    content->contentLayout()->addWidget(createHeading(tr("settings.screenshots.format"), 1, content->widget()));
+    content->contentLayout()->addWidget(createDetail(tr("settings.screenshots.format.hint"), content->widget()));
     auto *formatCard = new Card(content->widget());
     content->contentLayout()->addWidget(formatCard);
     content->contentLayout()->addStretch();
@@ -108,7 +110,7 @@ CapturePage::CapturePage(CaptureHistory &history)
         QGridLayout *formatLayout = createRowLayout(formatRow);
         formatLayout->setColumnStretch(1, 1);
         formatLayout->addWidget(button, 0, 0);
-        formatLayout->addWidget(createDetail(format.detail, formatRow), 0, 1);
+        formatLayout->addWidget(createDetail(tr(format.detailKey), formatRow), 0, 1);
         formatCard->layout()->addWidget(formatRow);
     }
 }

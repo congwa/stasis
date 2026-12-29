@@ -91,7 +91,7 @@ ScreenCaptureResult capture(const QList<Target> &targets)
         for (size_t i = 0; i < screens.size(); ++i) {
             QImage image = screens[i]->read({{}, screens[i]->size()});
             if (image.isNull())
-                return {.error = tr("没能截到屏幕画面，请再截一次。")};
+                return {.error = tr("screen.failed")};
             image.setDevicePixelRatio(targets[qsizetype(i)].scale);
             image.setColorSpace(QColorSpace::SRgb);
             ImagePatch pointer;
@@ -100,7 +100,7 @@ ScreenCaptureResult capture(const QList<Target> &targets)
             result.frames.append({targets[qsizetype(i)].geometry, std::move(image), pointer});
         }
     } catch (const winrt::hresult_error &error) {
-        return {.error = tr("没能截到屏幕画面，请再截一次。系统给出的原因：%1").arg(reasonOf(error))};
+        return {.error = tr("screen.failed.reason").arg(reasonOf(error))};
     }
     return result;
 }
@@ -172,7 +172,7 @@ private:
                 });
             }
         } catch (const winrt::hresult_error &error) {
-            const QString text = tr("截取中断了，已经拼好的部分还能保存。原因：%1").arg(reasonOf(error));
+            const QString text = tr("screen.interrupted").arg(reasonOf(error));
             QMetaObject::invokeMethod(qApp, [state, text] {
                 if (!state->isStopped)
                     state->onError(text);

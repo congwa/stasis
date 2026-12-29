@@ -85,7 +85,7 @@ Magnifier::Magnifier()
     layout->setAlignment(colorRow, Qt::AlignHCenter);
     m_originHint = new QLabel;
     m_originHint->setObjectName(QStringLiteral("originHint"));
-    for (QLabel *hint : {new QLabel(tr("Shift: 切换 HEX/RGB")), new QLabel(tr("C: 复制颜色")), m_originHint})
+    for (QLabel *hint : {new QLabel(tr("magnifier.format")), new QLabel(tr("magnifier.copy")), m_originHint})
         layout->addWidget(hint, 0, Qt::AlignHCenter);
     setFixedSize(kLens.width() + kBorder * 2, layout->sizeHint().height());
 }
@@ -194,7 +194,7 @@ void Magnifier::updateText()
 #endif
     const QPoint position = m_relative ? m_pixel : screen + m_pixel;
     m_coordinates->setText(QStringLiteral("(%1, %2)").arg(position.x()).arg(position.y()));
-    m_originHint->setText(m_relative ? tr("P: 坐标改从主屏幕算起") : tr("P: 坐标改从当前屏幕算起"));
+    m_originHint->setText(m_relative ? tr("magnifier.fromMainScreen") : tr("magnifier.fromThisScreen"));
     const QColor color = m_toSRgb.map(m_frame.image.pixelColor(m_pixel));
     m_color->setText(m_rgb ? QStringLiteral("rgb(%1, %2, %3)").arg(color.red()).arg(color.green()).arg(color.blue())
                            : color.name());

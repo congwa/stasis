@@ -40,9 +40,9 @@ MosaicPage::MosaicPage()
     : m_content(new ScrollingContent)
     , m_card(new Card(m_content->widget()))
 {
-    auto *addButton = new QPushButton(tr("添加规则"), this);
+    auto *addButton = new QPushButton(tr("settings.mosaic.add"), this);
     connect(addButton, &QPushButton::clicked, this, &MosaicPage::addRule);
-    createHeader(this, tr("智能打码"), addButton, tr("电话、邮箱等会自动盖住，还想盖住别的就加规则。"));
+    createHeader(this, tr("settings.mosaic.title"), addButton, tr("settings.mosaic.hint"));
     layout()->addWidget(m_content);
 
     for (const QString &rule : mosaicRules())
@@ -57,11 +57,11 @@ MosaicPage::MosaicPage()
     QGridLayout *grid = createRowLayout(examples);
     grid->setColumnStretch(1, 1);
     for (const auto &[rule, meaning] : {
-             std::pair(QStringLiteral(R"(张三|李四)"), tr("文字直接写，| 表示“或者”")),
-             std::pair(QStringLiteral(R"(EMP-\d{6})"), tr("EMP- 和后面的 6 个数字")),
-             std::pair(exampleMosaicRule(), tr("有括号时，只盖括号里的")),
-             std::pair(QStringLiteral(R"(项目.*)"), tr(".* 是任意内容，只写 * 不行")),
-             std::pair(QStringLiteral(R"(v1\.0)"), tr("要找符号本身，前面加 \\")),
+             std::pair(tr("settings.mosaic.example.words"), tr("settings.mosaic.example.words.meaning")),
+             std::pair(QStringLiteral(R"(EMP-\d{6})"), tr("settings.mosaic.example.digits.meaning")),
+             std::pair(exampleMosaicRule(), tr("settings.mosaic.example.group.meaning")),
+             std::pair(tr("settings.mosaic.example.any"), tr("settings.mosaic.example.any.meaning")),
+             std::pair(QStringLiteral(R"(v1\.0)"), tr("settings.mosaic.example.symbol.meaning")),
          }) {
         auto *example = new QLabel(rule, examples);
         example->setFont(ruleFont());
@@ -73,10 +73,8 @@ MosaicPage::MosaicPage()
     QVBoxLayout *layout = m_content->contentLayout();
     layout->addWidget(m_card);
     layout->addSpacing(kGroupSpacing);
-    layout->addWidget(createHeading(tr("怎么写"), 1, content));
-    layout->addWidget(createDetail(tr("用 PCRE 正则表达式，和 JavaScript 的写法基本一样。\n"
-                                      "两边不加 /，末尾不加 i、g。不区分大小写。"),
-                                   content));
+    layout->addWidget(createHeading(tr("settings.mosaic.guide"), 1, content));
+    layout->addWidget(createDetail(tr("settings.mosaic.guide.hint"), content));
     layout->addWidget(guide);
     layout->addStretch();
 }
@@ -97,8 +95,8 @@ QLineEdit *MosaicPage::addRow(const QString &rule)
     field->setFont(ruleFont());
     field->setFixedHeight(kFieldHeight);
     field->setTextMargins(kFieldPadding, 0, kFieldPadding, 0);
-    field->setPlaceholderText(tr("例如 %1").arg(exampleMosaicRule()));
-    auto *deleteButton = new QPushButton(tr("删除"), row);
+    field->setPlaceholderText(tr("settings.mosaic.placeholder").arg(exampleMosaicRule()));
+    auto *deleteButton = new QPushButton(tr("settings.mosaic.delete"), row);
     // 空的框没有可删的，隐藏时留着位置，开始输入后框的宽度不变。
     QSizePolicy policy = deleteButton->sizePolicy();
     policy.setRetainSizeWhenHidden(true);

@@ -21,16 +21,24 @@ class SettingsWindow : public QWidget {
     Q_OBJECT
 
 public:
+    // 窗口关闭以前，三个参数都要一直有效。
     SettingsWindow(GlobalShortcuts *globalShortcuts, CaptureHistory &history, update::Updater *updater);
 
     // 切换到“更新”。
     void showUpdates();
 
 protected:
+    // 换了界面语言时，全部内容用新的语言重建，窗口的位置、大小和选中的一页不变。
+    void changeEvent(QEvent *event) override;
     void closeEvent(QCloseEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
 
 private:
+    void createContent();
+
+    GlobalShortcuts *m_globalShortcuts = nullptr;
+    CaptureHistory &m_history;
+    update::Updater *m_updater = nullptr;
     QListWidget *m_menu = nullptr;
     // 左边菜单里的“更新”。
     QListWidgetItem *m_updates = nullptr;

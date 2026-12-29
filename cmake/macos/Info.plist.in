@@ -3,11 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>zh_CN</string>
+	<string>en</string>
 	<key>CFBundleLocalizations</key>
-	<array>
-		<string>zh_CN</string>
-	</array>
+	<array>${bundle_languages}</array>
 	<key>CFBundleExecutable</key>
 	<string>${MACOSX_BUNDLE_EXECUTABLE_NAME}</string>
 	<key>CFBundleIconFile</key>
@@ -39,7 +37,7 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>录屏时录下麦克风的声音</string>
+	<string>${microphone_purpose}</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

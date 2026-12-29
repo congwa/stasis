@@ -25,4 +25,4 @@ cmake --workflow --preset debug
 
 - `src/app` 和 `src/platform`：截屏、权限、全局快捷键、窗口层级不在端到端测试里。改了要运行 `build/debug/Stasis.app` 实际操作；自己操作不了就请用户试，并说明哪些没有验证。旧的实例还在运行时，`open` 不会启动新程序，要先从菜单栏退出。
 - Stasis 用 MIT 许可证。参考别的项目时，GPL 和 LGPL 的（macshot、Flameshot、ksnip、kImageAnnotator、Snow Shot、ShareX、eSearch）只能参考思路，不能复制代码；MIT 的（Capso、capcap、ScrollSnap、Sparkle）复制时保留版权声明。
-- 注释、界面文字、文档和提交说明用简体中文。用户要求时才提交。
+- 界面文字（`translations/`）和 README 要中英文一起改。注释和提交说明用简体中文。用户要求时才提交。

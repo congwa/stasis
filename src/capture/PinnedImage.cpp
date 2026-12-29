@@ -75,7 +75,7 @@ PinnedImage::PinnedImage(const QImage &image, const QPoint &topLeft, const QRect
     setAttribute(Qt::WA_ShowWithoutActivating);
     tools->setParent(this);
 
-    m_finishAction = new QAction(ui::createIcon(QStringLiteral(":/icons/check.svg")), tr("完成标注"), this);
+    m_finishAction = new QAction(ui::createIcon(QStringLiteral(":/icons/check.svg")), tr("pin.finish"), this);
     m_finishAction->setShortcuts(kConfirmKeys + kLeaveKeys);
     showShortcutInToolTip(m_finishAction);
     connect(m_finishAction, &QAction::triggered, this, &PinnedImage::finish);
@@ -100,25 +100,25 @@ PinnedImage::PinnedImage(const QImage &image, const QPoint &topLeft, const QRect
     m_opacityTimer.setSingleShot(true);
     m_opacityTimer.setInterval(kOpacityShownTime);
     connect(&m_opacityTimer, &QTimer::timeout, &m_opacityWindow, &QWidget::hide);
+}
 
-    QAction *annotateAction = m_menu.addAction(tr("标注"), this, &PinnedImage::annotate);
-    QAction *leaveAction = m_menu.addAction(tr("完成标注"), this, &PinnedImage::finish);
+void PinnedImage::fillMenu()
+{
+    m_menu.clear();
+    if (m_opacity)
+        m_menu.addAction(tr("pin.finish"), this, &PinnedImage::finish);
+    else
+        m_menu.addAction(tr("pin.annotate"), this, &PinnedImage::annotate);
     m_menu.addSeparator();
-    m_menu.addAction(tr("复制图片"), this, [this] { copyScreenshot(result(), m_place, this); });
-    QAction *saveAction = m_menu.addAction({}, this, &PinnedImage::save);
-    m_menu.addAction(tr("加入拼图"), this, [this] { collage::showCollage({result()}); });
+    m_menu.addAction(tr("pin.copy"), this, [this] { copyScreenshot(result(), m_place, this); });
+    // 省略号表示会弹出对话框。
+    m_menu.addAction(output::savesDirectly() ? tr("pin.save") : tr("pin.saveAs"), this, &PinnedImage::save);
+    m_menu.addAction(tr("pin.addToCollage"), this, [this] { collage::showCollage({result()}); });
     m_menu.addSeparator();
-    m_menu.addAction(tr("水平翻转"), this, [this] { transform(QTransform::fromScale(-1, 1)); });
-    m_menu.addAction(tr("垂直翻转"), this, [this] { transform(QTransform::fromScale(1, -1)); });
-    m_menu.addAction(tr("向左旋转 90°"), this, [this] { transform(QTransform().rotate(-90)); });
-    m_menu.addAction(tr("向右旋转 90°"), this, [this] { transform(QTransform().rotate(90)); });
-    connect(&m_menu, &QMenu::aboutToShow, this, [this, annotateAction, leaveAction, saveAction] {
-        // 省略号表示会弹出对话框。
-        saveAction->setText(output::savesDirectly() ? tr("保存图片") : tr("保存图片…"));
-        annotateAction->setVisible(!m_opacity);
-        leaveAction->setVisible(m_opacity.has_value());
-        platform::preparePopupWindow(&m_menu);
-    });
+    m_menu.addAction(tr("pin.flipHorizontally"), this, [this] { transform(QTransform::fromScale(-1, 1)); });
+    m_menu.addAction(tr("pin.flipVertically"), this, [this] { transform(QTransform::fromScale(1, -1)); });
+    m_menu.addAction(tr("pin.rotateLeft"), this, [this] { transform(QTransform().rotate(-90)); });
+    m_menu.addAction(tr("pin.rotateRight"), this, [this] { transform(QTransform().rotate(90)); });
 }
 
 void PinnedImage::showPinned()
@@ -412,7 +412,7 @@ void PinnedImage::wheelEvent(QWheelEvent *event)
 
 void PinnedImage::showOpacity()
 {
-    m_opacityLabel.setText(tr("不透明度：%1%").arg(qRound(windowOpacity() * 100)));
+    m_opacityLabel.setText(tr("pin.opacity").arg(qRound(windowOpacity() * 100)));
     m_opacityLabel.adjustSize();
     m_opacityWindow.resize(m_opacityLabel.size());
     platform::prepareOverlayWindow(&m_opacityWindow);
@@ -422,8 +422,11 @@ void PinnedImage::showOpacity()
 
 void PinnedImage::contextMenuEvent(QContextMenuEvent *event)
 {
-    if (!isOnPanel(event->pos()))
+    if (!isOnPanel(event->pos())) {
+        fillMenu();
+        platform::preparePopupWindow(&m_menu);
         m_menu.popup(event->globalPos());
+    }
 }
 
 void PinnedImage::transform(const QTransform &transform)

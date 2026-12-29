@@ -52,7 +52,7 @@ protected:
 
 QString takenProblem(const QKeySequence &shortcut)
 {
-    return ShortcutsPage::tr("%1 不能用，可能被其他程序占用了，请换一个").arg(ui::shortcutText(shortcut));
+    return ShortcutsPage::tr("settings.shortcuts.unavailable").arg(ui::shortcutText(shortcut));
 }
 
 } // namespace
@@ -62,10 +62,10 @@ ShortcutsPage::ShortcutsPage(GlobalShortcuts *globalShortcuts)
     , m_tabs(new TabBar(this))
     , m_stack(new QStackedWidget(this))
 {
-    auto *restoreButton = new QPushButton(tr("全部恢复默认"), this);
+    auto *restoreButton = new QPushButton(tr("settings.shortcuts.restoreAll"), this);
     restoreButton->setObjectName("restoreDefaults");
     QVBoxLayout *header =
-        createHeader(this, tr("快捷键"), restoreButton, tr("点一下右边的输入框，然后按下新的快捷键。按 Esc 取消。"));
+        createHeader(this, tr("settings.shortcuts.title"), restoreButton, tr("settings.shortcuts.hint"));
     header->addWidget(m_tabs);
     header->addSpacing(kSpacing);
 
@@ -75,18 +75,18 @@ ShortcutsPage::ShortcutsPage(GlobalShortcuts *globalShortcuts)
         m_stack->addWidget(content);
         return content->contentLayout();
     };
-    QVBoxLayout *capture = addTab(tr("截图"));
-    capture->addWidget(createHeading(tr("全局快捷键"), 1, this));
-    addGroup(capture, tr("在任何程序里都能用"), globalCommands());
+    QVBoxLayout *capture = addTab(tr("settings.shortcuts.capture"));
+    capture->addWidget(createHeading(tr("settings.shortcuts.global"), 1, this));
+    addGroup(capture, tr("settings.shortcuts.global.hint"), globalCommands());
     capture->addSpacing(kGroupSpacing);
-    capture->addWidget(createHeading(tr("画面和选区"), 1, this));
-    addGroup(capture, tr("开始截图后就能用，不用先框选"), beforeSelectionCommands());
+    capture->addWidget(createHeading(tr("settings.shortcuts.beforeSelection"), 1, this));
+    addGroup(capture, tr("settings.shortcuts.beforeSelection.hint"), beforeSelectionCommands());
     capture->addSpacing(kGroupSpacing);
-    capture->addWidget(createHeading(tr("处理截图"), 1, this));
-    addGroup(capture, tr("选好截图区域后可用"), outputCommands());
+    capture->addWidget(createHeading(tr("settings.shortcuts.afterSelection"), 1, this));
+    addGroup(capture, tr("settings.shortcuts.afterSelection.hint"), outputCommands());
     capture->addStretch();
-    QVBoxLayout *tools = addTab(tr("标注"));
-    addGroup(tools, tr("选好截图区域后，按一下打开，再按一下收起"), toolCommands());
+    QVBoxLayout *tools = addTab(tr("settings.shortcuts.annotation"));
+    addGroup(tools, tr("settings.shortcuts.annotation.hint"), toolCommands());
     tools->addStretch();
     // 点标签时接收焦点，正在等用户按键的框就会取消。
     m_tabs->setFocusPolicy(Qt::StrongFocus);
@@ -139,13 +139,13 @@ QString ShortcutsPage::problemWith(const Command &command, const QKeySequence &s
     if (command.isGlobal && !(shortcut[0].keyboardModifiers() & ~Qt::ShiftModifier)
         && !isFunctionKey(shortcut[0].key())) {
 #ifdef Q_OS_MACOS
-        return tr("要加上 Cmd、Ctrl 或 Opt，否则会影响打字");
+        return tr("settings.shortcuts.needsModifier.macos");
 #else
-        return tr("要加上 Ctrl 或 Alt，否则会影响打字");
+        return tr("settings.shortcuts.needsModifier.windows");
 #endif
     }
     if (const QString use = Shortcuts::shared()->useOf(shortcut, command); !use.isEmpty())
-        return tr("%1 已用于“%2”，请换一个").arg(shortcutText(command, shortcut), use);
+        return tr("settings.shortcuts.used").arg(shortcutText(command, shortcut), use);
     if (command.isGlobal && !m_globalShortcuts->hotkey(command)->setShortcut(shortcut))
         return takenProblem(shortcut);
     return {};
@@ -159,7 +159,8 @@ void ShortcutsPage::showProblem(ShortcutRow *row, const QString &problem)
 
 void ShortcutsPage::restoreDefaults()
 {
-    if (!ui::confirm(tr("全部恢复默认？"), tr("截图和标注的快捷键都会变回默认的，不能撤销。"), tr("恢复默认")))
+    if (!ui::confirm(tr("settings.shortcuts.restoreAll.confirm"), tr("settings.shortcuts.restoreAll.detail"),
+                     tr("settings.restoreDefaults")))
         return;
     Shortcuts::shared()->restoreDefaults();
     for (const Command &command : m_globalShortcuts->registerAll()) {

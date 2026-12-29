@@ -4,7 +4,7 @@ class QString;
 
 namespace stasis::ui {
 
-// 提示框的按钮文字用中文。macOS 的提示框不显示窗口标题，所以 title 作为醒目的主文字。
+// macOS 的提示框不显示窗口标题，所以 title 作为醒目的主文字。
 
 // 显示一条警告。
 void showWarning(const QString &title, const QString &detail);

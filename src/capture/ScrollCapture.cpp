@@ -240,7 +240,7 @@ void ScrollCapture::startStream()
 void ScrollCapture::addFrame(const QImage &frame)
 {
     const bool joined = m_stitcher->add(isVertical() ? frame : frame.transformed(QTransform().rotate(90)));
-    m_preview->setMessage(joined ? QString() : tr("滚得太快，接不上了。往回滚一点，再慢慢滚"));
+    m_preview->setMessage(joined ? QString() : tr("longCapture.tooFast"));
     updatePanels();
     if (!m_previewWindow->isVisible())
         showFloating(m_previewWindow.get());

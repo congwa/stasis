@@ -22,10 +22,9 @@ QRegularExpression patternOf(const QString &rule)
 
 } // namespace
 
-const QString &exampleMosaicRule()
+QString exampleMosaicRule()
 {
-    static const QString rule = QStringLiteral(R"(工号[:：]\s*(\w+))");
-    return rule;
+    return tr("settings.mosaic.example.group");
 }
 
 QStringList mosaicRules()
@@ -51,15 +50,15 @@ QList<QRegularExpression> mosaicPatterns()
 QString problemWithMosaicRule(const QString &rule)
 {
     if (rule.startsWith(u'*'))
-        return tr("不起作用：开头不能是 *，任意内容要写成 .*");
+        return tr("settings.mosaic.leadingStar");
     if (const QRegularExpression pattern = patternOf(rule); !pattern.isValid()) {
         const qsizetype position = std::max<qsizetype>(pattern.patternErrorOffset(), 1);
-        return tr("不起作用：第 %1 个字附近写错了，看看括号是否成对").arg(position);
+        return tr("settings.mosaic.invalid").arg(position);
     }
     // JavaScript 的写法 /…/gi。中间还有斜杠的是路径，可以这样写。
     static const QRegularExpression slashes(QStringLiteral(R"(^/(?:[^/\\]|\\.)+/[gimu]*$)"));
     if (slashes.match(rule).hasMatch())
-        return tr("两边不用加 /，只写中间的部分");
+        return tr("settings.mosaic.slashes");
     return {};
 }
 

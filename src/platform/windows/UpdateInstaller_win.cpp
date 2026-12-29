@@ -80,8 +80,7 @@ QString problemWithUpdating()
     const QString folder = installed.value("InstallLocation").toString();
     if (!folder.isEmpty() && QDir(folder) == QDir(QCoreApplication::applicationDirPath()))
         return {};
-    return QCoreApplication::translate("stasis::platform",
-                                       "Stasis 还没有安装，不能更新。请到 GitHub 下载安装包，安装以后再用。");
+    return QCoreApplication::translate("stasis::platform", "update.notInstalled.windows");
 }
 
 std::unique_ptr<UpdateInstaller> prepareUpdate(const QByteArray &package, const QString &,

@@ -78,7 +78,7 @@ ImageList::ImageList(Document *document, QWidget *parent)
     m_removeButton = new FloatingButton({}, viewport());
     m_removeButton->setIcon(ui::createIcon(QStringLiteral(":/icons/close.svg")));
     m_removeButton->setFixedSize(kRemoveSize, kRemoveSize);
-    m_removeButton->setToolTip(tr("删除") + u'\t' + ui::shortcutText(QKeySequence(Qt::Key_Backspace)));
+    m_removeButton->setToolTip(tr("collage.remove") + u'\t' + ui::shortcutText(QKeySequence(Qt::Key_Backspace)));
     connect(m_removeButton, &QAbstractButton::clicked, this, &ImageList::removeHovered);
 
     m_scrollTimer.setInterval(kEdgeScrollInterval);
@@ -144,7 +144,7 @@ void ImageList::setJoinable(const QList<int> &rows)
 {
     m_joinable = rows;
     while (m_joinButtons.size() < rows.size()) {
-        auto *button = new FloatingButton(tr("合成一张"), viewport());
+        auto *button = new FloatingButton(tr("collage.join"), viewport());
         button->setFixedSize(kJoinSize);
         const qsizetype i = m_joinButtons.size();
         connect(button, &QAbstractButton::clicked, this, [this, i] { emit joinClicked(m_joinable[i]); });

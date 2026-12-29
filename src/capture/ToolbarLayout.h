@@ -22,9 +22,9 @@ struct ToolbarButton {
     bool isRequired = false;
 };
 
-const ToolbarButton &undoButton();
-const ToolbarButton &redoButton();
-const ToolbarButton &leaveButton();
+ToolbarButton undoButton();
+ToolbarButton redoButton();
+ToolbarButton leaveButton();
 // 可以放进工具栏的全部按钮。
 QList<ToolbarButton> toolbarButtons();
 

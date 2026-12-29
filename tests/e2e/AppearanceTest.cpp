@@ -85,7 +85,7 @@ void AppearanceTest::panelsFollowAppearance()
             for (qsizetype i = 0; i < spec.variants.size(); ++i) {
                 if (spec.variants.size() > 1)
                     QTest::mouseClick(variantButtons()[i], Qt::LeftButton);
-                add(spec.name + spec.variants[i].name, propertyBar());
+                add(spec.name() + spec.variants[i].name(), propertyBar());
             }
         }
         QVERIFY(openTool(toolSpec(Tool::Mosaic)));

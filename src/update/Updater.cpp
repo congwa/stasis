@@ -48,7 +48,7 @@ QString problemWith(const platform::HttpResponse &response)
     if (!response.error.isEmpty())
         return response.error;
     if (response.status != 200)
-        return Updater::tr("GitHub 返回错误 %1，过一会儿再试").arg(response.status);
+        return Updater::tr("update.serverError").arg(response.status);
     return {};
 }
 
@@ -154,7 +154,7 @@ void Updater::requestLatest(std::function<void()> onReady, std::function<void(co
     m_request = platform::startHttpRequest(
         QUrl(kLatestRelease),
         [this, onReady = std::move(onReady), onProblem = std::move(onProblem)](const platform::HttpResponse &response) {
-            const auto explain = [](const QString &problem) { return tr("检查失败：%1").arg(problem); };
+            const auto explain = [](const QString &problem) { return tr("update.checkFailed").arg(problem); };
             // 还没有发布过任何版本时，状态码是 404，回答里没有版本号。
             if (const QString problem = problemWith(response); response.status != 404 && !problem.isEmpty()) {
                 onProblem(explain(problem));
@@ -183,7 +183,7 @@ void Updater::requestLatest(std::function<void()> onReady, std::function<void(co
             });
             if (found == assets.end()) {
                 enter(Stage::Unknown);
-                onProblem(explain(tr("%1 的安装包还没有准备好，过一会儿再试").arg(version)));
+                onProblem(explain(tr("update.packageMissing").arg(version)));
                 return;
             }
             const QJsonObject package = found->toObject();
@@ -206,7 +206,7 @@ void Updater::offer()
     }
     // Windows 的安装包没有装好时会重新打开旧版本，再自动安装会一次又一次地重新启动。
     if (QSettings().value(kInstalledKey).toString() == m_release.version) {
-        fail(tr("已经安装过 %1，但现在运行的还是旧版本，请再试一次").arg(m_release.version));
+        fail(tr("update.stillOld").arg(m_release.version));
         return;
     }
     enter(Stage::Available);
@@ -256,12 +256,12 @@ void Updater::prepare(const platform::HttpResponse &response)
     if (problem.isEmpty()
         && m_release.packageDigest
             != "sha256:" + QCryptographicHash::hash(response.body, QCryptographicHash::Sha256).toHex())
-        problem = tr("收到的内容和发布的安装包不一样，请再试一次");
+        problem = tr("update.wrongContent");
     if (!problem.isEmpty()) {
         // 网络断了和检查失败时一样，一小时后再试。
         if (!response.error.isEmpty())
             m_nextCheck = {};
-        fail(tr("下载失败：%1").arg(problem));
+        fail(tr("update.downloadFailed").arg(problem));
         return;
     }
     enter(Stage::Installing);
@@ -269,7 +269,7 @@ void Updater::prepare(const platform::HttpResponse &response)
         if (reason.isEmpty())
             installWhenSuitable();
         else
-            fail(tr("安装失败：%1").arg(reason));
+            fail(tr("update.installFailed").arg(reason));
     });
 }
 
@@ -304,7 +304,7 @@ void Updater::install()
     m_idleTimer->stop();
     enter(Stage::Installing);
     if (const QString reason = m_installer->install(); !reason.isEmpty()) {
-        fail(tr("安装失败：%1").arg(reason));
+        fail(tr("update.installFailed").arg(reason));
         return;
     }
     QSettings().setValue(kInstalledKey, m_release.version);

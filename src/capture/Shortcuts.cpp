@@ -53,202 +53,187 @@ using platform::tr;
 
 } // namespace
 
-const Command &captureCommand()
+Command captureCommand()
 {
-    static const Command command{
+    return {
         .settingsKey = QStringLiteral("capture"),
-        .name = tr("截图"),
+        .name = tr("command.capture"),
         .icon = QStringLiteral(":/icons/tray.svg"),
         .defaultShortcut = kGlobalModifiers | Qt::Key_A,
         .detail = {},
         .isGlobal = true,
     };
-    return command;
 }
 
-const Command &fullScreenCommand()
+Command fullScreenCommand()
 {
-    static const Command command{
+    return {
         .settingsKey = QStringLiteral("fullScreen"),
-        .name = tr("全屏截图"),
+        .name = tr("command.fullScreen"),
         .icon = QStringLiteral(":/icons/full-screen.svg"),
         .defaultShortcut = {},
         .detail = {},
         .isGlobal = true,
     };
-    return command;
 }
 
-const Command &pinCopiedCommand()
+Command pinCopiedCommand()
 {
-    static const Command command{
+    return {
         .settingsKey = QStringLiteral("pinCopied"),
-        .name = tr("固定剪贴板里的图片"),
+        .name = tr("command.pinCopied"),
         .icon = QStringLiteral(":/icons/pin.svg"),
         .defaultShortcut = kGlobalModifiers | Qt::Key_V,
         .detail = {},
         .isGlobal = true,
     };
-    return command;
 }
 
-const Command &restoreSelectionCommand()
+Command restoreSelectionCommand()
 {
-    static const Command command{
+    return {
         .settingsKey = QStringLiteral("restoreSelection"),
-        .name = tr("恢复上次的选区"),
+        .name = tr("command.restoreSelection"),
         .icon = QStringLiteral(":/icons/restore-selection.svg"),
         .defaultShortcut = Qt::Key_Space,
         .detail = {},
         .worksBeforeSelection = true,
     };
-    return command;
 }
 
-const Command &windowsOnlyCommand()
+Command windowsOnlyCommand()
 {
-    static const Command command{
+    return {
         .settingsKey = QStringLiteral("windowsOnly"),
-        .name = tr("只识别整个窗口"),
+        .name = tr("command.windowsOnly"),
         .icon = QStringLiteral(":/icons/window.svg"),
         .defaultShortcut = Qt::Key_Tab,
         .detail = {},
-        .availability = tr("框选截图区域之前可用"),
+        .availability = tr("command.windowsOnly.when"),
         .worksBeforeSelection = true,
     };
-    return command;
 }
 
-const Command &longCaptureCommand()
+Command longCaptureCommand()
 {
-    static const Command command{
+    return {
         .settingsKey = QStringLiteral("longCapture"),
-        .name = tr("长截图"),
+        .name = tr("command.longCapture"),
         .icon = QStringLiteral(":/icons/scroll-capture.svg"),
         .defaultShortcut = Qt::Key_L,
-        .detail = tr("滚动页面，拼成一张长图"),
+        .detail = tr("command.longCapture.detail"),
     };
-    return command;
 }
 
-const Command &recordCommand()
+Command recordCommand()
 {
-    static const Command command{
+    return {
         .settingsKey = QStringLiteral("record"),
-        .name = tr("录屏"),
+        .name = tr("command.record"),
         .icon = QStringLiteral(":/icons/record.svg"),
         .defaultShortcut = Qt::Key_R,
-        .detail = tr("把选区或整块屏幕录成视频、GIF"),
+        .detail = tr("command.record.detail"),
     };
-    return command;
 }
 
-const Command &delayedCaptureCommand()
+Command delayedCaptureCommand()
 {
-    static const Command command{
+    return {
         .settingsKey = QStringLiteral("delayedCapture"),
-        .name = tr("延时截图"),
+        .name = tr("command.delayedCapture"),
         .icon = QStringLiteral(":/icons/timer.svg"),
         .defaultShortcut = Qt::Key_T,
-        .detail = tr("倒数几秒，再重新截下选区，可以先打开菜单"),
+        .detail = tr("command.delayedCapture.detail"),
     };
-    return command;
 }
 
-const Command &pinCommand()
+Command pinCommand()
 {
-    static const Command command{
+    return {
         .settingsKey = QStringLiteral("pin"),
-        .name = tr("固定在屏幕"),
+        .name = tr("command.pin"),
         .icon = QStringLiteral(":/icons/pin.svg"),
         .defaultShortcut = Qt::Key_F,
-        .detail = tr("图片一直显示在其他窗口上面。也可以按鼠标中键"),
+        .detail = tr("command.pin.detail"),
     };
-    return command;
 }
 
-const Command &extractTextCommand()
+Command extractTextCommand()
 {
-    static const Command command{
+    return {
         .settingsKey = QStringLiteral("extractText"),
-        .name = tr("OCR 提取文字"),
+        .name = tr("command.extractText"),
         .icon = QStringLiteral(":/icons/copy-text.svg"),
         .defaultShortcut = Qt::Key_O,
-        .detail = tr("图里的文字会复制到剪贴板"),
+        .detail = tr("command.extractText.detail"),
     };
-    return command;
 }
 
-const Command &saveCommand()
+Command saveCommand()
 {
-    static const Command command{
+    return {
         .settingsKey = QStringLiteral("save"),
-        .name = tr("保存"),
+        .name = tr("command.save"),
         .icon = QStringLiteral(":/icons/save.svg"),
         .defaultShortcut = QKeySequence::Save,
         .detail = {},
     };
-    return command;
 }
 
-const Command &copyCommand()
+Command copyCommand()
 {
-    static const Command command{
+    return {
         .settingsKey = QStringLiteral("copy"),
-        .name = tr("复制"),
+        .name = tr("command.copy"),
         .icon = QStringLiteral(":/icons/copy.svg"),
         .defaultShortcut = QKeySequence::Copy,
         .detail = {},
     };
-    return command;
 }
 
-const Command &pointerCommand()
+Command pointerCommand()
 {
-    static const Command command{
+    return {
         .settingsKey = QStringLiteral("pointer"),
-        .name = tr("显示鼠标指针"),
+        .name = tr("command.pointer"),
         .icon = QStringLiteral(":/icons/pointer.svg"),
         .defaultShortcut = Qt::Key_QuoteLeft,
         .detail = {},
         .worksBeforeSelection = true,
     };
-    return command;
 }
 
-const Command &earlierCaptureCommand()
+Command earlierCaptureCommand()
 {
-    static const Command command{
+    return {
         .settingsKey = QStringLiteral("earlierCapture"),
-        .name = tr("上一张历史截图"),
+        .name = tr("command.earlierCapture"),
         .icon = QStringLiteral(":/icons/earlier-capture.svg"),
         .defaultShortcut = Qt::Key_Comma,
         .detail = {},
         .worksBeforeSelection = true,
         .ignoresShift = true,
     };
-    return command;
 }
 
-const Command &laterCaptureCommand()
+Command laterCaptureCommand()
 {
-    static const Command command{
+    return {
         .settingsKey = QStringLiteral("laterCapture"),
-        .name = tr("下一张历史截图"),
+        .name = tr("command.laterCapture"),
         .icon = QStringLiteral(":/icons/later-capture.svg"),
         .defaultShortcut = Qt::Key_Period,
         .detail = {},
         .worksBeforeSelection = true,
         .ignoresShift = true,
     };
-    return command;
 }
 
 Command toolCommand(const ToolSpec &spec)
 {
     return {
         .settingsKey = spec.settingsKey,
-        .name = spec.name,
+        .name = spec.name(),
         .icon = spec.icon,
         .defaultShortcut = spec.defaultShortcut,
         .detail = {},
@@ -323,15 +308,15 @@ void Shortcuts::restoreDefaults()
 QString Shortcuts::useOf(const QKeySequence &shortcut, const Command &command) const
 {
     if (MouseKeys::movesMouse(shortcut[0]))
-        return tr("移动鼠标");
+        return tr("command.moveMouse");
     const auto triggeredBy = [triggers = triggersOf(command, shortcut)](const QList<QKeySequence> &keys) {
         return std::ranges::any_of(keys, [&](const QKeySequence &key) { return triggers.contains(key); });
     };
     for (const auto &[keys, use] : {
              std::pair(kConfirmKeys, copyCommand().name),
-             std::pair(kDeleteKeys, tr("删除标注")),
-             std::pair(QKeySequence::keyBindings(QKeySequence::Undo), tr("撤销")),
-             std::pair(QKeySequence::keyBindings(QKeySequence::Redo), tr("重做")),
+             std::pair(kDeleteKeys, tr("command.deleteAnnotation")),
+             std::pair(QKeySequence::keyBindings(QKeySequence::Undo), tr("command.undo")),
+             std::pair(QKeySequence::keyBindings(QKeySequence::Redo), tr("command.redo")),
          }) {
         if (triggeredBy(keys))
             return use;
@@ -339,8 +324,8 @@ QString Shortcuts::useOf(const QKeySequence &shortcut, const Command &command) c
     // 框选前也能用的功能不能占用放大镜的按键。其他功能选好区域以后才有效，不冲突。
     if (command.worksBeforeSelection) {
         for (const auto &[key, use] : {
-                 std::pair(Qt::Key_C, tr("复制颜色")),
-                 std::pair(Qt::Key_P, tr("切换坐标的起点")),
+                 std::pair(Qt::Key_C, tr("command.copyColor")),
+                 std::pair(Qt::Key_P, tr("command.switchOrigin")),
              }) {
             if (triggeredBy(withAnyShift(key)))
                 return use;

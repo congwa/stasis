@@ -128,12 +128,12 @@ CaptureSession::CaptureSession(const QList<platform::ScreenFrame> &frames, const
         m_delayAction->setChecked(false);
     });
     auto *directions = new QActionGroup(this);
-    QAction *verticalAction =
-        directions->addAction(ui::createIcon(QStringLiteral(":/icons/scroll-vertical.svg")), tr("纵向"));
-    verticalAction->setToolTip(tr("上下滚动。切换后从头开始截"));
-    m_horizontalAction =
-        directions->addAction(ui::createIcon(QStringLiteral(":/icons/scroll-horizontal.svg")), tr("横向"));
-    m_horizontalAction->setToolTip(tr("左右滚动。切换后从头开始截"));
+    QAction *verticalAction = directions->addAction(ui::createIcon(QStringLiteral(":/icons/scroll-vertical.svg")),
+                                                    tr("longCapture.vertical"));
+    verticalAction->setToolTip(tr("longCapture.vertical.hint"));
+    m_horizontalAction = directions->addAction(ui::createIcon(QStringLiteral(":/icons/scroll-horizontal.svg")),
+                                               tr("longCapture.horizontal"));
+    m_horizontalAction->setToolTip(tr("longCapture.horizontal.hint"));
     for (QAction *action : directions->actions())
         action->setCheckable(true);
     verticalAction->setChecked(true);
@@ -254,7 +254,7 @@ QList<QList<QAction *>> CaptureSession::createDelayMenu()
     const int saved = QSettings().value(kDelayKey, 5).toInt();
     QList<QList<QAction *>> items;
     for (const int seconds : {3, 5, 10, 30}) {
-        QAction *option = m_delays->addAction(tr("%1 秒").arg(seconds));
+        QAction *option = m_delays->addAction(tr("delayedCapture.seconds").arg(seconds));
         option->setCheckable(true);
         option->setChecked(seconds == saved);
         option->setData(seconds);
@@ -262,9 +262,10 @@ QList<QList<QAction *>> CaptureSession::createDelayMenu()
     }
     connect(m_delays, &QActionGroup::triggered, this,
             [](const QAction *option) { QSettings().setValue(kDelayKey, option->data()); });
-    auto *startAction = new QAction(ui::createIcon(QStringLiteral(":/icons/start.svg")), tr("开始"), this);
+    auto *startAction =
+        new QAction(ui::createIcon(QStringLiteral(":/icons/start.svg")), tr("delayedCapture.start"), this);
     startAction->setPriority(QAction::HighPriority);
-    startAction->setToolTip(tr("开始倒数，时间到了截下选区"));
+    startAction->setToolTip(tr("delayedCapture.start.hint"));
     connect(startAction, &QAction::triggered, this, &CaptureSession::startCountdown);
     return items << QList<QAction *>{} << QList<QAction *>{startAction};
 }
@@ -515,8 +516,7 @@ void CaptureSession::copyText()
     const auto copy = [this](const QString &text) {
         if (text.isEmpty()) {
             platform::activateApp();
-            ui::showWarning(tr("没有识别到文字"),
-                            tr("可能是文字太小或太模糊，把页面放大后再截一次。剪贴板里的内容没有变。"));
+            ui::showWarning(tr("extractText.nothing"), tr("extractText.nothing.detail"));
         } else {
             QGuiApplication::clipboard()->setText(text);
         }
@@ -524,7 +524,7 @@ void CaptureSession::copyText()
     };
     QtConcurrent::run(ocr::recognizeText, image).then(this, copy).onFailed(this, [this] {
         platform::activateApp();
-        ui::showWarning(tr("没能识别文字"), tr("可能是内存不够，把选区缩小后再截一次。剪贴板里的内容没有变。"));
+        ui::showWarning(tr("extractText.failed"), tr("extractText.failed.detail"));
         finish();
     });
 }

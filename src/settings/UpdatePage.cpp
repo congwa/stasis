@@ -70,12 +70,13 @@ protected:
 
 UpdatePage::UpdatePage(Updater *updater)
     : m_updater(updater)
-    , m_checkButton(new QPushButton(tr("检查更新"), this))
-    , m_downloadOption(new QCheckBox(tr("自动下载更新")))
-    , m_installOption(new QCheckBox(tr("自动安装更新")))
+    , m_checkButton(new QPushButton(tr("settings.updates.check"), this))
+    , m_downloadOption(new QCheckBox(tr("settings.updates.downloadAutomatically")))
+    , m_installOption(new QCheckBox(tr("settings.updates.installAutomatically")))
 {
     m_checkButton->setObjectName("check");
-    createHeader(this, tr("更新"), m_checkButton, tr("当前版本 %1").arg(QCoreApplication::applicationVersion()));
+    createHeader(this, tr("settings.updates.title"), m_checkButton,
+                 tr("settings.updates.version").arg(QCoreApplication::applicationVersion()));
     auto *content = new QVBoxLayout;
     content->setContentsMargins(kMargin, 0, kMargin, kMargin);
     content->setSpacing(kSpacing);
@@ -91,7 +92,6 @@ UpdatePage::UpdatePage(Updater *updater)
     m_effect->setObjectName("effect");
     m_progress = new ProgressBar(row);
     m_problem = createProblem(row);
-    m_problem->setWordWrap(true);
     QGridLayout *rowLayout = createRowLayout(row);
     rowLayout->setColumnStretch(0, 1);
     rowLayout->addWidget(m_status, 0, 0);
@@ -104,7 +104,7 @@ UpdatePage::UpdatePage(Updater *updater)
 
     auto *options = new Card(this);
     addOption(options, m_downloadOption);
-    QLabel *installHint = createDetail(tr("几分钟没有截图，也没有开着设置和固定的图片时，安装并重启。"), options);
+    QLabel *installHint = createDetail(tr("settings.updates.installAutomatically.hint"), options);
     installHint->setWordWrap(true);
     addOption(options, m_installOption)->addWidget(installHint);
     content->addWidget(options);
@@ -113,7 +113,7 @@ UpdatePage::UpdatePage(Updater *updater)
     auto *notesLayout = new QVBoxLayout(m_notesArea);
     notesLayout->setContentsMargins(0, kGroupSpacing, 0, 0);
     notesLayout->setSpacing(kSpacing);
-    notesLayout->addWidget(createHeading(tr("更新说明"), 1, m_notesArea));
+    notesLayout->addWidget(createHeading(tr("settings.updates.notes"), 1, m_notesArea));
     auto *notesCard = new Card(m_notesArea);
     m_notes = new QTextBrowser(notesCard);
     m_notes->setFrameShape(QFrame::NoFrame);
@@ -141,20 +141,20 @@ QString UpdatePage::statusText() const
     const QString version = m_updater->newVersion();
     switch (m_updater->stage()) {
     case Updater::Stage::Unknown:
-        return tr("点“检查更新”，看看有没有新版本");
+        return tr("settings.updates.unknown");
     case Updater::Stage::UpToDate:
-        return tr("已经是最新版本");
+        return tr("settings.updates.upToDate");
     case Updater::Stage::Available:
-        return tr("有新版本 %1").arg(version);
+        return tr("settings.updates.available").arg(version);
     case Updater::Stage::Checking:
-        return tr("正在检查…");
+        return tr("settings.updates.checking");
     case Updater::Stage::Downloading:
-        return tr("正在下载 %1…").arg(version);
+        return tr("settings.updates.downloading").arg(version);
     case Updater::Stage::Installing:
-        return tr("正在安装 %1…").arg(version);
+        return tr("settings.updates.installing").arg(version);
     case Updater::Stage::Waiting:
-        return m_updater->canUpdate() ? tr("%1 已准备好，重启就能用上").arg(version)
-                                      : tr("%1 已准备好，截图或录屏结束后自动重启").arg(version);
+        return m_updater->canUpdate() ? tr("settings.updates.ready").arg(version)
+                                      : tr("settings.updates.readyLater").arg(version);
     }
     Q_UNREACHABLE_RETURN({});
 }
@@ -166,10 +166,9 @@ void UpdatePage::refresh()
     m_checkButton->setEnabled(m_updater->canCheck());
     m_status->setText(statusText());
     const bool isReady = stage == Updater::Stage::Waiting;
-    m_updateButton->setText(isReady ? tr("重启以更新") : tr("立即更新"));
+    m_updateButton->setText(isReady ? tr("settings.updates.restart") : tr("settings.updates.update"));
     m_updateButton->setVisible(canUpdate);
-    m_effect->setText(isReady ? tr("重启后，固定在屏幕上的图片不会保留。")
-                              : tr("下载完自动重启，固定在屏幕上的图片不会保留。"));
+    m_effect->setText(isReady ? tr("settings.updates.restartEffect") : tr("settings.updates.updateEffect"));
     m_effect->setVisible(canUpdate);
     m_progress->setVisible(stage == Updater::Stage::Downloading);
     m_problem->setText(m_updater->problem());

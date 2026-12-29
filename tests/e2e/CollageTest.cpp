@@ -5,6 +5,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QLabel>
+#include <QMessageBox>
 #include <QMimeData>
 #include <QRegularExpression>
 #include <QScrollBar>
@@ -31,6 +32,7 @@ private slots:
     void collageIsCopied();
     void collageIsSaved();
     void collageIsSavedDirectly();
+    void savingCollageMayFail();
 #ifdef Q_OS_MACOS
     void longCollageCanBeSavedAsAvif();
 #endif
@@ -394,6 +396,28 @@ void CollageTest::collageIsSavedDirectly()
     QVERIFY(names.first().startsWith("拼图 "));
     QCOMPARE(difference(QImage(QDir(m_imageDir).filePath(names.first())), kPictures[0]), "");
     QSettings().remove("output/savesDirectly");
+}
+
+// 写不进选的文件夹时说明原因，再选别的文件夹。
+void CollageTest::savingCollageMayFail()
+{
+    const QTemporaryDir locked;
+    setWritable(locked.path(), false);
+    openCollage({kPictures[0]});
+    QString warning;
+    answerDialogs({[&locked](QDialog *dialog) {
+                       qobject_cast<QFileDialog *>(dialog)->setDirectory(locked.path());
+                       QMetaObject::invokeMethod(dialog, "accept");
+                   },
+                   [&warning](QDialog *dialog) {
+                       warning = qobject_cast<QMessageBox *>(dialog)->text();
+                       dialog->close();
+                   },
+                   [](QDialog *dialog) { dialog->reject(); }});
+    clickInCollage("保存图片…");
+    setWritable(locked.path(), true);
+    QCOMPARE(warning, "无法保存拼图");
+    QVERIFY(collageButton("保存图片…"));
 }
 
 #ifdef Q_OS_MACOS

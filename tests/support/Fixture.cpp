@@ -2,9 +2,11 @@
 
 #include "collage/Canvas.h"
 #include "collage/ImageList.h"
+#include "platform/Translation.h"
 #include "platform/Windowing.h"
 #include "ui/Appearance.h"
 #include "ui/ColorControl.h"
+#include "ui/Language.h"
 #include "ui/ShortcutField.h"
 
 #include <QAction>
@@ -162,6 +164,8 @@ void Fixture::init()
     QDir(m_imageDir).removeRecursively();
     QDir().mkpath(m_imageDir);
     QSettings().setValue("output/imageDirectory", m_imageDir);
+    QSettings().setValue("language", "zh-Hans");
+    ui::applySavedLanguage();
     ui::applySavedColorScheme();
     FakeAppearance::current->changeSystem(Qt::ColorScheme::Light);
     previousAppRestored = false;
@@ -223,7 +227,7 @@ void Fixture::openWithSelection(const platform::ScreenFrame &frame)
 bool Fixture::openTool(const ToolSpec &spec)
 {
     for (QToolButton *button : toolbar()->findChildren<QToolButton *>()) {
-        if (button->defaultAction()->text() == spec.name) {
+        if (button->defaultAction()->text() == spec.name()) {
             if (!button->isChecked())
                 QTest::mouseClick(button, Qt::LeftButton, {}, QPoint(10, button->height() / 2));
             return button->isChecked();
@@ -231,7 +235,7 @@ bool Fixture::openTool(const ToolSpec &spec)
         if (!button->menu())
             continue;
         for (QAction *item : button->menu()->actions()) {
-            if (item->text() != spec.name)
+            if (item->text() != spec.name())
                 continue;
             QTest::mouseClick(button, Qt::LeftButton, {}, QPoint(button->width() - 5, button->height() / 2));
             if (!QTest::qWaitFor([&] { return button->menu()->isVisible(); }))
@@ -240,7 +244,7 @@ bool Fixture::openTool(const ToolSpec &spec)
             QTest::keyClick(button->menu(), Qt::Key_Return);
             // 离屏模式关闭菜单后不会把激活状态还给截图窗口，真实系统会。
             m_view->activateWindow();
-            return button->defaultAction()->text() == spec.name && button->isChecked();
+            return button->defaultAction()->text() == spec.name() && button->isChecked();
         }
     }
     return false;
@@ -447,7 +451,7 @@ QString Fixture::recognizedText()
 {
     QGuiApplication::clipboard()->clear();
     QSignalSpy finished(m_session.get(), &CaptureSession::finished);
-    clickButton(toolbar(), "OCR 提取文字");
+    clickButton(toolbar(), platform::tr("command.extractText"));
     // 没有识别到时会弹出警告，关掉它才能继续。
     QTimer closeWarning;
     connect(&closeWarning, &QTimer::timeout, this, [] {
@@ -533,7 +537,7 @@ void Fixture::startLongCapture(const ScrollingPage &page, const QRect &selection
 {
     open({{QRect({}, kScreenSize), page.screen()}});
     drag(m_overlay, selection.topLeft(), selection.topLeft() + QPoint(selection.width(), selection.height()));
-    clickButton(toolbar(), "长截图");
+    clickButton(toolbar(), platform::tr("command.longCapture"));
     // 真实的画面要露出来，滚轮才能滚动下面的网页。
     QVERIFY(!m_overlay->isVisible());
     QVERIFY(QTest::qWaitForWindowActive(scrollToolbar()));
@@ -543,7 +547,7 @@ void Fixture::startLongCapture(const ScrollingPage &page, const QRect &selection
 
 QImage Fixture::stoppedLongCapture() const
 {
-    clickButton(scrollToolbar(), "长截图");
+    clickButton(scrollToolbar(), platform::tr("command.longCapture"));
     // 离屏模式切换窗口要等一会儿，之后快捷键才能用。
     if (!QTest::qWaitForWindowActive(m_overlay))
         return {};
@@ -599,7 +603,7 @@ PinnedImage *Fixture::pinSelection(const platform::ScreenFrame &frame, const QRe
     open({frame});
     drag(m_overlay, selection.topLeft(), selection.topLeft() + QPoint(selection.width(), selection.height()));
     const QList<PinnedImage *> before = pins();
-    clickButton(toolbar(), "固定在屏幕");
+    clickButton(toolbar(), platform::tr("command.pin"));
     for (PinnedImage *pin : pins()) {
         if (!before.contains(pin))
             return pin;
@@ -637,13 +641,13 @@ void Fixture::choosePinMenu(PinnedImage *pin, const QString &text) const
 QImage Fixture::copiedPin(PinnedImage *pin) const
 {
     QGuiApplication::clipboard()->clear();
-    choosePinMenu(pin, "复制图片");
+    choosePinMenu(pin, platform::tr("pin.copy"));
     return QGuiApplication::clipboard()->image();
 }
 
 void Fixture::annotatePin(PinnedImage *pin)
 {
-    choosePinMenu(pin, "标注");
+    choosePinMenu(pin, platform::tr("pin.annotate"));
     m_view = pin;
     QVERIFY(toolbar()->isVisible());
     QVERIFY(QTest::qWaitForWindowActive(pin));
@@ -685,7 +689,7 @@ void Fixture::openRecorder(const QStringList &options, const QRect &selection)
 {
     open({plainFrame(), plainFrame({kScreenSize.width(), 0})});
     drag(m_overlay, selection.topLeft(), selection.topLeft() + QPoint(selection.width(), selection.height()));
-    clickButton(toolbar(), "录屏");
+    clickButton(toolbar(), platform::tr("command.record"));
     QVERIFY(recordingBar());
     for (const QString &option : options)
         clickButton(recordingBar(), option);
@@ -840,11 +844,12 @@ void Fixture::openTab(const QString &name) const
 void Fixture::startChanging(const QString &name) const
 {
     if (!showsShortcut(name))
-        openTab(std::ranges::any_of(toolSpecs(), [&](const ToolSpec &spec) { return spec.name == name; }) ? "标注"
-                                                                                                          : "截图");
+        openTab(std::ranges::any_of(toolSpecs(), [&](const ToolSpec &spec) { return spec.name() == name; })
+                    ? platform::tr("settings.shortcuts.annotation")
+                    : platform::tr("settings.shortcuts.capture"));
     auto *field = shortcutRow(name)->findChild<ui::ShortcutField *>();
     QTest::mouseClick(field, Qt::LeftButton);
-    QCOMPARE(field->text(), "按下新的快捷键");
+    QCOMPARE(field->text(), platform::tr("settings.shortcuts.press"));
 }
 
 void Fixture::changeShortcut(const QString &name, Qt::Key key, Qt::KeyboardModifiers modifiers) const
@@ -860,7 +865,7 @@ void Fixture::openSettingsPage(const QString &name)
     const auto items = menu->findItems(name, Qt::MatchExactly);
     QCOMPARE(items.size(), 1);
     QTest::mouseClick(menu->viewport(), Qt::LeftButton, {}, menu->visualItemRect(items.first()).center());
-    QVERIFY(!shortcutRow("截图")->isVisible());
+    QVERIFY(!shortcutRow(captureCommand().name)->isVisible());
 }
 
 void Fixture::clickPushButton(const QWidget *parent, const QString &text) const

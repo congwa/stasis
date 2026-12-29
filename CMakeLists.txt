@@ -235,6 +235,10 @@ file(GLOB icons CONFIGURE_DEPENDS RELATIVE "${CMAKE_SOURCE_DIR}" resources/icons
 # Stasis.ico 显示在设置的“关于”里。
 qt_add_resources(StasisCore resources PREFIX / BASE resources FILES ${icons} resources/Stasis.ico)
 
+# 界面文字，每种语言一个文件，新增的文件会自动加入构建，出现在设置的“语言”里。
+file(GLOB translations CONFIGURE_DEPENDS RELATIVE "${CMAKE_SOURCE_DIR}" translations/*.json)
+qt_add_resources(StasisCore translations PREFIX / FILES ${translations})
+
 # 文字识别的模型，一共 31 MB，第一次配置时下载，编译进程序里。地址里写明版本，内容不会变。
 function(add_ocr_model name repository revision file hash)
     set(path "${CMAKE_BINARY_DIR}/models/${name}")
@@ -267,7 +271,25 @@ if(APPLE)
     # 不放 16 和 32 像素的版本，macOS 会给它们套上灰底；没有时系统从大图缩小，显示正常。
     set(app_icon "${CMAKE_SOURCE_DIR}/resources/Stasis.icns")
     set_source_files_properties("${app_icon}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
-    qt_add_executable(Stasis MACOSX_BUNDLE ${app_sources} "${app_icon}")
+    # 系统问用户能不能使用麦克风时显示的文字，也写在 translations/ 里。没有翻译的语言用 Info.plist 里的英文。
+    foreach(file IN LISTS translations)
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${file}")
+        cmake_path(GET file STEM language)
+        string(APPEND bundle_languages "<string>${language}</string>")
+        file(READ "${file}" texts)
+        string(JSON purpose ERROR_VARIABLE untranslated GET "${texts}" recording.microphone.purpose)
+        if(NOT untranslated)
+            set(info_strings "${CMAKE_BINARY_DIR}/translations/${language}.lproj/InfoPlist.strings")
+            string(REPLACE "\"" "\\\"" purpose "${purpose}")
+            file(CONFIGURE OUTPUT "${info_strings}" CONTENT "NSMicrophoneUsageDescription = \"@purpose@\";\n" @ONLY)
+            set_source_files_properties("${info_strings}" PROPERTIES
+                MACOSX_PACKAGE_LOCATION "Resources/${language}.lproj")
+            list(APPEND bundle_strings "${info_strings}")
+        endif()
+    endforeach()
+    file(READ translations/en.json texts)
+    string(JSON microphone_purpose GET "${texts}" recording.microphone.purpose)
+    qt_add_executable(Stasis MACOSX_BUNDLE ${app_sources} "${app_icon}" ${bundle_strings})
     target_compile_options(Stasis PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
     target_link_libraries(Stasis PRIVATE
         StasisCore
@@ -287,8 +309,8 @@ if(APPLE)
 
     set_target_properties(Stasis PROPERTIES
         OUTPUT_NAME Stasis
-        # 只换图标时也要重新链接，这样才会重新签名。
-        LINK_DEPENDS "${app_icon}"
+        # 只换图标或系统显示的文字时也要重新链接，这样才会重新签名。
+        LINK_DEPENDS "${app_icon};${bundle_strings}"
         MACOSX_BUNDLE_ICON_FILE Stasis.icns
         MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/cmake/macos/Info.plist.in"
         MACOSX_BUNDLE_GUI_IDENTIFIER "${STASIS_BUNDLE_ID}"

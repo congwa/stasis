@@ -25,41 +25,38 @@ ToolbarButton buttonFor(const QList<Tool> &group)
 {
     ToolbarButton button = buttonFor(toolCommand(toolSpec(group.first())));
     for (const Tool tool : group.sliced(1))
-        button.name += tr("、") + toolSpec(tool).name;
+        button.name += tr("list.separator") + toolSpec(tool).name();
     return button;
 }
 
 } // namespace
 
-const ToolbarButton &undoButton()
+ToolbarButton undoButton()
 {
-    static const ToolbarButton button{
+    return {
         .id = QStringLiteral("undo"),
-        .name = tr("撤销"),
+        .name = tr("command.undo"),
         .icon = QStringLiteral(":/icons/undo.svg"),
     };
-    return button;
 }
 
-const ToolbarButton &redoButton()
+ToolbarButton redoButton()
 {
-    static const ToolbarButton button{
+    return {
         .id = QStringLiteral("redo"),
-        .name = tr("重做"),
+        .name = tr("command.redo"),
         .icon = QStringLiteral(":/icons/redo.svg"),
     };
-    return button;
 }
 
-const ToolbarButton &leaveButton()
+ToolbarButton leaveButton()
 {
-    static const ToolbarButton button{
+    return {
         .id = QStringLiteral("leave"),
-        .name = tr("退出截图"),
+        .name = tr("command.leave"),
         .icon = QStringLiteral(":/icons/close.svg"),
         .isRequired = true,
     };
-    return button;
 }
 
 QList<ToolbarButton> toolbarButtons()

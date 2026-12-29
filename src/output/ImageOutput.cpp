@@ -3,6 +3,7 @@
 #include "output/AvifEncoder.h"
 #include "output/SaveDialog.h"
 #include "output/WebpEncoder.h"
+#include "platform/Translation.h"
 #include "platform/Windowing.h"
 
 #include <QBuffer>
@@ -46,7 +47,7 @@ using platform::tr;
 // 交给后台写入的图片。
 struct SavingImage {
     QImage image;
-    QString kind;
+    ImageKind kind;
     QString path;
     ImageFormat format;
 };
@@ -58,7 +59,7 @@ bool isAsking = false;
 
 QString filterOf(const ImageFormat &format)
 {
-    return tr("%1 图片 (*.%2)").arg(format.name, format.suffix);
+    return tr("save.filter").arg(format.name, format.suffix);
 }
 
 // 在对话框里换成 JPG 时，macOS 加上的扩展名是 jpeg，这里改成 jpg。两个名字里有一个已经存在时不改，
@@ -87,9 +88,16 @@ const ImageFormat &formatFor(const QImage &image)
 }
 
 // 新图片的文件名，不带扩展名。
-QString newImageName(const QString &kind)
+QString newImageName(ImageKind kind)
 {
-    return kind + QDateTime::currentDateTime().toString(QStringLiteral("' 'yyyy-MM-dd HH.mm.ss"));
+    const QString name = kind == ImageKind::Screenshot ? tr("save.screenshot.name") : tr("save.collage.name");
+    return name.arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH.mm.ss")));
+}
+
+// 没能写进 path，提示原因。
+void showFailure(ImageKind kind, const QString &path)
+{
+    showSaveError(kind == ImageKind::Screenshot ? tr("save.screenshot.failed") : tr("save.collage.failed"), path);
 }
 
 // 图片要先编码好，再交给这里一次写完，编码期间文件夹里没有残缺的图片。
@@ -160,16 +168,17 @@ void saveInBackground(const SavingImage &saving, bool (*write)(const QImage &, c
 
 // 弹出保存对话框，先填好文件名 name，选中 format，再按用户选的在后台保存。选的位置不能写入时提示原因，
 // 让用户另选，直到选好或者取消。返回有没有选好。
-bool saveWithDialog(const QImage &image, const QString &kind, const QString &name, const ImageFormat *format)
+bool saveWithDialog(const QImage &image, ImageKind kind, const QString &name, const ImageFormat *format)
 {
     QStringList filters;
     for (const ImageFormat &option : imageFormats()) {
         if (canHold(option, image))
             filters.append(filterOf(option));
     }
+    const QString title = kind == ImageKind::Screenshot ? tr("save.screenshot") : tr("save.collage");
     while (true) {
         QString filter = filterOf(*format);
-        const QString chosen = askSavePath(tr("保存%1").arg(kind), QStringLiteral("%1.%2").arg(name, format->suffix),
+        const QString chosen = askSavePath(title, QStringLiteral("%1.%2").arg(name, format->suffix),
                                            filters.join(QStringLiteral(";;")), &filter);
         if (chosen.isEmpty())
             return false;
@@ -179,7 +188,7 @@ bool saveWithDialog(const QImage &image, const QString &kind, const QString &nam
             saveInBackground({image, kind, path, *format}, writeImage);
             return true;
         }
-        showSaveError(tr("无法保存%1").arg(kind), path);
+        showFailure(kind, path);
     }
 }
 
@@ -193,14 +202,14 @@ void askAboutUnsaved()
     // 对话框开着时，可能又有图片没能写入。
     while (!unsavedImages.isEmpty()) {
         const SavingImage unsaved = unsavedImages.takeFirst();
-        showSaveError(tr("无法保存%1").arg(unsaved.kind), unsaved.path);
+        showFailure(unsaved.kind, unsaved.path);
         saveWithDialog(unsaved.image, unsaved.kind, QFileInfo(unsaved.path).completeBaseName(), &unsaved.format);
     }
     platform::restorePreviousApp();
     isAsking = false;
 }
 
-void saveDirectly(const QImage &image, const QString &kind)
+void saveDirectly(const QImage &image, ImageKind kind)
 {
     const ImageFormat &format = formatFor(image);
     const QString path =
@@ -267,12 +276,13 @@ const QList<ImageFormat> &imageFormats()
 {
     static const QList<ImageFormat> formats{
         // 只影响压缩得多紧，画面都没有损失。照片多的图片比默认值快 5 倍，文件大一成。
-        {QStringLiteral("png"), QStringLiteral("PNG"), tr("画面没有损失，哪里都能打开"), kUnlimited, 75},
+        {QStringLiteral("png"), QStringLiteral("PNG"), QT_TR_NOOP("settings.screenshots.format.png"), kUnlimited, 75},
         // 用无损压缩。文字多的截图用有损压缩，文件反而更大。
-        {QStringLiteral("webp"), QStringLiteral("WebP"), tr("画面没有损失，文件比 PNG 小"), 16383, -1},
+        {QStringLiteral("webp"), QStringLiteral("WebP"), QT_TR_NOOP("settings.screenshots.format.webp"), 16383, -1},
         // 高于 90 时才保留全部颜色，否则彩色的文字会发糊。
-        {QStringLiteral("jpg"), QStringLiteral("JPG"), tr("画面稍有损失，哪里都能打开"), 65500, 92},
-        {QStringLiteral("avif"), QStringLiteral("AVIF"), tr("画面稍有损失，照片多时文件最小"), kAvifMaxSide, -1},
+        {QStringLiteral("jpg"), QStringLiteral("JPG"), QT_TR_NOOP("settings.screenshots.format.jpg"), 65500, 92},
+        {QStringLiteral("avif"), QStringLiteral("AVIF"), QT_TR_NOOP("settings.screenshots.format.avif"), kAvifMaxSide,
+         -1},
     };
     return formats;
 }
@@ -319,7 +329,7 @@ void setImageDirectory(const QString &directory)
     QSettings().setValue(kDirectoryKey, directory);
 }
 
-bool saveImage(const QImage &image, const QString &kind)
+bool saveImage(const QImage &image, ImageKind kind)
 {
     if (!savesDirectly())
         return saveWithDialog(image, kind, newImageName(kind), &formatFor(image));
@@ -330,7 +340,7 @@ bool saveImage(const QImage &image, const QString &kind)
 void saveCopiedImage(const QImage &image)
 {
     if (savesCopies())
-        saveDirectly(image, tr("截图"));
+        saveDirectly(image, ImageKind::Screenshot);
 }
 
 void setCapturing(bool capturing)

@@ -56,16 +56,16 @@ bool isSignedLikeRunningApp(NSURL *app)
 QString problemWithApp(NSURL *app, const QString &version)
 {
     if (!isSignedLikeRunningApp(app))
-        return tr("新版本的签名和现在的 Stasis 不一样，可能被改动过");
+        return tr("update.wrongSignature");
     // NSBundle 会记住同一个路径上以前的内容，所以直接读文件。
     NSDictionary *info =
         [NSDictionary dictionaryWithContentsOfURL:[app URLByAppendingPathComponent:@"Contents/Info.plist"] error:nil];
     if (![info[@"CFBundleIdentifier"] isEqual:NSBundle.mainBundle.bundleIdentifier]
         || ![info[@"CFBundleShortVersionString"] isEqual:version.toNSString()])
-        return tr("安装包里的程序不是 Stasis %1").arg(version);
+        return tr("update.wrongApp").arg(version);
     const QString system = QString::fromNSString(info[@"LSMinimumSystemVersion"]);
     if (QVersionNumber::fromString(system) > QOperatingSystemVersion::current().version())
-        return tr("新版本需要 macOS %1 或更新的系统").arg(system);
+        return tr("update.oldSystem").arg(system);
     return {};
 }
 
@@ -116,7 +116,7 @@ private:
             return QString::fromNSString(error.localizedDescription);
         if (!runHdiutil(
                 @[ @"attach", dmg.path, @"-mountpoint", volume.path, @"-readonly", @"-nobrowse", @"-noautoopen" ]))
-            return tr("安装包打不开");
+            return tr("update.cannotOpen");
         const BOOL copied = [files copyItemAtURL:[volume URLByAppendingPathComponent:@"Stasis.app"]
                                            toURL:m_newApp
                                            error:&error];
@@ -146,12 +146,11 @@ QString problemWithUpdating()
     [app getResourceValue:&isReadOnly forKey:NSURLVolumeIsReadOnlyKey error:nil];
     // 从安装包里直接打开，或者下载以后没有移动过就打开时，macOS 从只读的卷上运行它。
     if (isReadOnly.boolValue)
-        return tr("Stasis 还没有安装好，不能更新。先退出，把它拖进“应用程序”，再从那里打开。");
+        return tr("update.notInstalled.macos");
     NSString *folder = app.URLByDeletingLastPathComponent.path;
     NSFileManager *files = NSFileManager.defaultManager;
     if (![files isWritableFileAtPath:folder] || ![files isWritableFileAtPath:app.path])
-        return tr("现在的账户没有权限替换“%1”里的 Stasis。请换成当初安装它的账户，或者管理员账户再更新。")
-            .arg(QString::fromNSString([files displayNameAtPath:folder]));
+        return tr("update.noPermission").arg(QString::fromNSString([files displayNameAtPath:folder]));
     return {};
 }
 

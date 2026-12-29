@@ -69,8 +69,7 @@ winrt::com_ptr<IAudioClient> activateMicrophone()
     const auto devices = winrt::create_instance<IMMDeviceEnumerator>(__uuidof(MMDeviceEnumerator));
     winrt::com_ptr<IMMDevice> device;
     if (devices->GetDefaultAudioEndpoint(eCapture, eConsole, device.put()) == E_NOTFOUND) {
-        const QString reason =
-            QCoreApplication::translate("stasis::platform", "没有找到麦克风，请接上以后再录，或者关掉“麦克风”。");
+        const QString reason = QCoreApplication::translate("stasis::platform", "recording.microphone.missing");
         throw winrt::hresult_error(E_NOTFOUND, winrt::hstring(reason.toStdWString()));
     }
     return activate(winrt::to_hstring(DEVINTERFACE_AUDIO_CAPTURE).c_str(), nullptr);

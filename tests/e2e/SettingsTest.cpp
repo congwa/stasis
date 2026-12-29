@@ -1,4 +1,5 @@
 #include "support/Fixture.h"
+#include "support/TextCheck.h"
 
 #include "ui/Appearance.h"
 #include "ui/ShortcutField.h"
@@ -301,7 +302,7 @@ void SettingsTest::settingsAreGrouped()
                                                "长截图", "固定在屏幕", "OCR 提取文字", "保存", "复制"},
                                    [&](const QString &name) { return showsShortcut(name) == capture; })
             && std::ranges::all_of(toolSpecs(),
-                                   [&](const ToolSpec &spec) { return showsShortcut(spec.name) == tools; });
+                                   [&](const ToolSpec &spec) { return showsShortcut(spec.name()) == tools; });
     };
     QVERIFY(shows(true, false));
     openTab("标注");
@@ -350,15 +351,7 @@ void SettingsTest::everyGroupIsExplained()
     const auto first = texts.indexOf("只识别整个窗口");
     QCOMPARE(texts.mid(first, 3),
              (QStringList{"只识别整个窗口", "框选截图区域之前可用", "C 已用于“复制颜色”，请换一个"}));
-    QList<QLabel *> lines = shortcutRow("只识别整个窗口")->findChildren<QLabel *>();
-    std::ranges::sort(lines, {}, &QWidget::y);
-    int bottom = 0;
-    for (const QLabel *label : std::as_const(lines)) {
-        QVERIFY(label->y() >= bottom);
-        QCOMPARE(label->visibleRegion(), QRegion(label->rect()));
-        QVERIFY(label->height() >= label->sizeHint().height() && label->width() >= label->sizeHint().width());
-        bottom = label->geometry().bottom() + 1;
-    }
+    QCOMPARE(textProblems(shortcutRow("只识别整个窗口")), QStringList());
 
     openSettingsPage("工具栏");
     QCOMPARE(shownTexts(),
@@ -376,7 +369,7 @@ void SettingsTest::switchingTabCancelsChange()
     // 切换以后按的键不会改掉任何快捷键。
     QTest::keyClick(m_settings->windowHandle(), Qt::Key_J);
     for (const ToolSpec &spec : toolSpecs())
-        QCOMPARE(shownShortcut(spec.name), spec.defaultShortcut.toString(QKeySequence::NativeText));
+        QCOMPARE(shownShortcut(spec.name()), spec.defaultShortcut.toString(QKeySequence::NativeText));
     openTab("截图");
     QCOMPARE(shownShortcut("长截图"), "L");
     QCOMPARE(shortcutProblem("长截图"), "");
@@ -569,7 +562,7 @@ void SettingsTest::aboutShowsProject()
     for (const auto &[text, url] : {
              std::pair("github.com/lainbo/stasis<", "https://github.com/lainbo/stasis"),
              std::pair("MIT", "https://github.com/lainbo/stasis/blob/main/LICENSE"),
-             std::pair("查看列表", "https://github.com/lainbo/stasis#许可证"),
+             std::pair("查看列表", "https://github.com/lainbo/stasis/blob/main/README.zh-Hans.md#许可证"),
          }) {
         QLabel *link = shown(text);
         QVERIFY2(link, text);

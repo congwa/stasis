@@ -23,12 +23,16 @@ SetupIconFile=..\..\resources\Stasis.ico
 UninstallDisplayIcon={app}\Stasis.exe
 UninstallDisplayName=Stasis
 WizardStyle=modern dynamic
+; 按 Windows 的显示语言选，没有对应的语言时用 [Languages] 里的第一个。以前的安装包只有中文，所以升级时不沿用上次的。
+ShowLanguageDialog=no
+UsePreviousLanguage=no
 Compression=lzma2/max
 SolidCompression=yes
 OutputDir=..\..\build
 OutputBaseFilename=Stasis-{#Version}-Setup
 
 [Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "chinese"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 
 [Tasks]

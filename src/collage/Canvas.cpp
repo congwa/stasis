@@ -488,7 +488,7 @@ void Canvas::dragGap()
 void Canvas::showGapLabel()
 {
     const int index = m_drag->grip.index;
-    m_gapLabel->setText(tr("%1 px").arg(m_document->collage().gapAfter(index)));
+    m_gapLabel->setText(QStringLiteral("%1 px").arg(m_document->collage().gapAfter(index)));
     m_gapLabel->adjustSize();
     const QRectF handle = gapHandle(index);
     // 缝隙靠近窗口的右边时，也要看得到完整的数值。
@@ -566,13 +566,13 @@ void Canvas::paintHint(QPainter &painter) const
     const QRect lower = view.adjusted(kPadding, view.height() / 2 + kHintSpacing, -kPadding, 0);
     const QColor text = palette().color(QPalette::WindowText);
     painter.setPen(ui::withOpacity(text, 0.8));
-    painter.drawText(upper, Qt::AlignHCenter | Qt::AlignBottom | Qt::TextWordWrap, tr("把图片拖到这里"));
+    painter.drawText(upper, Qt::AlignHCenter | Qt::AlignBottom | Qt::TextWordWrap, tr("collage.empty"));
     QFont smaller = font();
     smaller.setPointSizeF(smaller.pointSizeF() * kSmallerFont);
     painter.setFont(smaller);
     painter.setPen(ui::withOpacity(text, 0.5));
     painter.drawText(lower, Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap,
-                     tr("也可以按 %1 粘贴，或者点左边的“添加图片”").arg(ui::shortcutText(QKeySequence::Paste)));
+                     tr("collage.empty.hint").arg(ui::shortcutText(QKeySequence::Paste)));
 }
 
 void Canvas::paintImage(QPainter &painter, const QImage &image, const QSize &size, const QRectF &target)

@@ -114,6 +114,7 @@ private:
     QSet<Pair> m_dismissed;
     // 提示的是哪一张和它后面的一张。
     int m_suggested = 0;
+    int m_rightWidth = 0;
     QWidget *m_suggestion = nullptr;
     QLabel *m_suggestionText = nullptr;
 };

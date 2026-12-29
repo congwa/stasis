@@ -127,7 +127,7 @@ FontBox::FontBox(QWidget *parent)
 QString FontBox::shownName(const QString &family)
 {
     if (family.isEmpty())
-        return tr("系统默认");
+        return tr("options.font.default");
     const QString name = platform::localizedFontFamily(family);
     const bool chinese =
         std::ranges::any_of(name, [](QChar character) { return character.script() == QChar::Script_Han; });
@@ -195,7 +195,7 @@ void FontBox::showMatches(const QString &query)
         item->setData(Qt::UserRole, font.family);
     }
     if (matches.isEmpty()) {
-        m_list->addItem(tr("没有匹配的字体"));
+        m_list->addItem(tr("options.font.none"));
         m_list->item(0)->setFlags(Qt::NoItemFlags);
     } else {
         m_list->setCurrentRow(0);
