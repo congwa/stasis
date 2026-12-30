@@ -4,16 +4,19 @@
 #include "capture/CopiedScreenshot.h"
 #include "capture/GlobalShortcuts.h"
 #include "capture/HistoryStrip.h"
+#include "capture/SavedNotice.h"
 #include "capture/ScreenRecorder.h"
 #include "capture/Shortcuts.h"
 #include "collage/CollageWindow.h"
 #include "output/ImageOutput.h"
+#include "output/RecordingOutput.h"
 #include "platform/GlobalHotkey.h"
 #include "platform/ScreenCapture.h"
 #include "platform/TrayIcon.h"
 #include "platform/WindowDetection.h"
 #include "platform/Windowing.h"
 #include "settings/SettingsWindow.h"
+#include "trim/TrimWindow.h"
 #include "ui/Alerts.h"
 #include "ui/Appearance.h"
 #include "ui/Language.h"
@@ -116,6 +119,10 @@ void Application::createMenu()
     });
     m_menu.addAction(tr("menu.collage"), qApp, [] { collage::showCollage(); });
     m_menu.addAction(tr("menu.history"), this, &Application::toggleHistory);
+    // 没有能剪的录屏时不显示。
+    QAction *trimAction = m_menu.addAction(tr("menu.trim"), qApp, [] { trim::showTrim(output::lastRecording()); });
+    connect(&m_menu, &QMenu::aboutToShow, trimAction,
+            [trimAction] { trimAction->setVisible(!output::lastRecording().isEmpty()); });
     m_menu.addSeparator();
     // 有新版本时才显示。
     QAction *updateAction = m_menu.addAction({}, this, [this] {
@@ -233,6 +240,7 @@ void Application::startCapture(const std::function<void(CaptureSession *)> &star
 
     setCapturing(true);
     HistoryStrip::closeUnpinned();
+    closeSavedNotice();
     captureScreens(start);
 }
 

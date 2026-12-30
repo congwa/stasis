@@ -164,7 +164,10 @@ void Fixture::init()
     QDir(m_imageDir).removeRecursively();
     QDir().mkpath(m_imageDir);
     QSettings().setValue("output/imageDirectory", m_imageDir);
+    QDir(m_trashDir).removeRecursively();
+    trashDirectory = m_trashDir;
     shownInFolder.clear();
+    FakeVideo::levels.clear();
     QSettings().setValue("language", "zh-Hans");
     ui::applySavedLanguage();
     ui::applySavedColorScheme();
@@ -203,6 +206,9 @@ void Fixture::cleanup()
         window->hide();
         delete window;
     }
+    closeSavedNotice();
+    for (QWidget *window : QApplication::topLevelWidgets())
+        delete qobject_cast<trim::TrimWindow *>(window);
     qDeleteAll(pins());
     delete historyStrip();
     const QStringList unprepared = std::exchange(m_monitor.unprepared, {});

@@ -15,12 +15,14 @@
 #include "capture/GlobalShortcuts.h"
 #include "capture/PinnedImage.h"
 #include "capture/PropertyBar.h"
+#include "capture/SavedNotice.h"
 #include "capture/ScreenshotArchive.h"
 #include "capture/Shortcuts.h"
 #include "capture/Tools.h"
 #include "collage/CollageWindow.h"
 #include "platform/GlobalHotkey.h"
 #include "settings/SettingsWindow.h"
+#include "trim/TrimWindow.h"
 #include "ui/FontBox.h"
 #include "ui/NumberField.h"
 #include "ui/ToolTip.h"
@@ -373,6 +375,12 @@ protected:
     void answerDialogs(QList<std::function<void(QDialog *)>> answers);
     // 录屏现在显示的工具栏，没有时为空。
     CaptureToolbar *recordingBar() const;
+    // 录屏存好以后显示的小条，没有时为空。
+    CaptureToolbar *savedNotice() const
+    {
+        const QWidget *window = scrollWindow("savedNotice");
+        return window ? window->findChild<CaptureToolbar *>() : nullptr;
+    }
     // 录屏范围的边框。
     QWidget *recordingFrame() const;
     // 在屏幕的 pos 按下鼠标时，能调整录屏范围的窗口。为空时点击交给下面的程序。
@@ -409,6 +417,8 @@ protected:
     QTemporaryDir m_dataDir;
     // 设置里录屏保存到的文件夹，每个用例开始时是空的。
     const QString m_recordingDir = m_dataDir.filePath("录好的");
+    // 废纸篓，每个用例开始时是空的。
+    const QString m_trashDir = m_dataDir.filePath("废纸篓");
     // 设置里直接保存图片的文件夹，每个用例开始时是空的。
     const QString m_imageDir = m_dataDir.filePath("存好的");
     WindowMonitor m_monitor;

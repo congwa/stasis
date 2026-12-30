@@ -245,6 +245,40 @@ void showInFolder(const QString &path)
     previousAppWasRestored = previousAppRestored;
 }
 
+bool moveToTrash(const QString &path)
+{
+    return !trashDirectory.isEmpty() && QDir().mkpath(trashDirectory)
+        && QFile::rename(path, QDir(trashDirectory).filePath(QFileInfo(path).fileName()));
+}
+
+std::unique_ptr<VideoPlayer> openVideo(const QString &path, QWidget *view, std::function<void(qint64)> onOpened)
+{
+    return std::make_unique<FakeVideo>(path, view, std::move(onOpened));
+}
+
+// 从左到右由红变蓝，看得出是第几张。
+QList<QImage> videoThumbnails(const QString &, qint64, int count, const QSize &size)
+{
+    QList<QImage> images;
+    for (int i = 0; i < count; ++i) {
+        // 比要的宽，和真实的一样要裁掉两边。
+        images.append(QImage(size.width() * 2, size.height(), QImage::Format_RGB32));
+        images.last().fill(QColor(255 - i * 18, 0, i * 18));
+    }
+    return images;
+}
+
+QList<float> soundLevels(const QString &, int)
+{
+    return FakeVideo::levels;
+}
+
+std::unique_ptr<VideoExport> exportVideo(const QString &path, const QString &target, const QList<TimeRange> &kept,
+                                         std::function<void(int)> onProgress, std::function<void(const QString &)> done)
+{
+    return std::make_unique<FakeVideoExport>(path, target, kept, std::move(onProgress), std::move(done));
+}
+
 bool hasMicrophoneAccess()
 {
     return microphoneAllowed;

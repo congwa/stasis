@@ -3,6 +3,7 @@
 #include "platform/RecordingClock.h"
 #include "platform/SoundMixer.h"
 #include "platform/Translation.h"
+#include "platform/macos/Mp4Settings.h"
 #include "platform/macos/ScreenContent.h"
 
 #include <QByteArray>
@@ -13,7 +14,6 @@
 #include <QUrl>
 
 #import <AVFoundation/AVFoundation.h>
-#import <VideoToolbox/VideoToolbox.h>
 
 #include <cmath>
 #include <cstring>
@@ -22,14 +22,10 @@
 
 namespace {
 
-using stasis::platform::kKeyFrameSeconds;
 using stasis::platform::kOpusBitRate;
 using stasis::platform::tr;
 
-// 画质从 0 到 1，再高时文件大很多，看不出更清楚。
-constexpr double kVideoQuality = 0.6;
 constexpr int kSampleRate = stasis::platform::SoundMixer::kSampleRate;
-constexpr int kAacBitRate = 128000;
 // 一个 Opus 数据包有 20 毫秒。
 constexpr AVAudioFrameCount kOpusPacketFrames = 960;
 // 声音送来得比画面晚，等这么久再混合，单位是秒。
@@ -214,39 +210,17 @@ qint64 toSamples(qint64 time)
     // 不用下载完就能开始播放。
     _writer.shouldOptimizeForNetworkUse = YES;
 
-    _videoInput =
-        [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeVideo
-                                           outputSettings:@{
-                                               AVVideoCodecKey : AVVideoCodecTypeH264,
-                                               AVVideoWidthKey : @(_options.size.width()),
-                                               AVVideoHeightKey : @(_options.size.height()),
-                                               // 和截到的画面一致，系统就不会再转换颜色。
-                                               AVVideoColorPropertiesKey : @{
-                                                   AVVideoColorPrimariesKey : AVVideoColorPrimaries_ITU_R_709_2,
-                                                   AVVideoTransferFunctionKey : AVVideoTransferFunction_IEC_sRGB,
-                                                   AVVideoYCbCrMatrixKey : AVVideoYCbCrMatrix_ITU_R_709_2,
-                                               },
-                                               AVVideoCompressionPropertiesKey : @{
-                                                   (id)kVTCompressionPropertyKey_Quality : @(kVideoQuality),
-                                                   AVVideoProfileLevelKey : AVVideoProfileLevelH264HighAutoLevel,
-                                                   AVVideoH264EntropyModeKey : AVVideoH264EntropyModeCABAC,
-                                                   AVVideoMaxKeyFrameIntervalDurationKey : @(kKeyFrameSeconds),
-                                                   AVVideoExpectedSourceFrameRateKey : @(_options.framesPerSecond),
-                                                   AVVideoAllowFrameReorderingKey : @NO,
-                                               },
-                                           }];
+    _videoInput = [AVAssetWriterInput
+        assetWriterInputWithMediaType:AVMediaTypeVideo
+                       outputSettings:stasis::platform::mp4VideoSettings(_options.size.width(), _options.size.height(),
+                                                                         _options.framesPerSecond)];
     _videoInput.expectsMediaDataInRealTime = YES;
     _adaptor = [AVAssetWriterInputPixelBufferAdaptor assetWriterInputPixelBufferAdaptorWithAssetWriterInput:_videoInput
                                                                                 sourcePixelBufferAttributes:nil];
     [_writer addInput:_videoInput];
     if (_options.systemAudio || _options.microphone) {
         _audioInput = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeAudio
-                                                         outputSettings:@{
-                                                             AVFormatIDKey : @(kAudioFormatMPEG4AAC),
-                                                             AVSampleRateKey : @(kSampleRate),
-                                                             AVNumberOfChannelsKey : @2,
-                                                             AVEncoderBitRateKey : @(kAacBitRate),
-                                                         }];
+                                                         outputSettings:stasis::platform::mp4AudioSettings()];
         _audioInput.expectsMediaDataInRealTime = YES;
         [_writer addInput:_audioInput];
     }

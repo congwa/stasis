@@ -5,6 +5,7 @@
 #include "capture/FloatingWindow.h"
 #include "capture/MouseKeys.h"
 #include "capture/PanelLayout.h"
+#include "capture/SavedNotice.h"
 #include "capture/Shortcuts.h"
 #include "output/RecordingOutput.h"
 #include "platform/FileManager.h"
@@ -13,6 +14,7 @@
 #include "ui/Colors.h"
 #include "ui/Icon.h"
 #include "ui/ShortcutField.h"
+#include "ui/TimeText.h"
 
 #include <QAction>
 #include <QActionGroup>
@@ -37,14 +39,6 @@ constexpr auto kSystemAudioKey = "recording/systemAudio";
 constexpr auto kMicrophoneKey = "recording/microphone";
 constexpr auto kClickEffectKey = "recording/clickEffect";
 constexpr auto kKeysKey = "recording/keys";
-
-// 开始录制以后过了多久，比如 00:05 或 1:02:05。
-QString timeText(qint64 time)
-{
-    const qint64 seconds = time / 1000;
-    const QString text = QStringLiteral("%1:%2").arg(seconds / 60 % 60, 2, 10, u'0').arg(seconds % 60, 2, 10, u'0');
-    return seconds < 3600 ? text : QStringLiteral("%1:%2").arg(seconds / 3600).arg(text);
-}
 
 // 怎样在系统设置里允许使用麦克风。
 QString microphoneHelp()
@@ -378,7 +372,7 @@ void ScreenRecorder::startRecording()
                     if (m_writer)
                         m_writer->addFrame(frame, time);
                     if (time / 1000 != m_time.exchange(time) / 1000)
-                        QMetaObject::invokeMethod(this, [this, time] { setStatus(timeText(time)); });
+                        QMetaObject::invokeMethod(this, [this, time] { setStatus(ui::timeText(time)); });
                 },
             .onSound = [this](const QByteArray &packet, qint64 time) { m_writer->addSound(packet, time); },
             .onStopped =
@@ -393,7 +387,7 @@ void ScreenRecorder::startRecording()
     QList<QList<QAction *>> items;
     for (QAction *action : m_recordingActions->actions())
         items.append({action});
-    setToolbar(items, timeText(0));
+    setToolbar(items, ui::timeText(0));
     // 让用户马上能操作要录的程序。
     platform::leaveFront();
 }
@@ -449,7 +443,14 @@ void ScreenRecorder::finishRecording(const QString &error)
     emit finished();
     // 结束时会回到用户原来的程序，之后再打开文件夹，它才在最前面。
     if (!saved.isEmpty() && !m_isLeaving)
-        platform::showInFolder(saved);
+        showSaved(saved);
+}
+
+void ScreenRecorder::showSaved(const QString &path)
+{
+    platform::showInFolder(path);
+    if (format().format == recording::Format::Mp4)
+        showSavedNotice(path, m_time, [this](const QSize &size) { return barPosition(size); });
 }
 
 void ScreenRecorder::discard()
@@ -482,7 +483,7 @@ void ScreenRecorder::setToolbar(const QList<QList<QAction *>> &items, const QStr
         connect(drag, &ToolbarDrag::finished, this, [this] { platform::releaseKeyboard(m_barWindow.get()); });
         m_status->setObjectName(QStringLiteral("status"));
         m_status->setContentsMargins(8, 0, 8, 0);
-        m_status->setMinimumWidth(m_status->fontMetrics().horizontalAdvance(timeText(0)) + 16);
+        m_status->setMinimumWidth(m_status->fontMetrics().horizontalAdvance(ui::timeText(0)) + 16);
         static_cast<QBoxLayout *>(m_toolbar->layout())->insertWidget(0, m_status);
         setStatus(status);
     }
@@ -508,10 +509,14 @@ void ScreenRecorder::placeWindows()
     for (size_t i = 0; i < m_edges.size(); ++i)
         m_edges[i]->setGeometry(areas[i].translated(m_screen.topLeft()));
     m_toolbar->adjustSize();
-    const QSize size = m_toolbar->size();
-    const QPoint position = m_barPosition ? nearestPosition(size, *m_barPosition, QRect(QPoint(), m_screen.size()))
-                                          : panelPosition(size, recordedArea().toAlignedRect(), m_screen.size());
-    m_barWindow->setGeometry(QRect(m_screen.topLeft() + position, size));
+    m_barWindow->setGeometry(QRect(barPosition(m_toolbar->size()), m_toolbar->size()));
+}
+
+QPoint ScreenRecorder::barPosition(const QSize &size) const
+{
+    return m_screen.topLeft()
+        + (m_barPosition ? nearestPosition(size, *m_barPosition, QRect(QPoint(), m_screen.size()))
+                         : panelPosition(size, recordedArea().toAlignedRect(), m_screen.size()));
 }
 
 void ScreenRecorder::showEdges()

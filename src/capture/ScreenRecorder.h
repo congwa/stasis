@@ -82,12 +82,17 @@ private:
     void finishRecording(const QString &error);
     void discard();
 
+    // 打开存好的 path 所在的文件夹。能剪辑时，在工具栏原来的位置问要不要剪。
+    void showSaved(const QString &path);
+
     // 换一组按钮。status 不为空时显示在最前面。
     void setToolbar(const QList<QList<QAction *>> &items, const QString &status = {});
     void setStatus(const QString &status);
     // 录制的范围，从显示器的左上角算起。
     QRectF recordedArea() const;
     void placeWindows();
+    // 大小是 size 的工具栏放在桌面上的哪里。
+    QPoint barPosition(const QSize &size) const;
     // 录选区时显示能拖动的边，录全屏时收起。
     void showEdges();
 

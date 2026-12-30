@@ -779,6 +779,7 @@ void RecordingTest::quittingKeepsRecording()
     QCOMPARE(savedRecordings().size(), 1);
     // 正在退出，不再打开别的窗口。
     QVERIFY(shownInFolder.isEmpty());
+    QVERIFY(!savedNotice());
 }
 
 void RecordingTest::failedRecordingIsReported_data()

@@ -10,9 +10,11 @@
 #include "platform/ScreenCapture.h"
 #include "platform/ScreenRecording.h"
 #include "platform/UpdateInstaller.h"
+#include "platform/VideoEditing.h"
 #include "platform/WindowDetection.h"
 
 #include <QDesktopServices>
+#include <QDir>
 #include <QSet>
 #include <QTest>
 #include <QTimer>
@@ -212,6 +214,79 @@ struct FakeRecording : platform::ScreenRecording {
 inline QStringList shownInFolder;
 // 打开文件夹时，用户原来的程序是不是已经回到前台。之后再回去会挡住文件夹。
 inline bool previousAppWasRestored = false;
+// 废纸篓在哪个文件夹，为空时这个磁盘没有废纸篓。
+inline QString trashDirectory;
+
+// 正在剪辑的视频。播放到了哪里由测试决定。
+struct FakeVideo : platform::VideoPlayer {
+    static inline FakeVideo *current = nullptr;
+    // 之后打开的视频里的声音。
+    static inline QList<float> levels;
+
+    FakeVideo(const QString &path, QWidget *view, std::function<void(qint64)> onOpened)
+        : path(path)
+        , view(view)
+        , onOpened(std::move(onOpened))
+    {
+        current = this;
+    }
+    ~FakeVideo() override
+    {
+        if (current == this)
+            current = nullptr;
+    }
+
+    void setPlaying(bool playing) override { isPlaying = playing; }
+    void seek(qint64 time) override { now = time; }
+    qint64 position() const override { return now; }
+
+    // 打开好了，长度是 duration，为 0 时打不开。
+    static void open(qint64 duration)
+    {
+        QVERIFY(current);
+        const auto call = std::exchange(current->onOpened, nullptr);
+        call(duration);
+    }
+
+    QString path;
+    QWidget *view = nullptr;
+    std::function<void(qint64)> onOpened;
+    bool isPlaying = false;
+    qint64 now = 0;
+};
+
+// 正在进行的导出。
+struct FakeVideoExport : platform::VideoExport {
+    static inline FakeVideoExport *current = nullptr;
+
+    FakeVideoExport(const QString &path, const QString &target, const QList<platform::TimeRange> &kept,
+                    std::function<void(int)> onProgress, std::function<void(const QString &)> done)
+        : path(path)
+        , target(target)
+        , kept(kept)
+        , onProgress(std::move(onProgress))
+        , done(std::move(done))
+    {
+        current = this;
+    }
+    ~FakeVideoExport() override { current = nullptr; }
+
+    // 写完了，或者因为 error 失败。
+    static void finish(const QString &error = {})
+    {
+        QVERIFY(current);
+        if (QFile file(current->target); error.isEmpty() && file.open(QFile::WriteOnly))
+            file.write("trimmed");
+        const auto call = current->done;
+        call(error);
+    }
+
+    QString path;
+    QString target;
+    QList<platform::TimeRange> kept;
+    std::function<void(int)> onProgress;
+    std::function<void(const QString &)> done;
+};
 
 // 正在监听按键。
 struct FakeKeyPresses : platform::KeyPressWatcher {

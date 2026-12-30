@@ -209,6 +209,7 @@ file(GLOB core_sources CONFIGURE_DEPENDS
     src/output/*.cpp src/output/*.h
     src/recording/*.cpp src/recording/*.h
     src/settings/*.cpp src/settings/*.h
+    src/trim/*.cpp src/trim/*.h
     src/ui/*.cpp src/ui/*.h
     src/update/*.cpp src/update/*.h
 )
@@ -352,7 +353,7 @@ else()
     set_source_files_properties(src/main.cpp PROPERTIES COMPILE_DEFINITIONS STASIS_VERSION="${PROJECT_VERSION}")
     target_link_libraries(Stasis PRIVATE
         StasisCore Qt6::Concurrent Qt6::Svg opus
-        d2d1 d3d11 dwmapi dwrite mfplat mfreadwrite mfuuid mmdevapi shcore uiautomationcore windowsapp
+        d2d1 d3d11 dwmapi dwrite mfplat mfplay mfreadwrite mfuuid mmdevapi shcore uiautomationcore windowsapp
     )
     target_precompile_headers(Stasis PRIVATE <QtWidgets>)
     # 程序和它用到的库单独放一个文件夹，整个复制走也能运行。
