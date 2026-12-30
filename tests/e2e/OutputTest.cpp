@@ -7,7 +7,6 @@
 #include <QImageReader>
 #include <QLineEdit>
 #include <QMessageBox>
-#include <QRadioButton>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QSignalSpy>
@@ -527,10 +526,7 @@ void OutputTest::defaultImageFormatCanBeChosen()
 void OutputTest::voiceOverCanChooseImageFormat()
 {
     openSettingsPage("截图");
-    const auto formats = m_settings->findChildren<QRadioButton *>();
-    const auto webp = std::ranges::find(formats, QString("WebP"), &QRadioButton::text);
-    QVERIFY(webp != formats.end());
-    toggleByVoiceOver(*webp);
+    toggleByVoiceOver(m_settings.get(), "WebP");
     QCOMPARE(chosenOption(), "WebP");
     openSettingsPage("截图");
     QCOMPARE(chosenOption(), "WebP");

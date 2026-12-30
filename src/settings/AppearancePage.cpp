@@ -35,7 +35,11 @@ AppearancePage::AppearancePage()
         createRowLayout(row)->addWidget(button);
         card->layout()->addWidget(row);
     }
-    connect(schemes, &QButtonGroup::idClicked, this, [](int id) { ui::setColorScheme(Qt::ColorScheme(id)); });
+    // 旁白切换单选按钮时没有 idClicked()。
+    connect(schemes, &QButtonGroup::idToggled, this, [](int id, bool on) {
+        if (on)
+            ui::setColorScheme(Qt::ColorScheme(id));
+    });
 }
 
 } // namespace stasis::settings

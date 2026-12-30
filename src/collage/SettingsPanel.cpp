@@ -79,7 +79,12 @@ SettingsPanel::SettingsPanel(Document *document, const QColorSpace &space, QWidg
     m_arrangement = addChoices(
         layout,
         {tr("collage.arrangement.vertical"), tr("collage.arrangement.horizontal"), tr("collage.arrangement.free")});
-    connect(m_arrangement, &QButtonGroup::idClicked, this, &SettingsPanel::arrange);
+    // 旁白切换按钮和勾选框时没有点击的信号，这里都用切换的信号。refresh() 改变勾选时也会发出，这时值已经一样，
+    // 不算新的一步。
+    connect(m_arrangement, &QButtonGroup::idToggled, this, [this](int id, bool on) {
+        if (on)
+            arrange(id);
+    });
     m_arrangementHint = createHint({}, this);
     layout->addWidget(m_arrangementHint);
     layout->addSpacing(kGroupSpacing);
@@ -91,8 +96,10 @@ SettingsPanel::SettingsPanel(Document *document, const QColorSpace &space, QWidg
     alignmentLayout->setSpacing(kRowSpacing);
     alignmentLayout->addWidget(createTitle(tr("collage.alignment"), m_alignmentGroup));
     m_alignment = addChoices(alignmentLayout, {{}, tr("collage.alignment.center"), {}});
-    connect(m_alignment, &QButtonGroup::idClicked, this,
-            [this](int id) { m_document->change([id](Collage &collage) { collage.setAlignment(Alignment(id)); }); });
+    connect(m_alignment, &QButtonGroup::idToggled, this, [this](int id, bool on) {
+        if (on)
+            m_document->change([id](Collage &collage) { collage.setAlignment(Alignment(id)); });
+    });
 
     m_spacing = createField(QStringLiteral("spacing"), kMaxSpacing, &Collage::setSpacing);
     layout->addLayout(createRow(createTitle(tr("collage.spacing"), this), m_spacing));
@@ -108,7 +115,6 @@ SettingsPanel::SettingsPanel(Document *document, const QColorSpace &space, QWidg
     layout->addWidget(m_ownGaps);
     auto *snapping = ui::createAlignedButton<QCheckBox>(tr("collage.snap"), this);
     snapping->setChecked(true);
-    // 旁白切换勾选框时没有 clicked()。
     connect(snapping, &QCheckBox::toggled, this, &SettingsPanel::snappingChanged);
     layout->addWidget(snapping);
     layout->addWidget(createHint(tr("collage.snap.hint"), this));
@@ -122,7 +128,6 @@ SettingsPanel::SettingsPanel(Document *document, const QColorSpace &space, QWidg
         collage.setCanvas(collage.width(), std::max(1, value), collage.margins());
     });
     m_fixesWidth = ui::createAlignedButton<QCheckBox>(tr("collage.canvas.fixedWidth"), this);
-    // refresh() 改变勾选时也会运行，这时尺寸已经一样，不算新的一步。
     connect(m_fixesWidth, &QCheckBox::toggled, this, [this](bool fixes) {
         m_document->change([fixes](Collage &collage) {
             const int now = collage.layOut().canvas.width();

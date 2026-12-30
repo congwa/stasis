@@ -1,4 +1,5 @@
 #include "support/Fixture.h"
+#include "support/VoiceOver.h"
 
 #include "annotation/Style.h"
 #include "ui/Colors.h"
@@ -22,6 +23,7 @@ private slots:
     void panelsFitAfterSwitchingTools();
     void propertyBarIsEvenlyPadded();
     void panelGapsIgnoreClicks();
+    void voiceOverCanChooseStyle();
     void defaultColorCanBeChosenAgain();
     void commonColorsAreListedInOrder();
     void typedColorIsExported();
@@ -240,6 +242,35 @@ void StyleTest::panelGapsIgnoreClicks()
     QSignalSpy finished(m_session.get(), &CaptureSession::finished);
     doubleClick(toolbar(), gaps(toolbar()).first());
     QCOMPARE(finished.count(), 0);
+}
+
+// 旁白切换按钮时不经过鼠标点击，也要马上生效。
+void StyleTest::voiceOverCanChooseStyle()
+{
+    openWithSelection();
+    QVERIFY(openTool(toolSpec(Tool::Rectangle)));
+    const QImage blank = exported();
+    toggleByVoiceOver(variantButtons()[kFilled]);
+    drag(m_overlay, {200, 150}, {300, 250});
+    const QPoint center = (QPointF(250, 200) - kSelection.topLeft()).toPoint() * kScale;
+    QVERIFY(exported().pixelColor(center) != blank.pixelColor(center));
+
+    closeTool();
+    const auto brush = [this] { return propertyBar()->findChild<QToolButton *>("brush"); };
+    toggleByVoiceOver(toolbar(), "马赛克");
+    toggleByVoiceOver(brush());
+    // 画笔才能调粗细。
+    const auto isBrush = [this] {
+        return std::ranges::any_of(propertyBar()->findChildren<QLabel *>(),
+                                   [](const QLabel *label) { return label->isVisible() && label->text() == "粗细"; });
+    };
+    QVERIFY(isBrush());
+    // 换到别的工具再回来，还是画笔。
+    QVERIFY(openTool(toolSpec(Tool::Rectangle)));
+    QVERIFY(openTool(toolSpec(Tool::Mosaic)));
+    QVERIFY(isBrush() && brush()->isChecked());
+    toggleByVoiceOver(propertyBar()->findChild<QToolButton *>("rectangle"));
+    QVERIFY(!isBrush() && !brush()->isChecked());
 }
 
 void StyleTest::defaultColorCanBeChosenAgain()

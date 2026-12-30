@@ -38,6 +38,7 @@ private slots:
     void settingsFitOnScreen();
     void historyHintFollowsShortcut();
     void appearanceCanBeChosen();
+    void voiceOverCanChooseAppearance();
     void openingAtLoginCanBeChosen();
     void openingAtLoginMayFail();
     void voiceOverCanChooseOpeningAtLogin();
@@ -489,6 +490,18 @@ void SettingsTest::appearanceCanBeChosen()
     QVERIFY(!isDark());
     openSettingsPage("外观");
     QCOMPARE(chosenOption(), "跟随系统");
+}
+
+// 旁白选外观时不经过鼠标点击，也要马上生效。
+void SettingsTest::voiceOverCanChooseAppearance()
+{
+    openSettingsPage("外观");
+    toggleByVoiceOver(m_settings.get(), "深色");
+    QCOMPARE(QGuiApplication::styleHints()->colorScheme(), Qt::ColorScheme::Dark);
+    openSettingsPage("外观");
+    QCOMPARE(chosenOption(), "深色");
+    toggleByVoiceOver(m_settings.get(), "浅色");
+    QCOMPARE(QGuiApplication::styleHints()->colorScheme(), Qt::ColorScheme::Light);
 }
 
 QCheckBox *SettingsTest::openLoginOption()

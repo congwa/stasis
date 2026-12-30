@@ -1,4 +1,5 @@
 #include "support/Fixture.h"
+#include "support/VoiceOver.h"
 
 #include "capture/ScreenRecorder.h"
 
@@ -55,6 +56,7 @@ private slots:
     void failedRecordingIsReported();
     void recordingReturnsToPreviousApp();
     void recordingOptionsAreRemembered();
+    void voiceOverCanChooseRecordingOptions();
     void recordingStartsFromLongCapture();
 
 private:
@@ -864,6 +866,40 @@ void RecordingTest::recordingOptionsAreRemembered()
     openRecorder();
     QVERIFY(!isRecordingOptionOn("麦克风"));
     QVERIFY(!isRecordingOptionOn("按键"));
+}
+
+// 旁白切换按钮时不经过鼠标点击，也要马上生效。
+void RecordingTest::voiceOverCanChooseRecordingOptions()
+{
+    keyPressesAllowed = true;
+    microphoneAllowed = true;
+    const QStringList options{"WebM", "电脑声音", "麦克风", "凹陷", "按键"};
+    openRecorder();
+    for (const QString &option : options)
+        toggleByVoiceOver(recordingBar(), option);
+    openRecorder();
+    for (const QString &option : options)
+        QVERIFY2(isRecordingOptionOn(option), qPrintable(option));
+    // 总有一种格式，再按一次还是它。点击效果可以都不选。
+    toggleByVoiceOver(recordingBar(), "WebM");
+    QVERIFY(isRecordingOptionOn("WebM"));
+    toggleByVoiceOver(recordingBar(), "凹陷");
+    QVERIFY(!isRecordingOptionOn("凹陷") && !isRecordingOptionOn("水波纹"));
+    // GIF 没有声音。
+    toggleByVoiceOver(recordingBar(), "GIF");
+    QVERIFY(isRecordingOptionOn("GIF") && !isRecordingOptionOn("WebM"));
+    QVERIFY(!buttonIn(recordingBar(), "麦克风")->isEnabled());
+
+    // 没有权限时问一次，不选中。
+    keyPressesAllowed = false;
+    openRecorder();
+    QString shown;
+    answerDialogs({answerMessage("取消", &shown)});
+    toggleByVoiceOver(recordingBar(), "按键");
+    QVERIFY(shown.startsWith("显示按键需要“输入监控”权限"));
+    QVERIFY(!isRecordingOptionOn("按键"));
+    clickButton(recordingBar(), "开始录制");
+    QVERIFY(FakeRecording::current);
 }
 
 void RecordingTest::recordingStartsFromLongCapture()

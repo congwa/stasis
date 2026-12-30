@@ -21,6 +21,7 @@ private slots:
     void freeArrangementKeepsPlaces();
     void changingArrangementAsksFirst();
     void untouchedArrangementChangesDirectly();
+    void voiceOverCanArrangeImages();
     void spacingSeparatesImages();
     void ownGapsKeepUntilUnified();
     void snappingCanBeTurnedOff();
@@ -229,6 +230,35 @@ void CollageSettingsTest::untouchedArrangementChangesDirectly()
     // 点现在的不算一步。
     pressInCollage(QKeySequence::Undo);
     QCOMPARE(difference(copiedCollage(), stackedPictures({kWide, kNarrow})), "");
+}
+
+// 旁白切换按钮时不经过鼠标点击，也要马上生效，每次是一步。
+void CollageSettingsTest::voiceOverCanArrangeImages()
+{
+    openCollage({kWide, kNarrow});
+    const QImage before = stackedPictures({kWide, kNarrow});
+    const QImage aligned = arranged({300, 320}, Qt::white, {{{0, 0}, kWide}, {{100, 200}, kNarrow}});
+    toggleByVoiceOver(collageButton("右对齐"));
+    QCOMPARE(difference(copiedCollage(), aligned), "");
+    pressInCollage(QKeySequence::Undo);
+    QCOMPARE(difference(copiedCollage(), before), "");
+    pressInCollage(QKeySequence::Redo);
+
+    // 只问一次，取消以后变回来。
+    QString shown;
+    answerDialogs({answerMessage("取消", &shown)});
+    toggleByVoiceOver(collageButton("左右拼"));
+    QCOMPARE(shown, rearrangeQuestion("左右拼"));
+    QVERIFY(collageButton("上下拼")->isChecked() && !collageButton("左右拼")->isChecked());
+    QCOMPARE(difference(copiedCollage(), aligned), "");
+    answerDialogs({answerMessage("改成左右拼", &shown)});
+    toggleByVoiceOver(collageButton("左右拼"));
+    QCOMPARE(copiedCollage().size(), QSize(500, 200));
+    pressInCollage(QKeySequence::Undo);
+    QVERIFY(collageButton("上下拼")->isChecked() && collageButton("右对齐")->isChecked());
+    QCOMPARE(difference(copiedCollage(), aligned), "");
+    pressInCollage(QKeySequence::Undo);
+    QCOMPARE(difference(copiedCollage(), before), "");
 }
 
 void CollageSettingsTest::spacingSeparatesImages()

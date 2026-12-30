@@ -277,8 +277,15 @@ PropertyBar::PropertyBar(ToolState *tools, const QColorTransform &toDisplay, QWi
     const std::unique_ptr<QToolButton> button(ui::createPanelButton(this));
     layout->addStrut(button->sizeHint().height());
 
-    connect(m_variantButtons, &QButtonGroup::idClicked, m_tools, &ToolState::setVariant);
-    connect(m_modeButtons, &QButtonGroup::idClicked, this, [this](int id) { m_tools->setBrush(id == 1); });
+    // 旁白切换按钮时没有 idClicked()。
+    connect(m_variantButtons, &QButtonGroup::idToggled, this, [this](int id, bool on) {
+        if (on)
+            m_tools->setVariant(id);
+    });
+    connect(m_modeButtons, &QButtonGroup::idToggled, this, [this](int id, bool on) {
+        if (on)
+            m_tools->setBrush(id == 1);
+    });
     connect(m_tools, &ToolState::brushChanged, this, &PropertyBar::syncWithStyle);
     connect(m_smartMosaic, &QToolButton::clicked, this, &PropertyBar::smartMosaicRequested);
     connect(m_blockSize, &QSlider::valueChanged, m_tools, &ToolState::setBlockSize);
@@ -377,6 +384,8 @@ void PropertyBar::syncWithStyle()
     m_variantButtons->button(style.variant)->setChecked(true);
     const ToolSpec &spec = toolSpec(*m_tools->tool());
     const bool brush = m_tools->isBrush();
+    // 别的工具没有画笔，这里只是跟着显示，不算用户切换。
+    const QSignalBlocker modeBlocker(m_modeButtons);
     m_modeButtons->button(brush ? 1 : 0)->setChecked(true);
     m_modeButtons->button(1)->setEnabled(m_tools->canBrush());
     // 提示说的是点文字补上，用画笔时点一下是画一个点。

@@ -3,6 +3,7 @@
 #include "ui/Appearance.h"
 #include "ui/Colors.h"
 
+#include <QAction>
 #include <QGuiApplication>
 #include <QStyleHints>
 #include <QToolButton>
@@ -141,6 +142,22 @@ bool isPanel(const QWidget *widget)
     return widget->property("stasisPanel").toBool();
 }
 
+class PanelButton : public QToolButton {
+public:
+    using QToolButton::QToolButton;
+
+protected:
+    // 旁白切换按钮时，Qt 只让动作跟着改变勾选，不发出 triggered()，也不管同一组里必须选中一个。这里改成和点击一样。
+    void checkStateSet() override
+    {
+        QAction *action = defaultAction();
+        if (!action || action->isChecked() == isChecked())
+            return;
+        action->trigger();
+        setChecked(action->isChecked());
+    }
+};
+
 } // namespace
 
 PanelColors panelColors()
@@ -188,7 +205,7 @@ bool coversPanel(const QRect &area, const QWidget *window)
 
 QToolButton *createPanelButton(QWidget *parent)
 {
-    auto *button = new QToolButton(parent);
+    auto *button = new PanelButton(parent);
     button->setIconSize(kPanelIconSize);
     button->setFocusPolicy(Qt::NoFocus);
     return button;

@@ -1,4 +1,5 @@
 #include "support/Fixture.h"
+#include "support/VoiceOver.h"
 
 #include "capture/PanelLayout.h"
 
@@ -13,6 +14,7 @@ class DelayedCaptureTest : public Fixture {
 private slots:
     void selectionIsCapturedAfterCountdown();
     void secondsCanBeChosen();
+    void voiceOverCanChooseSeconds();
     void menuTakesTurnsWithTools();
     void menuFollowsSelection();
     void earlierSelectionIsCapturedAgain();
@@ -117,6 +119,20 @@ void DelayedCaptureTest::secondsCanBeChosen()
         toggleDelayMenu();
         QCOMPARE(chosen(), name);
     }
+}
+
+// 旁白切换按钮时不经过鼠标点击，也要生效。再按一次选中的，还是它。
+void DelayedCaptureTest::voiceOverCanChooseSeconds()
+{
+    toggleDelayMenu();
+    toggleByVoiceOver(delayMenu(), "10 秒");
+    openWithSelection();
+    toggleDelayMenu();
+    QVERIFY(buttonIn(delayMenu(), "10 秒")->isChecked());
+    toggleByVoiceOver(delayMenu(), "10 秒");
+    QVERIFY(buttonIn(delayMenu(), "10 秒")->isChecked());
+    clickButton(delayMenu(), "开始");
+    QCOMPARE(countdown()->text(), "10");
 }
 
 void DelayedCaptureTest::menuTakesTurnsWithTools()
