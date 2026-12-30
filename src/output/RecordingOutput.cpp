@@ -21,6 +21,7 @@ namespace {
 
 constexpr auto kDirectoryKey = "recording/directory";
 constexpr auto kLastKey = "recording/last";
+constexpr auto kShowsInFolderKey = "recording/showsInFolder";
 // 系统只能打开这种格式的录屏。
 constexpr QLatin1StringView kTrimmableSuffix("mp4");
 
@@ -54,6 +55,22 @@ QString recordingDirectory()
 void setRecordingDirectory(const QString &directory)
 {
     QSettings().setValue(kDirectoryKey, directory);
+}
+
+bool opensRecordingFolder()
+{
+    return QSettings().value(kShowsInFolderKey, true).toBool();
+}
+
+void setOpensRecordingFolder(bool on)
+{
+    QSettings().setValue(kShowsInFolderKey, on);
+}
+
+void revealRecording(const QString &path)
+{
+    if (opensRecordingFolder())
+        platform::showInFolder(path);
 }
 
 QString saveRecording(const QString &path)

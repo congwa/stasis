@@ -14,6 +14,12 @@ void copyFile(const QString &path);
 QString recordingDirectory();
 void setRecordingDirectory(const QString &directory);
 
+// 录屏存好以后要不要打开所在的文件夹，默认打开。
+bool opensRecordingFolder();
+void setOpensRecordingFolder(bool on);
+// 打开存好的 path 所在的文件夹，选中它。用户关掉了就什么也不做。
+void revealRecording(const QString &path);
+
 // 把录好的 path 移到 recordingDirectory()，返回新的位置。没能写入时提示原因，让用户另选位置，
 // 用户取消时返回空。
 QString saveRecording(const QString &path);

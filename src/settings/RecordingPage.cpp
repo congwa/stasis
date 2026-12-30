@@ -3,6 +3,7 @@
 #include "output/RecordingOutput.h"
 #include "settings/PageLayout.h"
 
+#include <QCheckBox>
 #include <QLabel>
 #include <QVBoxLayout>
 
@@ -19,6 +20,10 @@ RecordingPage::RecordingPage()
 
     addDirectory(card, tr("settings.recordings.directory"), output::recordingDirectory, output::setRecordingDirectory)
         ->setObjectName("recordingDirectory");
+    auto *opensFolder = new QCheckBox(tr("settings.recordings.showInFolder"));
+    opensFolder->setChecked(output::opensRecordingFolder());
+    connect(opensFolder, &QCheckBox::toggled, this, output::setOpensRecordingFolder);
+    addOption(card, opensFolder);
 }
 
 } // namespace stasis::settings

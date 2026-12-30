@@ -115,6 +115,7 @@
   "settings.recordings.title": "录屏",
   "settings.recordings.hint": "录完点“完成”，自动保存到这个文件夹。",
   "settings.recordings.directory": "录屏保存到",
+  "settings.recordings.showInFolder": "录完后打开文件夹",
 
   "settings.appearance.title": "外观",
   "settings.appearance.hint": "选好后马上生效，截图时的工具栏和菜单也一起变。",

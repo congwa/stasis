@@ -115,6 +115,7 @@
   "settings.recordings.title": "Recordings",
   "settings.recordings.hint": "When you click “Done”, the recording is saved to this folder.",
   "settings.recordings.directory": "Save recordings to",
+  "settings.recordings.showInFolder": "Open the folder when a recording is saved",
 
   "settings.appearance.title": "Appearance",
   "settings.appearance.hint": "Applies right away, including the screenshot toolbar and menus.",

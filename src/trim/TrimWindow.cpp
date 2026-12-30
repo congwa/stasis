@@ -2,7 +2,6 @@
 
 #include "output/RecordingOutput.h"
 #include "output/SaveDialog.h"
-#include "platform/FileManager.h"
 #include "platform/Windowing.h"
 #include "trim/Cuts.h"
 #include "trim/Timeline.h"
@@ -309,7 +308,7 @@ void TrimWindow::finishSaving(const QString &target, const QString &error)
     }
     if (!saved.isEmpty()) {
         close();
-        platform::showInFolder(saved);
+        output::revealRecording(saved);
         return;
     }
     setSaving(false);

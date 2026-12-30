@@ -1,4 +1,5 @@
 #include "support/Fixture.h"
+#include "support/VoiceOver.h"
 
 #include "app/Application.h"
 #include "output/RecordingOutput.h"
@@ -37,6 +38,7 @@ private slots:
     void frameIsShownWherePicked();
     void trimmedRecordingReplacesOriginal();
     void originalIsKeptWithoutTrash();
+    void folderCanStayClosed();
     void savingCanBeCanceled();
     void failedSavingKeepsEverything();
     void unreadableRecordingIsReported();
@@ -435,6 +437,31 @@ void TrimTest::savingCanBeCanceled()
     kept();
     press(QKeySequence::Close);
     QVERIFY(windows().isEmpty());
+// 在设置里关掉以后，录完和剪完都不打开文件夹，仍然可以剪。
+void TrimTest::folderCanStayClosed()
+{
+    const QString option = "录完后打开文件夹";
+    openSettingsPage("录屏");
+    QVERIFY(settingsOption(option) && settingsOption(option)->isChecked());
+    settingsOption(option)->click();
+    openSettingsPage("录屏");
+    QVERIFY(!settingsOption(option)->isChecked());
+
+    openTrim();
+    const QString path = output::lastRecording();
+    QCOMPARE(contents(path), "mp4");
+    QCOMPARE(shownInFolder, QStringList());
+    dragTime(at(16000), at(23000));
+    kept();
+    FakeVideoExport::finish();
+    QCOMPARE(contents(path), "trimmed");
+    QCOMPARE(shownInFolder, QStringList());
+
+    QVERIFY(QFile::remove(path));
+    toggleByVoiceOver(settingsOption(option));
+    QVERIFY(!record().isEmpty());
+}
+
     QTRY_VERIFY(!FakeVideoExport::current);
     QCOMPARE(contents(path), "mp4");
     QCOMPARE(shownInFolder.size(), 1);

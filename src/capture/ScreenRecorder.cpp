@@ -8,7 +8,6 @@
 #include "capture/SavedNotice.h"
 #include "capture/Shortcuts.h"
 #include "output/RecordingOutput.h"
-#include "platform/FileManager.h"
 #include "platform/Windowing.h"
 #include "ui/Alerts.h"
 #include "ui/Colors.h"
@@ -448,7 +447,7 @@ void ScreenRecorder::finishRecording(const QString &error)
 
 void ScreenRecorder::showSaved(const QString &path)
 {
-    platform::showInFolder(path);
+    output::revealRecording(path);
     if (format().format == recording::Format::Mp4)
         showSavedNotice(path, m_time, [this](const QSize &size) { return barPosition(size); });
 }
