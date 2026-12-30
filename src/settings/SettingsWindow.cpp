@@ -70,9 +70,11 @@ public:
 
 } // namespace
 
-SettingsWindow::SettingsWindow(GlobalShortcuts *globalShortcuts, CaptureHistory &history, update::Updater *updater)
+SettingsWindow::SettingsWindow(GlobalShortcuts *globalShortcuts, CaptureHistory &history, ScreenshotArchive &archive,
+                               update::Updater *updater)
     : m_globalShortcuts(globalShortcuts)
     , m_history(history)
+    , m_archive(archive)
     , m_updater(updater)
 {
     setAttribute(Qt::WA_DeleteOnClose);
@@ -99,7 +101,7 @@ void SettingsWindow::createContent()
     new QListWidgetItem(QIcon(QStringLiteral(":/icons/keyboard.svg")), tr("settings.shortcuts.title"), menu);
     pages->addWidget(new ShortcutsPage(m_globalShortcuts));
     new QListWidgetItem(QIcon(QStringLiteral(":/icons/capture.svg")), tr("settings.screenshots.title"), menu);
-    pages->addWidget(new CapturePage(m_history));
+    pages->addWidget(new CapturePage(m_history, m_archive));
     new QListWidgetItem(QIcon(QStringLiteral(":/icons/toolbar.svg")), tr("settings.toolbar.title"), menu);
     pages->addWidget(new ToolbarPage);
     new QListWidgetItem(QIcon(QStringLiteral(":/icons/smart-mosaic.svg")), tr("settings.mosaic.title"), menu);

@@ -7,6 +7,7 @@
 #include "capture/Magnifier.h"
 #include "capture/PinnedImage.h"
 #include "capture/ScreenRecorder.h"
+#include "capture/ScreenshotArchive.h"
 #include "capture/ScrollCapture.h"
 #include "capture/Shortcuts.h"
 #include "capture/TargetPicker.h"
@@ -46,10 +47,11 @@ constexpr auto kDelayKey = "delayedCapture/seconds";
 } // namespace
 
 CaptureSession::CaptureSession(const QList<platform::ScreenFrame> &frames, const QList<platform::ScreenWindow> &windows,
-                               CaptureHistory &history, QObject *parent)
+                               CaptureHistory &history, ScreenshotArchive &archive, QObject *parent)
     : QObject(parent)
     , m_tools(new ToolState(this))
     , m_history(history)
+    , m_archive(archive)
     , m_moments(history.momentsOn(frames))
     , m_shown(m_moments.size())
 {
@@ -503,6 +505,7 @@ void CaptureSession::copySelection()
     copyScreenshot(image, overlay->selection().translated(overlay->geometry().topLeft()));
     output::saveCopiedImage(image);
     m_history.add(keepMoment());
+    m_archive.add(image);
     finish();
 }
 
@@ -535,10 +538,12 @@ void CaptureSession::pinSelection()
         takeLongImage();
     const CaptureOverlay *overlay = selectedOverlay();
     const QRect screen = overlay->geometry();
+    const QImage image = overlay->selectedImage();
     // 关闭后自己销毁，截图结束后仍然留在屏幕上。
-    auto *pin = new PinnedImage(overlay->selectedImage(), screen.topLeft() + overlay->selection().topLeft(), screen);
+    auto *pin = new PinnedImage(image, screen.topLeft() + overlay->selection().topLeft(), screen);
     pin->showPinned();
     m_history.add(keepMoment());
+    m_archive.add(image);
     finish();
 }
 
@@ -556,6 +561,7 @@ void CaptureSession::saveSelection()
     raiser.reset();
     if (isSaved) {
         m_history.add(keepMoment());
+        m_archive.add(image);
         finish();
     } else if (m_scrollAction->isChecked()) {
         m_scroll->start();

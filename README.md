@@ -4,7 +4,7 @@ English | [简体中文](README.zh-Hans.md)
 
 Stasis is a screenshot tool that lives in the macOS menu bar or the Windows system tray. It’s written in C++ with Qt 6. It runs on Apple silicon Macs with macOS 15.2 or later, and on 64-bit Windows 10 (version 2004 or later) and Windows 11. The interface is available in English and Simplified Chinese, see [Language](#language).
 
-The current version (1.16.0) captures an area, the full screen, or a scrolling page, takes delayed captures, detects windows, picks colors, reads text and QR codes, and records the screen. You can add text and numbered steps to a screenshot, draw freehand, and draw arrows, lines, rectangles, ellipses, spotlights, and highlights. Copy the result to the clipboard, save it as PNG, WebP, JPG, or AVIF, or pin it to the screen. You can go back to past screenshots and keep editing them. Images copied from other apps can be pinned too. You can also put several images together in a collage, and merge overlapping screenshots into one long image.
+The current version (1.16.0) captures an area, the full screen, or a scrolling page, takes delayed captures, detects windows, picks colors, reads text and QR codes, and records the screen. You can add text and numbered steps to a screenshot, draw freehand, and draw arrows, lines, rectangles, ellipses, spotlights, and highlights. Copy the result to the clipboard, save it as PNG, WebP, JPG, or AVIF, or pin it to the screen. Finished screenshots stay in the screenshot history, where you can find them and copy them again, and the most recent ones can still be edited. Images copied from other apps can be pinned too. You can also put several images together in a collage, and merge overlapping screenshots into one long image.
 
 ![A screenshot with numbers, a highlight, an arrow, a rectangle, and text drawn on it. The toolbar and the arrow options are below the selection](resources/screenshots/en/annotate.webp)
 
@@ -75,14 +75,15 @@ Press `Ctrl+Opt+A` (Control + Option + A), or click the Stasis icon in the menu 
 | Annotate a long image | Click an annotation tool while you scroll, or click the scrolling capture button again, to stop and see the long image. Use the wheel or trackpad to move through it, or click or drag in the preview. Annotation works as in a normal screenshot, except that you change the width with the slider and the arrow keys only. Click the scrolling capture button again to keep scrolling. Your annotations stay on the content they were drawn on |
 | Record the screen | Select an area and click the record button on the toolbar, or press `R`. See [Screen recording](#screen-recording) |
 | Pin to screen | Click the pushpin button on the toolbar, press `F`, or click the middle mouse button. Annotations are pinned with the image, and scrolling captures can be pinned too. See [Pinned images](#pinned-images) |
-| Go back to a past screenshot and edit it | Press `<` to open the previous screenshot. Everything looks as it did then, including the screen, the selection, and all annotations, and all of it can still be edited. You can even drag the selection to places that weren’t in it. Press `<` again for an earlier one. Press `>` for the next one, until you are back at the current screen with your selection and annotations as you left them. `<` and `>` are the `,` and `.` keys, with or without `Shift`. They also work before you select an area, and you can change them. Only screenshots you copied, saved, or pinned are kept, the last 3 by default, see [Screenshot history](#screenshot-history) |
+| Edit a past screenshot | Press `<` to open the previous screenshot. Everything looks as it did then, including the screen, the selection, and all annotations, and all of it can still be edited. You can even drag the selection to places that weren’t in it. Press `<` again for an earlier one. Press `>` for the next one, until you are back at the current screen with your selection and annotations as you left them. `<` and `>` are the `,` and `.` keys, with or without `Shift`. They also work before you select an area, and you can change them. Only screenshots you copied, saved, or pinned are kept, the last 3 by default, see [Edit past screenshots](#edit-past-screenshots) |
+| Find a finished screenshot | Press `Ctrl+Opt+H` in any app, without taking a screenshot first. A row of your past screenshots appears at the top of the screen. Click one to copy it again. See [Screenshot history](#screenshot-history) |
 | Go back a step, or exit | Right-click to go back a step. If there is a selection, it is dropped and you can pick a window again. If there is none, the screenshot closes. A right-click never discards a selection with annotations or a scrolling capture you have already scrolled. During a scrolling capture, it stops scrolling and keeps the long image. Press `Esc` to exit right away |
 
 Stasis remembers the color, width, style, and corners of each tool, the font, size, and outline of text, and the dimming of spotlights for your next screenshot. It also remembers the last 8 custom colors, shared by all tools and the text outline. Arrows, lines, the pen, rectangles, ellipses, and text start in `#d84a2e`, and the highlighter in `#ffff00`. The other colors are orange `#ff7d00`, green `#00b42a`, blue `#165eff`, white `#ffffff`, and black `#000000`. The highlighter has no white or black. Text uses the system font at size 20 by default, with a white outline of 2 pixels.
 
 After you copy, save, or pin, the screenshot closes and you are back in the app you were using, so you can paste right away. The save dialog opens in the folder you last saved to (the desktop the first time), and files are named like `Screenshot 2026-12-21 09.30.15.png`.
 
-The menu of the Stasis icon in the menu bar also has “Image collage…”, “Settings…”, “Restart Stasis”, and “Quit Stasis”. For collages, see [Image collage](#image-collage).
+The menu of the Stasis icon in the menu bar also has “Image collage…”, “Screenshot history…”, “Settings…”, “Restart Stasis”, and “Quit Stasis”. See [Image collage](#image-collage) and [Screenshot history](#screenshot-history).
 
 ### Delayed capture
 
@@ -116,18 +117,19 @@ This only removes the button. Its shortcut keeps working. If the scrolling captu
 
 ### Shortcuts
 
-After you select an area, press a shortcut once to open a tool or do something, and press it again to close the tool. Restoring the last selection, showing the mouse pointer, and going through past screenshots work as soon as you start a screenshot, before you select an area. “Detect windows only” has to be used before you select an area. Rest the mouse on a toolbar button to see its current shortcut.
+After you select an area, press a shortcut once to open a tool or do something, and press it again to close the tool. Restoring the last selection, showing the mouse pointer, and editing past screenshots work as soon as you start a screenshot, before you select an area. “Detect windows only” has to be used before you select an area. Rest the mouse on a toolbar button to see its current shortcut.
 
 | Action | Default shortcut |
 |---|---|
 | Take screenshot (works in any app) | `Ctrl+Opt+A` |
 | Capture full screen (works in any app) | Not set |
 | Pin copied image (works in any app) | `Ctrl+Opt+V` |
+| Screenshot history (works in any app) | `Ctrl+Opt+H` |
 | Restore last selection | Space |
 | Detect windows only | `Tab` |
 | Show mouse pointer | `` ` `` |
-| Previous screenshot | `<` |
-| Next screenshot | `>` |
+| Edit previous screenshot | `<` |
+| Edit next screenshot | `>` |
 | Arrow, Line, Rectangle, Ellipse, Spotlight, Text, Number, Highlighter, Redact | `1` to `9`, in this order |
 | Pen | `0` |
 | Scrolling capture | `L` |
@@ -142,13 +144,35 @@ To change a shortcut, click the Stasis icon in the menu bar, choose “Settings�
 
 - Shortcuts that work in any app need `Cmd`, `Ctrl`, or `Opt`, or a function key such as `F1`. Otherwise they would interfere with typing in other apps.
 - A key can only be used once. Settings tells you what it is already used for.
-- When the keys for the previous and next screenshot don’t include `Cmd`, `Ctrl`, or `Opt`, they work with and without `Shift`, so neither version can be used for anything else.
+- When the keys for “Edit previous screenshot” and “Edit next screenshot” don’t include `Cmd`, `Ctrl`, or `Opt`, they work with and without `Shift`, so neither version can be used for anything else.
 - These keys can’t be changed: `W`, `A`, `S`, `D`, and the arrow keys move the mouse, `Esc` exits, Return copies, `delete` deletes an annotation, and `Cmd+Z` and `Cmd+Shift+Z` undo and redo.
 - The shortcuts for tools also work when you annotate pinned images.
 
 ### Screenshot history
 
-Screenshots you copied, saved, or pinned are kept. During your next screenshot, press `<` to open the previous one and `>` to open the next one. The last 3 are kept by default. To change this, click the Stasis icon in the menu bar, choose “Settings…”, then “Screenshots” on the left, and set “Screenshots to keep” from 1 to 20. If you lower it, the extra ones are removed right away.
+Screenshots you copy, save, or pin are stored automatically, including scrolling captures, and are still there after you quit Stasis or restart your computer. The finished image is stored, with annotations and redaction already drawn on it.
+
+Press `Ctrl+Opt+H`, or click the Stasis icon in the menu bar and choose “Screenshot history…”. A row of thumbnails appears at the top of the screen the mouse is on, newest on the left, each with its width, height, and the time you took it. If they don’t all fit, scroll sideways with the wheel or trackpad.
+
+Click one to copy it to the clipboard, and the row closes. The app you are using stays in front, so you can paste right away. Pressing `Esc`, clicking elsewhere, or pressing `Ctrl+Opt+H` again also closes it.
+
+If you need several in a row, for example to send a different image to each of a few people, click the upright pushpin in the top-right corner first. Now clicking an image only copies it and shows “Copied” on it, and the row stays open when you switch apps or click elsewhere. Click the pushpin again to go back to normal, or the close button next to it to close the row. The pushpin is off each time you open it.
+
+Rest the mouse on an image to see three buttons:
+
+| Button | What it does |
+|---|---|
+| Pin to screen | Puts the image in the middle of this screen, see [Pinned images](#pinned-images) |
+| Save as a file | Works like saving during a screenshot. If “Save directly, without a dialog” is on, you don’t choose a place |
+| Delete from history | Deletes it right away, without asking |
+
+Screenshots are kept for 7 days, up to 100 of them, and older or extra ones are deleted automatically. To change this, click the Stasis icon in the menu bar, choose “Settings…”, then “Screenshots” on the left. Under “Screenshot history” you can choose 1 to 365 days and 1 to 500 screenshots. If you lower them, the extra ones are deleted right away. To stop storing screenshots, turn off “Keep screenshots you copy, save, or pin”. The ones already stored stay until they expire. To delete them all right away, click “Clear screenshot history…”.
+
+The images stay on this computer, as PNG files that aren’t encrypted, in the folder `~/Library/Application Support/Stasis/History`. Deleting Stasis doesn’t delete them, so clear the history first if you stop using Stasis.
+
+### Edit past screenshots
+
+In the screenshot history, annotations are part of the image and can’t be changed. To change the annotations or the selection, press `<` during your next screenshot to open the previous one, and `>` to open the next one. The last 3 are kept by default. To change this, click the Stasis icon in the menu bar, choose “Settings…”, then “Screenshots” on the left, and set “Screenshots to keep” under “Edit past screenshots” from 1 to 20. If you lower it, the extra ones are removed right away.
 
 Stasis keeps the whole screen as it was before redaction, in temporary files on disk, so it doesn’t use memory. Each one takes about 56 MB on a 5K screen, times the number of screens you have, and more for scrolling captures. They are deleted when you quit or restart Stasis. On Windows, if Stasis didn’t quit normally, they are deleted the next time it opens.
 
@@ -308,7 +332,7 @@ Stasis checks for a new version when it starts, and once a day after that. You c
 | Option | When it is on |
 | --- | --- |
 | Download updates automatically | Downloads a new version in the background as soon as it is found. Turning this off also turns off “Install updates automatically” |
-| Install updates automatically | After the download, waits until you haven’t taken a screenshot or recorded for 5 minutes, with no settings, image collage window, or pinned images open. Then replaces Stasis and restarts it |
+| Install updates automatically | After the download, waits until you haven’t taken a screenshot or recorded for 5 minutes, with no settings, image collage window, screenshot history, or pinned images open. Then replaces Stasis and restarts it |
 
 If you don’t want to wait, or turned automatic updates off, click the Stasis icon in the menu bar and choose the item that looks like “Update to 0.2.0…”. It opens “Updates” in settings, with the release notes and a button for this version:
 
@@ -321,7 +345,7 @@ Pinned images aren’t kept after the restart. If a collage hasn’t been saved,
 
 Whether an update is installed automatically or by you, Stasis checks once more before it installs. If an even newer version has come out, it downloads and installs that one. If this check fails, for example because you are offline, an automatic update tries again a few minutes later, and an update you started installs the version already found.
 
-Your permissions and settings are kept after an update. As with any restart, the screenshot history is cleared, and the last screenshot you copied can no longer be pinned where you took it.
+Your permissions, settings, and screenshot history are kept after an update. As with any restart, past screenshots can no longer be edited, and the last screenshot you copied can no longer be pinned where you took it.
 
 - New versions are downloaded from this project’s [GitHub Releases](https://github.com/lainbo/stasis/releases), using the system’s proxy settings. The macOS version checks the signature, and doesn’t install anything signed differently from the Stasis you have.
 - If an update fails, the reason is shown under “Updates” in settings. If a version was installed once and the old one is still running, it is no longer installed automatically, and you have to click “Update now”.
@@ -334,13 +358,14 @@ Click the Stasis icon in the menu bar, choose “Settings…”, then “About�
 
 ### Differences on Windows
 
-- **Keys**: Use `Ctrl` for `Cmd`. For example, `Ctrl+C` copies and `Ctrl+S` saves. `Ctrl+Y` or `Ctrl+Shift+Z` redoes. By default, `Ctrl+Alt+A` takes a screenshot and `Ctrl+Alt+V` pins the copied image.
+- **Keys**: Use `Ctrl` for `Cmd`. For example, `Ctrl+C` copies and `Ctrl+S` saves. `Ctrl+Y` or `Ctrl+Shift+Z` redoes. By default, `Ctrl+Alt+A` takes a screenshot, `Ctrl+Alt+V` pins the copied image, and `Ctrl+Alt+H` opens the screenshot history.
 - **The icon is in the system tray**: Click it to take a screenshot, and right-click it for the menu. If you don’t see it, click `^` on the taskbar.
 - **No permissions needed**: Screenshots, recordings, detecting elements in windows, and showing keystrokes all work right away. Only the microphone needs permission, in the system settings that let desktop apps use it.
 - **Detecting elements in windows**: For apps that run as administrator, only whole windows are detected.
 - **Selecting across screens**: This only works when the screens have the same display scale. Between screens with different scales, the selection stays on the one where you started. If the last selection was on another screen, delete your annotations before you restore it.
 - **Scrolling capture**: The app below doesn’t receive middle or right clicks while you scroll.
 - **Recording**: Recordings are saved to your “Videos” folder. When keystrokes are shown, they include what you type in password fields. Keys pressed while an app that runs as administrator is in front aren’t received.
+- **Screenshot history**: Images are stored in the folder `%LOCALAPPDATA%\Stasis\History`. Before Windows 11 22H2, the background isn’t blurred glass.
 - **AVIF**: Width and height are limited to 8704 pixels. Longer scrolling captures can’t use it, and are saved as PNG if AVIF is your default.
 - **Updates**: Stasis quits during the installation and opens again when it is done, without showing progress. The installer isn’t signed, so only the checksum from GitHub is verified. If Stasis wasn’t installed with the installer, it can’t update.
 
@@ -360,7 +385,7 @@ Click the Stasis icon in the menu bar, choose “Settings…”, then “About�
 - Text can’t be rotated. If it is taller than the selection, the part below the bottom edge is hidden until you make the selection larger.
 - Global shortcuts are registered by the position of the keys on an ANSI keyboard. On other layouts, the key you have to press may differ from the one shown in settings.
 - When a global shortcut is also used by another app or the system, macOS usually doesn’t tell Stasis, so settings can’t warn you. If a new shortcut does nothing, or another app responds too, try a different one.
-- You can’t go on scrolling in a scrolling capture from the history. If the display with the selection has been disconnected, or its position or resolution has changed, that screenshot is skipped.
+- When you edit a past scrolling capture, you can’t go on scrolling. If the display with the selection has been disconnected, or its position or resolution has changed, that screenshot is skipped.
 - You can’t take a screenshot while you record. End the recording first.
 - If a video plays in full screen, a WebM recording may not reach 30 frames per second. Record an MP4 in this case.
 - Pinned images aren’t kept when you quit or restart Stasis.
@@ -372,7 +397,7 @@ Click the Stasis icon in the menu bar, choose “Settings…”, then “About�
 You need:
 
 - A Mac with Apple silicon and macOS 15.2 or later
-- Xcode Command Line Tools (`xcode-select --install`). The full Xcode isn’t needed
+- Xcode Command Line Tools 26 or later (`xcode-select --install`). The full Xcode isn’t needed
 - Homebrew
 
 Install the dependencies (cmake, ninja, qtbase, qtimageformats, qtsvg):

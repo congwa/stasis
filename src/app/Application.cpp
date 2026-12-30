@@ -3,6 +3,7 @@
 #include "capture/CaptureSession.h"
 #include "capture/CopiedScreenshot.h"
 #include "capture/GlobalShortcuts.h"
+#include "capture/HistoryStrip.h"
 #include "capture/ScreenRecorder.h"
 #include "capture/Shortcuts.h"
 #include "collage/CollageWindow.h"
@@ -26,13 +27,27 @@
 #include <QGuiApplication>
 #include <QImage>
 #include <QScopedValueRollback>
+#include <QStandardPaths>
 
 namespace stasis {
+
+namespace {
+
+// 历史截图存在哪个文件夹。只留在这台电脑上，Windows 上不跟着用户的帐户同步到别的电脑。
+QString archiveDirectory()
+{
+    return QStringLiteral("%1/%2/History")
+        .arg(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation),
+             QCoreApplication::applicationName());
+}
+
+} // namespace
 
 Application::Application(QObject *parent)
     : QObject(parent)
     , m_globalShortcuts(new GlobalShortcuts(this))
     , m_updater(new update::Updater(this))
+    , m_archive(archiveDirectory())
 {
     ui::applySavedLanguage();
     ui::applySavedColorScheme();
@@ -42,6 +57,8 @@ Application::Application(QObject *parent)
             [this] { startCapture(&CaptureSession::startFullScreen); });
     connect(m_globalShortcuts->hotkey(pinCopiedCommand()), &platform::GlobalHotkey::activated, this,
             &Application::pinCopied);
+    connect(m_globalShortcuts->hotkey(historyCommand()), &platform::GlobalHotkey::activated, this,
+            &Application::toggleHistory);
     connect(m_updater, &update::Updater::restartRequested, this, [this] {
         if (collage::closeCollage())
             restart();
@@ -98,6 +115,7 @@ void Application::createMenu()
 #endif
     });
     m_menu.addAction(tr("menu.collage"), qApp, [] { collage::showCollage(); });
+    m_menu.addAction(tr("menu.history"), this, &Application::toggleHistory);
     m_menu.addSeparator();
     // 有新版本时才显示。
     QAction *updateAction = m_menu.addAction({}, this, [this] {
@@ -155,10 +173,16 @@ void Application::pinCopied()
         showWarning(tr("alert.nothingToPin"), tr("alert.nothingToPin.detail"));
 }
 
+void Application::toggleHistory()
+{
+    if (!m_capturing && !m_prompting)
+        HistoryStrip::toggle(m_archive);
+}
+
 void Application::openSettings()
 {
     if (!m_settings)
-        m_settings = new settings::SettingsWindow(m_globalShortcuts, m_history, m_updater);
+        m_settings = new settings::SettingsWindow(m_globalShortcuts, m_history, m_archive, m_updater);
     platform::showInFront(m_settings);
 }
 
@@ -171,7 +195,7 @@ void Application::prepareCapture()
     QImage image(1, 1, QImage::Format_RGB32);
     image.fill(Qt::black);
     image.setColorSpace(QColorSpace::SRgb);
-    CaptureSession({{.geometry = image.rect(), .image = image}}, {}, m_history);
+    CaptureSession({{.geometry = image.rect(), .image = image}}, {}, m_history, m_archive);
 }
 
 void Application::setCapturing(bool capturing)
@@ -208,6 +232,7 @@ void Application::startCapture(const std::function<void(CaptureSession *)> &star
     }
 
     setCapturing(true);
+    HistoryStrip::closeUnpinned();
     captureScreens(start);
 }
 
@@ -219,7 +244,7 @@ void Application::captureScreens(const std::function<void(CaptureSession *)> &st
             showWarning(tr("alert.captureFailed"), result.error);
             return;
         }
-        m_session = new CaptureSession(result.frames, result.windows, m_history, this);
+        m_session = new CaptureSession(result.frames, result.windows, m_history, m_archive, this);
         connect(m_session, &CaptureSession::finished, this, [this] {
             m_session = nullptr;
             setCapturing(false);

@@ -170,6 +170,7 @@ void Fixture::init()
     FakeAppearance::current->changeSystem(Qt::ColorScheme::Light);
     previousAppRestored = false;
     screensCanJoin = true;
+    glassSupported = true;
     takenHotkeys.clear();
     FakeRecording::error.clear();
     microphoneAllowed = false;
@@ -185,6 +186,10 @@ void Fixture::init()
     QCoreApplication::setApplicationVersion("0.1.0");
     m_updater = std::make_unique<update::Updater>();
     m_history = {};
+    // 上一个用例的截图可能还在往里写。
+    QThreadPool::globalInstance()->waitForDone();
+    QDir(m_archiveDir).removeRecursively();
+    m_archive = std::make_unique<ScreenshotArchive>(m_archiveDir);
     openWithSelection();
 }
 
@@ -198,6 +203,7 @@ void Fixture::cleanup()
         delete window;
     }
     qDeleteAll(pins());
+    delete historyStrip();
     const QStringList unprepared = std::exchange(m_monitor.unprepared, {});
     QVERIFY2(unprepared.isEmpty(),
              qPrintable("显示之前没有用 platform::prepare…Window() 设置层级：" + unprepared.join(", ")));
@@ -206,7 +212,7 @@ void Fixture::cleanup()
 void Fixture::open(const QList<platform::ScreenFrame> &frames, const QList<platform::ScreenWindow> &windows,
                    const std::function<void(CaptureSession *)> &start)
 {
-    m_session = std::make_unique<CaptureSession>(frames, windows, m_history);
+    m_session = std::make_unique<CaptureSession>(frames, windows, m_history, *m_archive);
     start(m_session.get());
     for (QWidget *window : QApplication::topLevelWidgets()) {
         // 前一次截图的窗口可能还在淡出，已经禁用。
@@ -801,11 +807,20 @@ QString Fixture::openedTool() const
     return {};
 }
 
+QWidget *Fixture::historyStrip()
+{
+    for (QWidget *window : QApplication::topLevelWidgets()) {
+        if (window->isVisible() && window->objectName() == "historyStrip")
+            return window;
+    }
+    return nullptr;
+}
+
 void Fixture::openSettings()
 {
     m_session.reset();
     m_globalShortcuts.registerAll();
-    m_settings = std::make_unique<settings::SettingsWindow>(&m_globalShortcuts, m_history, m_updater.get());
+    m_settings = std::make_unique<settings::SettingsWindow>(&m_globalShortcuts, m_history, *m_archive, m_updater.get());
     m_settings->setAttribute(Qt::WA_DeleteOnClose, false);
     platform::showInFront(m_settings.get());
     QVERIFY(QTest::qWaitForWindowActive(m_settings.get()));

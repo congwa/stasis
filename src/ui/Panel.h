@@ -25,6 +25,9 @@ PanelColors panelColors();
 // 以及面板里文字、工具按钮、输入框和滑杆的样式。换外观时跟着变。
 void applyPanelStyle(QWidget *panel);
 
+// 同上，不画底色和边框，它们由 widget 自己决定。
+void applyPanelControlStyle(QWidget *widget);
+
 // widget 所在的面板，不在面板里时是 widget 自己。
 const QWidget *enclosingPanel(const QWidget *widget);
 

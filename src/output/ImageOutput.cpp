@@ -238,6 +238,11 @@ QImage readImage(const QString &path)
     return reader.read();
 }
 
+bool writePng(const QImage &image, const QString &path)
+{
+    return writeImage(image, path, imageFormats().first());
+}
+
 QImage toScreenshotPixels(QImage image, const QColorSpace &space)
 {
     if (!image.colorSpace().isValid())
@@ -335,6 +340,16 @@ bool saveImage(const QImage &image, ImageKind kind)
         return saveWithDialog(image, kind, newImageName(kind), &formatFor(image));
     saveDirectly(image, kind);
     return true;
+}
+
+void saveImageFromBackground(const QImage &image)
+{
+    const bool asks = !savesDirectly();
+    if (asks)
+        platform::activateApp();
+    saveImage(image);
+    if (asks)
+        platform::restorePreviousApp();
 }
 
 void saveCopiedImage(const QImage &image)

@@ -2,6 +2,7 @@
 #include "support/Releases.h"
 #include "support/TextCheck.h"
 
+#include "capture/HistoryStrip.h"
 #include "platform/Translation.h"
 #include "ui/Language.h"
 
@@ -47,6 +48,8 @@ private slots:
     void recordingFits();
     void pinsFit_data() { everyLanguage_data(); }
     void pinsFit();
+    void historyStripFits_data() { everyLanguage_data(); }
+    void historyStripFits();
     void collageFits_data() { everyLanguage_data(); }
     void collageFits();
 
@@ -170,7 +173,9 @@ void TextFitTest::settingsFit()
 
     Shortcuts::shared()->setShortcut(earlierCaptureCommand(), {});
     openSettingsPage(tr("settings.screenshots.title"));
-    check("没有历史截图的快捷键", m_settings.get());
+    check("没有接着改上一张截图的快捷键", m_settings.get());
+    checkMessage("清空历史截图", tr("alert.cancel"),
+                 [this] { clickPushButton(m_settings.get(), tr("settings.archive.clear")); });
 
     openSettingsPage(tr("settings.toolbar.title"));
     const auto *toolbarPage = m_settings->findChild<QStackedWidget *>()->currentWidget();
@@ -432,6 +437,27 @@ void TextFitTest::pinsFit()
 }
 
 // 拼图窗口的每种排列和提示。
+void TextFitTest::historyStripFits()
+{
+    useLanguage();
+    HistoryStrip::toggle(*m_archive);
+    check("没有历史截图", historyStrip());
+    QTest::mouseClick(historyStrip()->findChild<QAbstractButton *>("keepOpen"), Qt::LeftButton);
+    m_archive->setEnabled(false);
+    check("历史截图已经关闭", historyStrip());
+    m_archive->setEnabled(true);
+    openWithSelection();
+    clickButton(toolbar(), tr("command.copy"));
+    QTRY_VERIFY(historyStrip()->findChild<QAbstractButton *>("historyCard"));
+    auto *card = historyStrip()->findChild<QAbstractButton *>("historyCard");
+    check("历史截图", historyStrip());
+    pointAt(card);
+    checkToolTips("历史截图", historyStrip());
+    QTest::mouseClick(card, Qt::LeftButton, {}, {20, 20});
+    check("历史截图已复制", historyStrip());
+    verifyAllFit();
+}
+
 void TextFitTest::collageFits()
 {
     useLanguage();

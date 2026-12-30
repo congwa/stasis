@@ -2,6 +2,7 @@
 
 #include "platform/ContentDetection.h"
 #include "platform/FontNames.h"
+#include "platform/Glass.h"
 #include "platform/GlobalHotkey.h"
 #include "platform/TrayIcon.h"
 #include "platform/Windowing.h"
@@ -147,6 +148,12 @@ void prepareRecordingControl(QWidget *window)
 void preparePinnedWindow(QWidget *window)
 {
     preparedWindows.insert(window);
+}
+
+bool prepareGlassWindow(QWidget *window, int)
+{
+    preparedWindows.insert(window);
+    return glassSupported;
 }
 
 void releaseKeyboard(QWidget *)

@@ -154,14 +154,19 @@ void applyPanelStyle(QWidget *panel)
 {
     panel->setProperty("stasisPanel", true);
     panel->setAttribute(Qt::WA_StyledBackground);
-    const auto update = [panel] {
+    applyPanelControlStyle(panel);
+}
+
+void applyPanelControlStyle(QWidget *widget)
+{
+    const auto update = [widget] {
         const auto [background, field, text] = panelColors();
         const QString textRgb = QStringLiteral("%1, %2, %3").arg(text.red()).arg(text.green()).arg(text.blue());
-        panel->setStyleSheet(
+        widget->setStyleSheet(
             QString::fromUtf8(kStyleSheet).arg(kPrimaryColor.name(), background.name(), field.name(), textRgb));
     };
     update();
-    QObject::connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, panel, update);
+    QObject::connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, widget, update);
 }
 
 const QWidget *enclosingPanel(const QWidget *widget)

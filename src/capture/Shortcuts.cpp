@@ -89,6 +89,18 @@ Command pinCopiedCommand()
     };
 }
 
+Command historyCommand()
+{
+    return {
+        .settingsKey = QStringLiteral("history"),
+        .name = tr("command.history"),
+        .icon = QStringLiteral(":/icons/history.svg"),
+        .defaultShortcut = kGlobalModifiers | Qt::Key_H,
+        .detail = {},
+        .isGlobal = true,
+    };
+}
+
 Command restoreSelectionCommand()
 {
     return {
@@ -242,7 +254,7 @@ Command toolCommand(const ToolSpec &spec)
 
 QList<Command> globalCommands()
 {
-    return {captureCommand(), fullScreenCommand(), pinCopiedCommand()};
+    return {captureCommand(), fullScreenCommand(), pinCopiedCommand(), historyCommand()};
 }
 
 QList<Command> beforeSelectionCommands()

@@ -8,6 +8,7 @@ class QListWidgetItem;
 namespace stasis {
 class CaptureHistory;
 class GlobalShortcuts;
+class ScreenshotArchive;
 } // namespace stasis
 
 namespace stasis::update {
@@ -21,8 +22,9 @@ class SettingsWindow : public QWidget {
     Q_OBJECT
 
 public:
-    // 窗口关闭以前，三个参数都要一直有效。
-    SettingsWindow(GlobalShortcuts *globalShortcuts, CaptureHistory &history, update::Updater *updater);
+    // 窗口关闭以前，这些参数都要一直有效。
+    SettingsWindow(GlobalShortcuts *globalShortcuts, CaptureHistory &history, ScreenshotArchive &archive,
+                   update::Updater *updater);
 
     // 切换到“更新”。
     void showUpdates();
@@ -38,6 +40,7 @@ private:
 
     GlobalShortcuts *m_globalShortcuts = nullptr;
     CaptureHistory &m_history;
+    ScreenshotArchive &m_archive;
     update::Updater *m_updater = nullptr;
     QListWidget *m_menu = nullptr;
     // 左边菜单里的“更新”。

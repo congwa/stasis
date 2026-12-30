@@ -1,12 +1,10 @@
 #include "capture/CopiedScreenshot.h"
 
+#include "capture/FloatingWindow.h"
 #include "capture/PinnedImage.h"
 #include "output/ImageOutput.h"
-#include "platform/ScreenCapture.h"
 
-#include <QColorSpace>
 #include <QCursor>
-#include <QGuiApplication>
 #include <QImage>
 #include <QPointer>
 #include <QRect>
@@ -28,12 +26,6 @@ Copied screenshot;
 // 上次固定的其他程序的图片，用来判断剪贴板里的是不是同一张。没有原来的位置，place 为空。
 Copied outside;
 
-QScreen *screenAt(const QPoint &pos)
-{
-    QScreen *screen = QGuiApplication::screenAt(pos);
-    return screen ? screen : QGuiApplication::primaryScreen();
-}
-
 PinnedImage *createPin(const Copied &copied)
 {
     if (!copied.place.isNull()) {
@@ -42,15 +34,7 @@ PinnedImage *createPin(const Copied &copied)
         return new PinnedImage(copied.image, copied.place.topLeft(), screen);
     }
     const QPoint mouse = QCursor::pos();
-    QScreen *screen = screenAt(mouse);
-    // 标注和显示都按截图那样的图片处理，一个像素对应一个物理像素。
-    QImage image = output::toScreenshotPixels(copied.image, platform::screenColorSpace(screen));
-    image.setDevicePixelRatio(screen->devicePixelRatio());
-    // 比屏幕大时，贴图会缩小到放得下。
-    const QSizeF size = image.deviceIndependentSize();
-    const QSizeF shown = size.scaled(size.boundedTo(screen->size()), Qt::KeepAspectRatio);
-    const QPointF topLeft = mouse - QPointF(shown.width(), shown.height()) / 2;
-    return new PinnedImage(image, topLeft.toPoint(), screen->geometry());
+    return PinnedImage::createCentered(copied.image, mouse, screenAt(mouse));
 }
 
 } // namespace

@@ -2,6 +2,7 @@
 
 #include "platform/Windowing.h"
 
+#include <QGuiApplication>
 #include <QWidget>
 
 namespace stasis {
@@ -25,6 +26,12 @@ void showFloating(QWidget *window)
 {
     platform::prepareOverlayWindow(window);
     window->show();
+}
+
+QScreen *screenAt(const QPoint &pos)
+{
+    QScreen *screen = QGuiApplication::screenAt(pos);
+    return screen ? screen : QGuiApplication::primaryScreen();
 }
 
 } // namespace stasis

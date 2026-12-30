@@ -18,6 +18,7 @@ namespace stasis {
 class Countdown;
 class Magnifier;
 class ScreenRecorder;
+class ScreenshotArchive;
 class ScrollCapture;
 class TargetPicker;
 class ToolState;
@@ -30,9 +31,10 @@ class CaptureSession : public QObject {
     Q_OBJECT
 
 public:
-    // windows 见 platform::ScreenCaptureResult。截图完成后记进 history，它要比这个对象活得久。
+    // windows 见 platform::ScreenCaptureResult。截图完成后记进 history，
+    // 成品图存进 archive，它们要比这个对象活得久。
     CaptureSession(const QList<platform::ScreenFrame> &frames, const QList<platform::ScreenWindow> &windows,
-                   CaptureHistory &history, QObject *parent = nullptr);
+                   CaptureHistory &history, ScreenshotArchive &archive, QObject *parent = nullptr);
     ~CaptureSession() override;
 
     void start();
@@ -71,7 +73,7 @@ private:
     // 收起工具栏下面的二级菜单，不管是标注工具的还是延时截图的。
     void closeMenu();
     void closeTool();
-    // 显示的是现在的画面，不是历史截图。
+    // 显示的是现在的画面，不是截过的图。
     bool isCurrent() const { return m_shown == m_moments.size() - 1; }
     // 把截图界面现在的样子存进 m_moments，并返回它。
     const CaptureMoment &keepMoment();
@@ -124,6 +126,7 @@ private:
     // 开始延时截图以后才有。
     std::unique_ptr<Countdown> m_countdown;
     CaptureHistory &m_history;
+    ScreenshotArchive &m_archive;
     // 可以来回切换的截图，从旧到新，最后一个是现在的画面。正在显示的那个，离开时才更新。
     QList<CaptureMoment> m_moments;
     qsizetype m_shown = 0;

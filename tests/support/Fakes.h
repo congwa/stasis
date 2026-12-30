@@ -62,6 +62,8 @@ inline bool outsideMenusClosed = false;
 // 关闭设置窗口以后，有没有回到用户上一个使用的程序。
 inline bool frontLeft = false;
 inline int cursorRefreshes = 0;
+// 系统能不能在窗口底下垫玻璃。
+inline bool glassSupported = true;
 
 // 代替系统的浅色和深色外观。离屏模式不分深浅，也不理会程序选的外观。
 class FakeAppearance : public QPlatformTheme {

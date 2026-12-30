@@ -28,6 +28,8 @@ public:
     // 图片的左上角放在 topLeft，按 image 的缩放比例显示。比 screen 大时缩小，并移到 screen 里面。
     // 位置都是全局坐标。关闭后自动销毁。
     PinnedImage(const QImage &image, const QPoint &topLeft, const QRect &screen);
+    // 固定不知道原来在哪里的图片，正中放在 screen 上的 center。
+    static PinnedImage *createCentered(const QImage &source, const QPoint &center, QScreen *screen);
 
     // 显示出来，不影响正在使用的程序。
     void showPinned();
@@ -105,7 +107,6 @@ private:
     void finish();
     // 复制和保存的图片：和看到的形状一样，带有标注，像素和原来一样多。
     QImage result() const;
-    void save();
 
     // 没有标注的图片。
     QImage m_original;

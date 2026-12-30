@@ -4,6 +4,8 @@
 
 #include <memory>
 
+class QPoint;
+class QScreen;
 class QString;
 class QWidget;
 
@@ -18,5 +20,8 @@ void makeFloating(QWidget *window, Qt::WindowFlags flags = {});
 std::unique_ptr<QWidget> createPanelWindow(const QString &name, Qt::WindowFlags flags = {});
 
 void showFloating(QWidget *window);
+
+// pos 所在的屏幕，不在任何屏幕里时是主屏幕。
+QScreen *screenAt(const QPoint &pos);
 
 } // namespace stasis

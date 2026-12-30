@@ -18,6 +18,9 @@ QImage copiedImage();
 // 读取图片文件，按文件里记录的方向转正。读不出来时为空。
 QImage readImage(const QString &path);
 
+// 把 image 编码成 PNG 写进 path，返回有没有写成。大图片编码很慢，在后台调用。
+bool writePng(const QImage &image, const QString &path);
+
 // 变成和截图一样的图片：32 位像素，用 space 色彩空间。没有写明色彩空间的图片按 sRGB 理解。
 QImage toScreenshotPixels(QImage image, const QColorSpace &space);
 
@@ -58,6 +61,9 @@ enum class ImageKind { Screenshot, Collage };
 // 保存图片，返回要不要保存。弹出对话框让用户选位置和格式，选的位置不能写入时提示原因，让用户另选，直到选好或者取消。
 // savesDirectly() 时不弹出对话框。文件都在后台写，这里不等，没能写入时再提示原因，让用户另选位置。
 bool saveImage(const QImage &image, ImageKind kind = ImageKind::Screenshot);
+
+// 同上，本程序不在前台时用。要弹出对话框时先切到前台，之后回到用户原来的程序。
+void saveImageFromBackground(const QImage &image);
 
 // 在截图界面里复制了 image。savesCopies() 时在后台保存，没能写入时和上面一样。
 void saveCopiedImage(const QImage &image);

@@ -7,10 +7,12 @@
 #include "capture/ToolState.h"
 #include "collage/CollageWindow.h"
 #include "output/ImageOutput.h"
+#include "platform/ScreenCapture.h"
 #include "platform/Windowing.h"
 #include "ui/Icon.h"
 
 #include <QAction>
+#include <QColorSpace>
 #include <QContextMenuEvent>
 #include <QGuiApplication>
 #include <QMouseEvent>
@@ -58,6 +60,18 @@ Qt::CursorShape cursorFor(Qt::Edges edges)
 PinnedImage::PinnedImage(const QImage &image, const QPoint &topLeft, const QRect &screen)
     : PinnedImage(image, topLeft, screen, new ToolState)
 {
+}
+
+PinnedImage *PinnedImage::createCentered(const QImage &source, const QPoint &center, QScreen *screen)
+{
+    // 标注和显示都按截图那样的图片处理，一个像素对应一个物理像素。
+    QImage image = output::toScreenshotPixels(source, platform::screenColorSpace(screen));
+    image.setDevicePixelRatio(screen->devicePixelRatio());
+    // 比屏幕大时，贴图会缩小到放得下。
+    const QSizeF size = image.deviceIndependentSize();
+    const QSizeF shown = size.scaled(size.boundedTo(screen->size()), Qt::KeepAspectRatio);
+    const QPointF topLeft = center - QPointF(shown.width(), shown.height()) / 2;
+    return new PinnedImage(image, topLeft.toPoint(), screen->geometry());
 }
 
 PinnedImage::PinnedImage(const QImage &image, const QPoint &topLeft, const QRect &screen, ToolState *tools)
@@ -112,7 +126,8 @@ void PinnedImage::fillMenu()
     m_menu.addSeparator();
     m_menu.addAction(tr("pin.copy"), this, [this] { copyScreenshot(result(), m_place, this); });
     // 省略号表示会弹出对话框。
-    m_menu.addAction(output::savesDirectly() ? tr("pin.save") : tr("pin.saveAs"), this, &PinnedImage::save);
+    m_menu.addAction(output::savesDirectly() ? tr("pin.save") : tr("pin.saveAs"), this,
+                     [this] { output::saveImageFromBackground(result()); });
     m_menu.addAction(tr("pin.addToCollage"), this, [this] { collage::showCollage({result()}); });
     m_menu.addSeparator();
     m_menu.addAction(tr("pin.flipHorizontally"), this, [this] { transform(QTransform::fromScale(-1, 1)); });
@@ -491,17 +506,6 @@ QImage PinnedImage::result() const
     QImage image = annotatedImage(m_image.rect(), m_annotations);
     image.setDevicePixelRatio(m_original.devicePixelRatio());
     return image;
-}
-
-void PinnedImage::save()
-{
-    // 弹出对话框时才要到前台。
-    const bool asks = !output::savesDirectly();
-    if (asks)
-        platform::activateApp();
-    output::saveImage(result());
-    if (asks)
-        platform::restorePreviousApp();
 }
 
 } // namespace stasis

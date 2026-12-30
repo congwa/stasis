@@ -1,6 +1,7 @@
 #pragma once
 
 #include "capture/CaptureHistory.h"
+#include "capture/ScreenshotArchive.h"
 #include "ui/ToolTip.h"
 
 #include <QMenu>
@@ -49,6 +50,8 @@ private:
     // 不检查现在能不能截图。
     void captureScreens(const std::function<void(CaptureSession *)> &start);
     void pinCopied();
+    // 打开或收起历史横条。
+    void toggleHistory();
     void openSettings();
     // 启动以后先完成第一次截图才需要的初始化，不显示任何窗口。
     void prepareCapture();
@@ -68,6 +71,7 @@ private:
     GlobalShortcuts *m_globalShortcuts = nullptr;
     update::Updater *m_updater = nullptr;
     CaptureHistory m_history;
+    ScreenshotArchive m_archive;
     CaptureSession *m_session = nullptr;
     // 没有打开时为空。
     QPointer<settings::SettingsWindow> m_settings;

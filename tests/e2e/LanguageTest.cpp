@@ -179,11 +179,15 @@ void LanguageTest::menuBarFollowsLanguage()
     const QString chineseCapture = "截图（Ctrl+Opt+A）";
     const QString englishCapture = "Take screenshot (Ctrl+Opt+A)";
 #endif
-    const QStringList chinese{chineseCapture, "图片拼接…",  "设置…", "允许识别窗口里的按钮和图片…",
+    const QStringList chinese{chineseCapture, "图片拼接…",  "历史截图…", "设置…", "允许识别窗口里的按钮和图片…",
                               "重启 Stasis",  "退出 Stasis"};
-    const QStringList english{englishCapture,   "Image collage…",
-                              "Settings…",      "Allow detecting buttons and images in windows…",
-                              "Restart Stasis", "Quit Stasis"};
+    const QStringList english{englishCapture,
+                              "Image collage…",
+                              "Screenshot history…",
+                              "Settings…",
+                              "Allow detecting buttons and images in windows…",
+                              "Restart Stasis",
+                              "Quit Stasis"};
     m_session.reset();
     // 前面的用例注册过全局快捷键，同一个不能注册两次。
     m_globalShortcuts.unregisterAll();
@@ -195,6 +199,11 @@ void LanguageTest::menuBarFollowsLanguage()
     QCOMPARE(menuBarItems(), english);
     menuBar()->actions().at(1)->trigger();
     QCOMPARE(collage::collageWindow()->windowTitle(), "Image collage");
+    // 再点一次收起。
+    menuBar()->actions().at(2)->trigger();
+    QVERIFY(historyStrip());
+    menuBar()->actions().at(2)->trigger();
+    QVERIFY(!historyStrip());
 
     // 退出以后只剩下保存的设置。
     application.reset();

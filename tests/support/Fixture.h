@@ -15,6 +15,7 @@
 #include "capture/GlobalShortcuts.h"
 #include "capture/PinnedImage.h"
 #include "capture/PropertyBar.h"
+#include "capture/ScreenshotArchive.h"
 #include "capture/Shortcuts.h"
 #include "capture/Tools.h"
 #include "collage/CollageWindow.h"
@@ -262,7 +263,7 @@ protected:
     bool repaintsEverythingChangedBy(const std::function<void()> &action);
     // 二级菜单里调聚光灯遮罩深浅的滑块。
     QSlider *dimmingSlider() const { return propertyBar()->findChildren<QSlider *>().last(); }
-    // 按 < 键，换成上一张历史截图。
+    // 按 < 键，换成上一张截图。
     void showEarlier() const { QTest::keyClick(m_overlay, Qt::Key_Comma); }
     // 按 > 键，换成下一张，最后是现在的画面。
     void showLater() const { QTest::keyClick(m_overlay, Qt::Key_Period); }
@@ -270,6 +271,8 @@ protected:
     void closeTool();
     // 现在打开的工具，没有打开时为空。
     QString openedTool() const;
+    // 屏幕上的历史横条，没有打开时为空。
+    static QWidget *historyStrip();
     // 打开设置窗口。
     void openSettings();
     // 设置窗口里名字是 name 的功能那一行。
@@ -410,8 +413,11 @@ protected:
     const QString m_imageDir = m_dataDir.filePath("存好的");
     WindowMonitor m_monitor;
     std::unique_ptr<ui::ToolTip> m_toolTip;
-    // 历史截图，每个用例开始时是空的。
+    // 截图时能接着改的截图，每个用例开始时是空的。
     CaptureHistory m_history;
+    // 历史截图存在哪个文件夹，每个用例开始时是空的。
+    const QString m_archiveDir = m_dataDir.filePath("历史截图");
+    std::unique_ptr<ScreenshotArchive> m_archive;
     std::unique_ptr<CaptureSession> m_session;
     // 第一块屏幕的截图窗口。
     CaptureOverlay *m_overlay = nullptr;

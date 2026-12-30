@@ -33,6 +33,8 @@ struct Command {
 Command captureCommand();
 Command fullScreenCommand();
 Command pinCopiedCommand();
+// 打开或收起历史横条。
+Command historyCommand();
 // 选区换成上次截图的位置和大小，已经有选区时标注留在原来的内容上。
 Command restoreSelectionCommand();
 // 在识别界面元素和只识别整个窗口之间切换，只在还没有选区时有作用。
@@ -45,7 +47,7 @@ Command extractTextCommand();
 Command saveCommand();
 Command copyCommand();
 Command pointerCommand();
-// 翻看历史截图，默认是键盘上印着 < 和 > 的键。
+// 打开截过的图接着改，默认是键盘上印着 < 和 > 的键。
 Command earlierCaptureCommand();
 Command laterCaptureCommand();
 // 打开标注工具。
@@ -70,7 +72,8 @@ inline const QList<QKeySequence> kConfirmKeys{Qt::Key_Return, Qt::Key_Enter};
 // Mac 键盘上的 delete 键在 Qt 里是 Backspace。
 inline const QList<QKeySequence> kDeleteKeys{Qt::Key_Backspace, Qt::Key_Delete};
 
-// 在设置里怎样显示 command 的快捷键 shortcut。翻看历史截图的 , 和 . 显示成同一个键上的 < 和 >，更容易看清。
+// 在设置里怎样显示 command 的快捷键 shortcut。接着改截过的图用的 , 和 . 显示成同一个键上的
+// < 和 >，更容易看清。
 QString shortcutText(const Command &command, const QKeySequence &shortcut);
 
 // 用户设置的快捷键，保存在 QSettings 里。

@@ -298,8 +298,9 @@ void SettingsTest::settingsAreGrouped()
 
     const QSize size = m_settings->size();
     const auto shows = [this](bool capture, bool tools) {
-        return std::ranges::all_of(QStringList{"截图", "固定剪贴板里的图片", "恢复上次的选区", "上一张历史截图",
-                                               "长截图", "固定在屏幕", "OCR 提取文字", "保存", "复制"},
+        return std::ranges::all_of(QStringList{"截图", "固定剪贴板里的图片", "历史截图", "恢复上次的选区",
+                                               "接着改上一张截图", "长截图", "固定在屏幕", "OCR 提取文字", "保存",
+                                               "复制"},
                                    [&](const QString &name) { return showsShortcut(name) == capture; })
             && std::ranges::all_of(toolSpecs(),
                                    [&](const ToolSpec &spec) { return showsShortcut(spec.name()) == tools; });
@@ -326,14 +327,15 @@ void SettingsTest::everyGroupIsExplained()
                           "截图",
                           "全屏截图",
                           "固定剪贴板里的图片",
+                          "历史截图",
                           "画面和选区",
                           "开始截图后就能用，不用先框选",
                           "恢复上次的选区",
                           "只识别整个窗口",
                           "框选截图区域之前可用",
                           "显示鼠标指针",
-                          "上一张历史截图",
-                          "下一张历史截图",
+                          "接着改上一张截图",
+                          "接着改下一张截图",
                           "处理截图",
                           "选好截图区域后可用",
                           "长截图",
@@ -411,22 +413,31 @@ void SettingsTest::settingsFitOnScreen()
 void SettingsTest::historyHintFollowsShortcut()
 {
     openSettingsPage("截图");
-    const auto hint = [this] { return shownTexts().at(1); };
+    // 两种留着的截图各有一段说明，看得出区别。
+    QCOMPARE(shownTexts().mid(0, 2),
+             (QStringList{
+                 "历史截图",
+                 "复制、保存或固定的截图会存在这台电脑上，退出 Stasis 以后还在。按快捷键或者从 Stasis 的菜单里打开，"
+                 "点一张就再复制一次。"}));
+    const auto hint = [this] {
+        const QStringList texts = shownTexts();
+        return texts.at(texts.indexOf("接着改截过的图") + 1);
+    };
     const auto change = [](const QKeySequence &shortcut) {
         Shortcuts::shared()->setShortcut(earlierCaptureCommand(), shortcut);
         QCoreApplication::processEvents();
     };
-    QCOMPARE(shownTexts().first(), "历史截图");
-    QCOMPARE(hint(), "截图时按 < 打开上一张截过的图，选区和标注都在，能接着改。");
-    QCOMPARE(shownTexts().at(2), "最多保留");
+    QCOMPARE(hint(), "截图时按 < 打开上一张截过的图，选区和标注都在，能接着改。退出 Stasis 后清空。");
     change(Qt::Key_F5);
-    QCOMPARE(hint(), "截图时按 F5 打开上一张截过的图，选区和标注都在，能接着改。");
+    QCOMPARE(hint(), "截图时按 F5 打开上一张截过的图，选区和标注都在，能接着改。退出 Stasis 后清空。");
 
     change({});
-    const QString unset = "在“快捷键”里设好“上一张历史截图”，截图时就能打开截过的图接着改。";
+    const QString unset = "在“快捷键”里设好“接着改上一张截图”，截图时就能打开截过的图接着改。";
     QCOMPARE(hint(), unset);
     change(Qt::MetaModifier | Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier | Qt::Key_F12);
-    QCOMPARE(hint(), nativeKeys("截图时按 Ctrl+Cmd+Opt+Shift+F12 打开上一张截过的图，选区和标注都在，能接着改。"));
+    QCOMPARE(hint(),
+             nativeKeys(
+                 "截图时按 Ctrl+Cmd+Opt+Shift+F12 打开上一张截过的图，选区和标注都在，能接着改。退出 Stasis 后清空。"));
     // 一行放不下时换行，不会截断。
     for (const QLabel *label : shownContent()->findChildren<QLabel *>()) {
         if (label->text() == hint()) {

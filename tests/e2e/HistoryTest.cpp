@@ -8,7 +8,7 @@
 
 #include <numeric>
 
-// 翻看历史截图，恢复上次的选区。
+// 打开截过的图接着改，恢复上次的选区。
 class HistoryTest : public Fixture {
     Q_OBJECT
 
@@ -49,7 +49,7 @@ private:
     QList<int> rememberedCaptures();
     // 按空格键，恢复上次的选区。
     void restoreSelection() const { QTest::keyClick(m_overlay, Qt::Key_Space); }
-    // shown()，长截图按钮涂白。看历史截图时它不能用，颜色变浅。
+    // shown()，长截图按钮涂白。看截过的图时它不能用，颜色变浅。
     QImage shownBesidesLongCapture() const;
 };
 
@@ -181,7 +181,7 @@ void HistoryTest::currentCaptureIsKeptWhileBrowsing()
     showEarlier();
     QCOMPARE(openedTool(), "");
     QVERIFY(!canUndo());
-    // 在历史截图上画的，来回切换时也留着。
+    // 在截过的图上画的，来回切换时也留着。
     QVERIFY(openTool(toolSpec(Tool::Ellipse)));
     drag(m_overlay, {200, 150}, {300, 250});
     const QImage earlier = exported();
@@ -201,7 +201,7 @@ void HistoryTest::currentCaptureIsKeptWhileBrowsing()
     releaseMouse(m_overlay);
     QCOMPARE(difference(exported(), blank), "");
 
-    // 没有复制，历史截图不变。
+    // 没有复制，截过的图不变。
     QTest::keyClick(m_overlay, Qt::Key_Escape);
     open({plainFrame()});
     showEarlier();
@@ -310,7 +310,7 @@ void HistoryTest::earlierLongCaptureCanBeShown()
     }
 }
 
-// 长截图停下来以后去看历史截图，回来还能接着滚动。
+// 长截图停下来以后去看截过的图，回来还能接着滚动。
 void HistoryTest::longCaptureContinuesAfterBrowsing()
 {
     const QPoint origin(kScreenSize.width(), 0);
@@ -469,7 +469,7 @@ void HistoryTest::historyLimitCanBeChanged()
 {
     const auto openPage = [this] {
         openSettingsPage("截图");
-        return m_settings->findChild<QSpinBox *>();
+        return m_settings->findChild<QSpinBox *>("historyLimit");
     };
     const auto type = [](QSpinBox *field, const QString &text) {
         QTest::mouseClick(field, Qt::LeftButton, {}, QPoint(10, field->height() / 2));
@@ -861,7 +861,7 @@ void HistoryTest::annotationsStayOnSeparateScreen()
     QVERIFY(!canUndo());
 }
 
-// 翻看历史截图时改了选区，没有复制，恢复的仍然是上次截的。
+// 翻看截过的图时改了选区，没有复制，恢复的仍然是上次截的。
 void HistoryTest::browsingKeepsLastSelection()
 {
     QTest::keyClick(m_overlay, Qt::Key_Return);
