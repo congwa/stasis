@@ -7,6 +7,7 @@
 #include "capture/PanelLayout.h"
 #include "capture/Shortcuts.h"
 #include "output/RecordingOutput.h"
+#include "platform/FileManager.h"
 #include "platform/Windowing.h"
 #include "ui/Alerts.h"
 #include "ui/Colors.h"
@@ -211,6 +212,7 @@ bool ScreenRecorder::keepRecording()
 {
     if (m_path.isEmpty())
         return false;
+    m_isLeaving = true;
     // 已经停下时按钮不能用，这一句不起作用。
     m_stopAction->trigger();
     return true;
@@ -430,6 +432,7 @@ void ScreenRecorder::finishRecording(const QString &error)
     // 对话框的层级比这些窗口低，先收起来。
     hide();
     platform::activateApp();
+    QString saved;
     if (!error.isEmpty() || !isWritten) {
         QFile::remove(m_path);
         const QString reason = error.isEmpty() ? tr("recording.failed.write") : error;
@@ -437,13 +440,16 @@ void ScreenRecorder::finishRecording(const QString &error)
     } else if (m_copies) {
         output::copyFile(m_path);
     } else {
-        const QString path = output::saveRecording(m_path);
-        if (!path.isEmpty() && !m_stopReason.isEmpty())
+        saved = output::saveRecording(m_path);
+        if (!saved.isEmpty() && !m_stopReason.isEmpty())
             ui::showWarning(tr("recording.stopped"),
                             m_stopReason + QStringLiteral("\n\n")
-                                + tr("recording.stopped.saved").arg(QDir::toNativeSeparators(path)));
+                                + tr("recording.stopped.saved").arg(QDir::toNativeSeparators(saved)));
     }
     emit finished();
+    // 结束时会回到用户原来的程序，之后再打开文件夹，它才在最前面。
+    if (!saved.isEmpty() && !m_isLeaving)
+        platform::showInFolder(saved);
 }
 
 void ScreenRecorder::discard()

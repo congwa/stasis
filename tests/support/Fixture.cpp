@@ -164,6 +164,7 @@ void Fixture::init()
     QDir(m_imageDir).removeRecursively();
     QDir().mkpath(m_imageDir);
     QSettings().setValue("output/imageDirectory", m_imageDir);
+    shownInFolder.clear();
     QSettings().setValue("language", "zh-Hans");
     ui::applySavedLanguage();
     ui::applySavedColorScheme();

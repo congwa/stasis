@@ -600,6 +600,7 @@ void RecordingTest::recordingCanBeCopied()
     QVERIFY(file.open(QFile::ReadOnly));
     QCOMPARE(file.readAll(), "mp4");
     QCOMPARE(savedRecordings(), QStringList());
+    QVERIFY(shownInFolder.isEmpty());
     QVERIFY(file.remove());
 }
 
@@ -626,6 +627,9 @@ void RecordingTest::recordingIsSaved()
     QCOMPARE(saved.readAll(), "mp4");
     QVERIFY(!QFile::exists(recorded));
     QCOMPARE(QGuiApplication::clipboard()->text(), "原来的内容");
+    // 回到用户原来的程序以后才打开文件夹，它在最前面。
+    QCOMPARE(shownInFolder, QStringList{saved.fileName()});
+    QVERIFY(previousAppWasRestored);
 }
 
 // 设置里的文件夹写不进去时（例如移动硬盘拔掉了），录好的内容不丢，让用户另选位置。
@@ -666,6 +670,7 @@ void RecordingTest::recordingIsSavedElsewhereWhenFolderFails()
     QVERIFY2(warnings[1].contains(QDir::toNativeSeparators(locked.path())), qPrintable(warnings[1]));
     QVERIFY(existing.open(QFile::ReadOnly));
     QCOMPARE(existing.readAll(), "mp4");
+    QCOMPARE(shownInFolder, QStringList{existing.fileName()});
 
     // 取消就不保存了。
     startRecording();
@@ -673,6 +678,7 @@ void RecordingTest::recordingIsSavedElsewhereWhenFolderFails()
     answerDialogs({closeWarning, [](QDialog *dialog) { dialog->reject(); }});
     finishRecording();
     QCOMPARE(warnings.size(), 3);
+    QCOMPARE(shownInFolder.size(), 1);
 }
 
 void RecordingTest::recordingFolderCanBeChanged()
@@ -718,6 +724,7 @@ void RecordingTest::recordingCanBeDiscarded()
     finishRecording("放弃");
     QVERIFY(!directory.exists(files.first()));
     QCOMPARE(savedRecordings(), QStringList());
+    QVERIFY(shownInFolder.isEmpty());
 }
 
 // 菜单栏图标在录制和暂停时变化，由 Application 按这个信号更换。
@@ -770,6 +777,8 @@ void RecordingTest::quittingKeepsRecording()
     QVERIFY(finished.wait());
     QCOMPARE(finished.count(), 1);
     QCOMPARE(savedRecordings().size(), 1);
+    // 正在退出，不再打开别的窗口。
+    QVERIFY(shownInFolder.isEmpty());
 }
 
 void RecordingTest::failedRecordingIsReported_data()

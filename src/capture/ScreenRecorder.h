@@ -109,6 +109,8 @@ private:
     bool m_isPaused = false;
     // 录完以后复制，不保存。
     bool m_copies = false;
+    // Stasis 正在退出，只保存，不再打开别的窗口。
+    bool m_isLeaving = false;
 
     std::unique_ptr<AreaFrame> m_frame;
     // 开始录制以后为空，范围不能再变。

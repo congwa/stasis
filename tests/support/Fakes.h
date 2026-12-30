@@ -208,6 +208,11 @@ struct FakeRecording : platform::ScreenRecording {
     bool isPaused = false;
 };
 
+// 依次在访达里打开文件夹并选中的文件。
+inline QStringList shownInFolder;
+// 打开文件夹时，用户原来的程序是不是已经回到前台。之后再回去会挡住文件夹。
+inline bool previousAppWasRestored = false;
+
 // 正在监听按键。
 struct FakeKeyPresses : platform::KeyPressWatcher {
     static inline FakeKeyPresses *current = nullptr;

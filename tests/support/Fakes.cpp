@@ -1,6 +1,7 @@
 #include "support/Fakes.h"
 
 #include "platform/ContentDetection.h"
+#include "platform/FileManager.h"
 #include "platform/FontNames.h"
 #include "platform/Glass.h"
 #include "platform/GlobalHotkey.h"
@@ -236,6 +237,12 @@ std::unique_ptr<OutsideClickWatcher> watchOutsideClicks(std::function<void(Qt::M
 std::unique_ptr<ScreenRecording> startScreenRecording(const RecordingOptions &options, RecordingHandlers handlers)
 {
     return std::make_unique<FakeRecording>(options, std::move(handlers));
+}
+
+void showInFolder(const QString &path)
+{
+    shownInFolder.append(path);
+    previousAppWasRestored = previousAppRestored;
 }
 
 bool hasMicrophoneAccess()
