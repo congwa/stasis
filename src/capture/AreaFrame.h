@@ -4,6 +4,7 @@
 
 #include <QColor>
 #include <QRect>
+#include <QRectF>
 #include <QWidget>
 
 namespace stasis {
@@ -16,14 +17,14 @@ public:
     explicit AreaFrame(const QRect &screen);
 
     // area 从屏幕的左上角算起，可以有一部分在屏幕外面。canAdjust 是要不要画调整大小的方块。
-    void setArea(const QRect &area, bool canAdjust);
+    void setArea(const QRectF &area, bool canAdjust);
     void setColor(const QColor &color);
 
 protected:
     void paintEvent(QPaintEvent *event) override;
 
 private:
-    QRect m_area;
+    QRectF m_area;
     bool m_canAdjust = false;
     QColor m_color = kAccent;
 };

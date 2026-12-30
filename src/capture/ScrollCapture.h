@@ -10,9 +10,11 @@
 #include <QPoint>
 #include <QPointF>
 #include <QRect>
+#include <QRectF>
 
 #include <memory>
 #include <optional>
+#include <utility>
 
 class QAction;
 class QWidget;
@@ -30,7 +32,7 @@ struct LongImage {
     // 之后跟着页面滚动，标注按它留在原来的内容上。
     QPointF origin;
     // 选区在屏幕上的位置，和它框住的内容从长图的哪里开始，单位是逻辑像素。
-    QRect selection;
+    QRectF selection;
     int viewStart;
     // 拼出 image 的数据，用来画缩略图。
     std::shared_ptr<const ScrollStitcher> stitcher;
@@ -44,7 +46,7 @@ class ScrollCapture : public QObject {
 public:
     // screen 是显示器在全局坐标系里的位置，selection 从显示器的左上角算起，scale 是屏幕的缩放比例。
     // toolbarItems 见 CaptureToolbar。shortcuts 是滚动时能用快捷键执行的动作，不管有没有显示在工具栏里。
-    ScrollCapture(const QRect &screen, const QRect &selection, qreal scale, Qt::Orientation direction,
+    ScrollCapture(const QRect &screen, const QRectF &selection, qreal scale, Qt::Orientation direction,
                   const QList<QList<QAction *>> &toolbarItems, const QList<QAction *> &shortcuts);
     ~ScrollCapture() override;
 
@@ -73,8 +75,9 @@ private:
 
     bool isVertical() const { return m_direction == Qt::Vertical; }
     // 沿滚动方向和垂直于滚动方向的坐标。
-    int along(const QPoint &point) const { return isVertical() ? point.y() : point.x(); }
-    int toPixels(int distance) const { return qRound(distance * m_scale); }
+    qreal along(const QPointF &point) const { return isVertical() ? point.y() : point.x(); }
+    // 选区沿滚动方向从第几个像素开始，到第几个为止，不包括最后一个。
+    std::pair<int, int> selectedRows() const;
     // 从选区现在的位置开始拼一张新的长图。
     std::shared_ptr<ScrollStitcher> createStitcher() const;
     void startStream();
@@ -86,7 +89,7 @@ private:
     void placeHandles();
 
     QRect m_screen;
-    QRect m_selection;
+    QRectF m_selection;
     qreal m_scale = 1;
     Qt::Orientation m_direction;
     std::shared_ptr<ScrollStitcher> m_stitcher;
@@ -101,7 +104,7 @@ private:
     std::unique_ptr<EdgeHandle> m_startHandle;
     std::unique_ptr<EdgeHandle> m_endHandle;
     // 按下把手时的选区。
-    QRect m_pressSelection;
+    QRectF m_pressSelection;
     std::unique_ptr<platform::ScreenStream> m_stream;
     // 滚动时鼠标直接操作下面的页面，这里的窗口收不到中键和右键。
     std::unique_ptr<platform::OutsideClickWatcher> m_outsideClicks;

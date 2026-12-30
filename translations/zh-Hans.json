@@ -223,6 +223,9 @@
   "tool.mosaic.noise": "噪点色块：完全盖住原来的内容",
   "tool.mosaic.barcode": "条形码：完全盖住原来的内容，背景和周围接上",
 
+  "selection.anyRatio": "自由",
+  "selection.sizeLimit": "可以填 1 到 %1",
+
   "options.color.custom": "自定义颜色",
   "options.color.transparent": "透明",
   "options.color.input": "HEX 或 RGB，回车确认",

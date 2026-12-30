@@ -250,7 +250,7 @@ void Application::captureScreens(const std::function<void(CaptureSession *)> &st
             setCapturing(false);
         });
         connect(m_session, &CaptureSession::closed, m_session, &QObject::deleteLater);
-        connect(m_session, &CaptureSession::delayEnded, this, [this](const QRect &screen, const QRect &selection) {
+        connect(m_session, &CaptureSession::delayEnded, this, [this](const QRect &screen, const QRectF &selection) {
             std::exchange(m_session, nullptr)->deleteLater();
             captureScreens([screen, selection](CaptureSession *session) { session->startWith(screen, selection); });
         });

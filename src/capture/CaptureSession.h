@@ -41,7 +41,7 @@ public:
     // 同上，已经选中鼠标所在的整块屏幕。
     void startFullScreen();
     // 同上，已经选中 delayEnded() 给出的区域。那块屏幕已经断开时没有选区。
-    void startWith(const QRect &screen, const QRect &selection);
+    void startWith(const QRect &screen, const QRectF &selection);
     // 正在录屏时停下来保存，存好以后发出 finished()。返回有没有在录，包括已经停下、还没有存好的。
     bool keepRecording();
 
@@ -52,7 +52,7 @@ signals:
     void closed();
     // 倒数完了，要重新截屏，再用 startWith() 开始新的截图。之后没有别的信号，可以销毁这个对象。
     // screen 是显示器在全局坐标系里的位置，selection 从显示器的左上角算起。
-    void delayEnded(const QRect &screen, const QRect &selection);
+    void delayEnded(const QRect &screen, const QRectF &selection);
     // 开始录屏、暂停、继续，或者不再录了。
     void recordingChanged(RecordingState state);
 
@@ -61,7 +61,13 @@ private:
     // 盖在屏幕的 pos 处的截图窗口，没有时为空。
     CaptureOverlay *overlayAt(const QPoint &pos) const;
     // 选中 overlay 上的 selection，上面还没有标注。
-    void select(CaptureOverlay *overlay, const QRect &selection);
+    void select(CaptureOverlay *overlay, const QRectF &selection);
+    // 列出可以选的宽高比。
+    void createRatios();
+    // 之后调整和拖出选区时保持 ratio，为空时不限制。现在的选区不变。
+    void useRatio(const QSize &ratio);
+    // 现在的宽高比，为空时不限制。
+    QSize ratio() const;
     // 延时截图的二级菜单，格式见 CaptureToolbar。
     QList<QList<QAction *>> createDelayMenu();
     // 收起截图界面，倒数完了重新截下选区。
@@ -118,6 +124,8 @@ private:
     QAction *m_delayAction = nullptr;
     // 延时截图等几秒。
     QActionGroup *m_delays = nullptr;
+    // 选区的宽高比，只用于这一次截图。
+    QActionGroup *m_ratios = nullptr;
     QAction *m_leaveAction = nullptr;
     // 开始过长截图以后才有。
     std::unique_ptr<ScrollCapture> m_scroll;
@@ -131,7 +139,7 @@ private:
     QList<CaptureMoment> m_moments;
     qsizetype m_shown = 0;
     // 上次截图的选区，没有时为空，以及它在 m_overlays 里的哪一个上。
-    QRect m_lastSelection;
+    QRectF m_lastSelection;
     qsizetype m_lastScreen = 0;
     std::vector<std::unique_ptr<CaptureOverlay>> m_overlays;
     // 用户关掉放大镜时为空。它是截图窗口的子控件，要先于截图窗口销毁。

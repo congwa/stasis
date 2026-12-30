@@ -223,6 +223,9 @@
   "tool.mosaic.noise": "Noise: hides the original completely",
   "tool.mosaic.barcode": "Barcode: hides the original completely and blends into the background",
 
+  "selection.anyRatio": "Free",
+  "selection.sizeLimit": "Enter 1 to %1",
+
   "options.color.custom": "Custom color",
   "options.color.transparent": "Transparent",
   "options.color.input": "HEX or RGB, then Enter",

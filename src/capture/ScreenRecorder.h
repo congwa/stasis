@@ -38,8 +38,9 @@ class ScreenRecorder : public QObject {
 
 public:
     // screen 是显示器在全局坐标系里的位置，selection 从显示器的左上角算起，scale 是屏幕的缩放比例。
+    // 调整范围时保持宽高比 ratio，为空时不限制。
     // recordAction 勾选表示在录屏的界面里，取消勾选回到截图。leaveAction 退出截图。
-    ScreenRecorder(const QRect &screen, const QRect &selection, qreal scale, QAction *recordAction,
+    ScreenRecorder(const QRect &screen, const QRectF &selection, qreal scale, const QSize &ratio, QAction *recordAction,
                    QAction *leaveAction);
     ~ScreenRecorder() override;
 
@@ -49,7 +50,7 @@ public:
     // 已经开始录时停下来，像点“完成”那样保存，存好以后发出 finished()。返回有没有开始录，包括已经停下、还没有存好的。
     bool keepRecording();
     // 框选的范围，可能已经调整过。
-    QRect selection() const { return m_selector.rect(); }
+    QRectF selection() const { return m_selector.rect(); }
 
 signals:
     // 开始录制或继续，或者暂停、不再录了。
@@ -85,7 +86,7 @@ private:
     void setToolbar(const QList<QList<QAction *>> &items, const QString &status = {});
     void setStatus(const QString &status);
     // 录制的范围，从显示器的左上角算起。
-    QRect recordedArea() const;
+    QRectF recordedArea() const;
     void placeWindows();
     // 录选区时显示能拖动的边，录全屏时收起。
     void showEdges();

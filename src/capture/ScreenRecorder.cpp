@@ -119,16 +119,17 @@ private:
     std::function<void()> m_onAdjusted;
 };
 
-ScreenRecorder::ScreenRecorder(const QRect &screen, const QRect &selection, qreal scale, QAction *recordAction,
-                               QAction *leaveAction)
+ScreenRecorder::ScreenRecorder(const QRect &screen, const QRectF &selection, qreal scale, const QSize &ratio,
+                               QAction *recordAction, QAction *leaveAction)
     : m_screen(screen)
-    , m_selector({QRect(QPoint(), screen.size())})
+    , m_selector({{QRectF(QPointF(), screen.size()), scale}})
     , m_scale(scale)
     , m_frame(std::make_unique<AreaFrame>(screen))
     , m_barWindow(createPanelWindow(QStringLiteral("recordingBar"), Qt::Tool))
 {
     m_frame->setObjectName(QStringLiteral("recordingFrame"));
     m_selector.setRect(selection);
+    m_selector.setRatio(ratio);
     while (m_edges.size() < m_selector.edgeAreas().size())
         m_edges.push_back(std::make_unique<Edge>(screen, m_selector, [this] { placeWindows(); }));
     MouseKeys::enableIn(m_barWindow.get());
@@ -489,9 +490,9 @@ void ScreenRecorder::setStatus(const QString &status)
     placeWindows();
 }
 
-QRect ScreenRecorder::recordedArea() const
+QRectF ScreenRecorder::recordedArea() const
 {
-    return m_fullScreenAction->isChecked() ? QRect(QPoint(), m_screen.size()) : selection();
+    return m_fullScreenAction->isChecked() ? QRectF(QPointF(), m_screen.size()) : selection();
 }
 
 void ScreenRecorder::placeWindows()
@@ -503,7 +504,7 @@ void ScreenRecorder::placeWindows()
     m_toolbar->adjustSize();
     const QSize size = m_toolbar->size();
     const QPoint position = m_barPosition ? nearestPosition(size, *m_barPosition, QRect(QPoint(), m_screen.size()))
-                                          : panelPosition(size, recordedArea(), m_screen.size());
+                                          : panelPosition(size, recordedArea().toAlignedRect(), m_screen.size());
     m_barWindow->setGeometry(QRect(m_screen.topLeft() + position, size));
 }
 

@@ -8,6 +8,7 @@
 #include "capture/PanelLayout.h"
 #include "capture/PrivateContent.h"
 #include "capture/PropertyBar.h"
+#include "capture/RegionSelector.h"
 #include "capture/Shortcuts.h"
 #include "capture/ToolState.h"
 #include "capture/ToolbarLayout.h"
@@ -174,7 +175,7 @@ AnnotationView::Target AnnotationView::targetAt(const QPointF &pos) const
     if (annotationHandle && annotationHandle->kind != annotation::Handle::Kind::Rotate)
         return Target::AnnotationHandle;
     // 标注可以从别处拖动或旋转，和图片范围的边重叠的地方留给边。
-    if (isFrameEdge(pos.toPoint() + canvasOffset()))
+    if (isFrameEdge((pos + canvasOffset()).toPoint()))
         return Target::FrameEdge;
     // 用画笔和涂抹时，从已有的标注上起笔也是画新的一笔。
     if (m_tools->tool() == Tool::Pen || m_tools->isBrush())
@@ -592,7 +593,7 @@ void AnnotationView::startSmartMosaic()
         QList<QRect> certainLines;
         for (const QRect &line : content.certainLines)
             certainLines.append(toCanvas(line).toAlignedRect());
-        holder->m_textures->setText(exported, certainLines);
+        holder->m_textures->setText(exported.toAlignedRect(), certainLines);
         for (const QRect &secret : content.secrets) {
             // 之前已经盖住的不再叠一层。
             if (const QRectF area = toCanvas(secret); !annotations.hasMosaicAt(area.center()))
@@ -725,7 +726,7 @@ void AnnotationView::refreshAnnotations(const QRectF &area)
     // 正在编辑的文字移动、换行或改了颜色，输入框跟着变。
     if (m_editor->isActive()) {
         const annotation::TextAnnotation *text = m_annotations.selectedText();
-        const QPoint offset = canvasOffset();
+        const QPointF offset = canvasOffset();
         m_editor->place(text->textRect(), text->placement() * QTransform::fromTranslate(offset.x(), offset.y()));
         m_editor->setCaretColor(m_toDisplay.map(text->style().color));
     }
@@ -786,17 +787,12 @@ void AnnotationView::deleteSelectedAnnotation()
     updateAnnotations(m_annotations.removeSelected());
 }
 
-QRect AnnotationView::toPixels(const QRect &rect) const
+QRect AnnotationView::toPixels(const QRectF &rect) const
 {
-    const qreal dpr = m_image.devicePixelRatio();
-    const int left = qRound(rect.x() * dpr);
-    const int top = qRound(rect.y() * dpr);
-    const int right = qRound((rect.x() + rect.width()) * dpr);
-    const int bottom = qRound((rect.y() + rect.height()) * dpr);
-    return QRect(left, top, right - left, bottom - top);
+    return stasis::toPixels(rect, m_image.devicePixelRatio());
 }
 
-QRect AnnotationView::imagePixels(const QRect &area) const
+QRect AnnotationView::imagePixels(const QRectF &area) const
 {
     return toPixels(area.translated(-imagePosition())) & m_image.rect();
 }

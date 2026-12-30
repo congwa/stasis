@@ -19,6 +19,11 @@ inline constexpr QColor kDim(0, 0, 0, 110);
 inline constexpr int kPanelGap = 8;
 // 调整选区大小的方块的边长。
 inline constexpr int kResizeHandleSize = 7;
+// 写着尺寸的标签：底色、圆角、文字四周的空白和字号。
+inline constexpr QColor kLabelBackground(0, 0, 0, 180);
+inline constexpr int kLabelRadius = 4;
+inline constexpr QSize kLabelPadding(6, 3);
+inline constexpr int kLabelFontSize = 12;
 
 // 在选区的四个角和四条边中间画上调整大小的方块。
 void paintResizeHandles(QPainter &painter, const QRect &selection);

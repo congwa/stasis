@@ -4,6 +4,7 @@
 
 #include <QObject>
 #include <QRect>
+#include <QRectF>
 #include <QVariantAnimation>
 
 #include <memory>
@@ -19,11 +20,11 @@ class Countdown : public QObject {
 
 public:
     // screen 是显示器在全局坐标系里的位置，area 是要截的范围，从显示器的左上角算起。
-    Countdown(int seconds, const QRect &screen, const QRect &area, QObject *parent);
+    Countdown(int seconds, const QRect &screen, const QRectF &area, QObject *parent);
     ~Countdown() override;
 
     // 要截的范围还铺到了另一块显示器，screen 和 area 同上。在 start() 之前调用。
-    void addScreen(const QRect &screen, const QRect &area);
+    void addScreen(const QRect &screen, const QRectF &area);
     void start();
     // 停止倒数，从屏幕上消失。
     void stop();

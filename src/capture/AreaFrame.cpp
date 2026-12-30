@@ -3,7 +3,7 @@
 #include "capture/FloatingWindow.h"
 
 #include <QPainter>
-#include <QRegion>
+#include <QPainterPath>
 
 namespace stasis {
 
@@ -19,7 +19,7 @@ AreaFrame::AreaFrame(const QRect &screen)
     setGeometry(screen);
 }
 
-void AreaFrame::setArea(const QRect &area, bool canAdjust)
+void AreaFrame::setArea(const QRectF &area, bool canAdjust)
 {
     m_area = area;
     m_canAdjust = canAdjust;
@@ -34,18 +34,20 @@ void AreaFrame::setColor(const QColor &color)
 
 void AreaFrame::paintEvent(QPaintEvent *)
 {
-    constexpr QMargins margins(kFrameWidth, kFrameWidth, kFrameWidth, kFrameWidth);
-    const QRect outer = m_area.marginsAdded(margins) & rect();
+    constexpr QMarginsF margins(kFrameWidth, kFrameWidth, kFrameWidth, kFrameWidth);
+    const QRectF outer = m_area.marginsAdded(margins) & rect();
     // 伸到屏幕外面的那一边在另一块屏幕上，这里不画。
     const auto widthOf = [](bool isOutside) { return isOutside ? 0 : kFrameWidth; };
-    const QMargins drawn(widthOf(m_area.left() < 0), widthOf(m_area.top() < 0),
-                         widthOf(m_area.right() > rect().right()), widthOf(m_area.bottom() > rect().bottom()));
+    const QMarginsF drawn(widthOf(m_area.left() < 0), widthOf(m_area.top() < 0), widthOf(m_area.right() > width()),
+                          widthOf(m_area.bottom() > height()));
+    // 两个矩形之间的一圈。
+    QPainterPath frame;
+    frame.addRect(outer);
+    frame.addRect(outer.marginsRemoved(drawn));
     QPainter painter(this);
-    painter.setClipRegion(QRegion(outer) - outer.marginsRemoved(drawn));
-    painter.fillRect(outer, m_color);
-    painter.setClipping(false);
+    painter.fillPath(frame, m_color);
     if (m_canAdjust)
-        paintResizeHandles(painter, m_area);
+        paintResizeHandles(painter, m_area.toAlignedRect());
 }
 
 } // namespace stasis

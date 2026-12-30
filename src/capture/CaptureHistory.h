@@ -6,6 +6,7 @@
 
 #include <QList>
 #include <QSet>
+#include <QSize>
 
 namespace stasis {
 
@@ -18,6 +19,8 @@ struct CaptureMoment {
     // 见 ToolState 里的同名函数。
     int nextNumber = 1;
     int dimming = 0;
+    // 选区的宽高比，为空时不限制。
+    QSize ratio = {};
 };
 
 // 以前每次截图完成时的样子，可以回去继续编辑。

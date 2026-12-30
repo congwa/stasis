@@ -55,9 +55,9 @@ protected:
     // 窗口里显示图片的范围，没有时为空。跨屏的选区有一部分在窗口外面。
     virtual QRect frame() const = 0;
     // 会被导出的画面在画布上的范围。只有长截图时和看得见的画面不同。
-    virtual QRect exportedArea() const = 0;
+    virtual QRectF exportedArea() const = 0;
     // 画布的原点在窗口里的位置。标注的坐标都是画布上的。
-    virtual QPoint canvasOffset() const = 0;
+    virtual QPointF canvasOffset() const = 0;
     // 图片的左上角在画布上的位置。
     virtual QPoint imagePosition() const { return {}; }
     // 会被导出的画面，画上 annotations。
@@ -92,7 +92,7 @@ protected:
     void keyReleaseEvent(QKeyEvent *event) override;
 
     // 看得见的画面在画布上的范围。
-    QRect visibleArea() const { return frame().translated(-canvasOffset()); }
+    QRectF visibleArea() const { return QRectF(frame()).translated(-canvasOffset()); }
     // 从 m_pressPos 到 event 只移动了几个像素，可能是点击时手抖。用按键移动的不算。
     bool isJitter(const QMouseEvent *event) const;
     // pos 是否在工具栏或二级菜单上。面板里按钮之间的空白、分隔线和禁用的控件不处理鼠标，
@@ -106,9 +106,9 @@ protected:
     // windowPos 是鼠标在窗口里的位置。
     void updateCursor(const QPointF &windowPos);
     // 从逻辑像素换算到图片的像素。
-    QRect toPixels(const QRect &rect) const;
+    QRect toPixels(const QRectF &rect) const;
     // 画布上的 area 在图片里的像素。
-    QRect imagePixels(const QRect &area) const;
+    QRect imagePixels(const QRectF &area) const;
     // 图片的 pixels 范围画上 annotations，pixels 是图片的像素。
     QImage annotatedImage(const QRect &pixels, const annotation::AnnotationLayer &annotations) const;
     // 在 image 上画 annotations，start 是它的左上角在画布上的位置。

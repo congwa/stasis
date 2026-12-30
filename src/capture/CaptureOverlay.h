@@ -16,12 +16,14 @@
 #include <optional>
 
 class QAction;
+class QActionGroup;
 class QUrl;
 
 namespace stasis {
 
 class QrCodes;
 class ScrollPreview;
+class SizeBar;
 class TargetPicker;
 
 // 盖在一块显示器上的截图窗口：显示定格的画面，处理这块屏幕上的选区，选区里可以画标注。
@@ -52,7 +54,7 @@ public:
         QImage image;
         std::shared_ptr<annotation::MosaicTextures> textures;
         // 这个窗口里的选区，从显示器的左上角算起。
-        QRect selection = {};
+        QRectF selection = {};
         // 有选区铺到这块显示器，选区可能在另一个窗口里。
         bool covered = false;
         annotation::AnnotationLayer annotations = {};
@@ -72,6 +74,8 @@ public:
 
     // 勾选 action 时，工具栏下面显示 items，格式见 CaptureToolbar。只调用一次。
     void setDelayMenu(QAction *action, const QList<QList<QAction *>> &items);
+    // ratios 是可以选的宽高比，列在选区的尺寸旁边。只调用一次。
+    void setRatios(const QActionGroup *ratios);
     // overlays 是画面能和这块屏幕接在一起的全部窗口，包括它自己。选区可以从其中一块屏幕拖到另一块。
     // 全部窗口创建好以后调用一次，之后才能使用。
     void setJoined(const QList<CaptureOverlay *> &overlays);
@@ -81,11 +85,13 @@ public:
     bool hasWork() const { return !m_annotations.isEmpty() || (m_long && lastViewStart() > 0); }
     bool hasSelection() const { return m_selector.hasSelection(); }
     // 选区在窗口里的位置，铺到别的屏幕时有一部分在窗口外面。
-    QRect selection() const { return m_selector.rect().translated(-m_desktop.topLeft()); }
+    QRectF exactSelection() const { return m_selector.rect().translated(-m_desktop.topLeft()); }
+    // 同上，不到一个逻辑像素的部分算一个，用来摆放旁边的面板。
+    QRect selection() const { return exactSelection().toAlignedRect(); }
     // 选区在这个窗口里的位置，选区可能在接在一起的另一个窗口里。没有铺到这块屏幕时为空。
-    QRect shownSelection() const;
-    // 选区没有铺到别的屏幕。
-    bool isWithinScreen() const { return m_desktop.contains(m_selector.rect()); }
+    QRectF shownSelection() const;
+    // 选区没有铺到别的屏幕。按物理像素比较，贴着屏幕边缘时不受浮点数误差的影响。
+    bool isWithinScreen() const { return toPixels(rect()).contains(toPixels(exactSelection())); }
     // 正在拖出选区，或者拖动它的边或角。
     bool isResizingSelection() const { return m_selector.isResizing(); }
     // canReselect 返回能不能放弃现在的选区，重新框选。选区可能在另一块屏幕上，所以由外面判断。
@@ -93,9 +99,13 @@ public:
     // 一个逻辑像素对应几个截图的像素。
     qreal imageScale() const { return m_image.devicePixelRatio(); }
     // 换一个范围，画好的标注留在原来的内容上。长截图的选区已经固定，不变。
-    void setSelection(const QRect &selection);
+    void setSelection(const QRectF &selection);
     // 接在一起的窗口里已经有选区时，把它换成 selection，由这个窗口处理，画好的标注一起接过来。有长图时不能调用。
-    void takeSelection(const QRect &selection);
+    void takeSelection(const QRectF &selection);
+    // 以后调整和拖出选区时保持的宽高比，为空时不限制。现在的选区不变。
+    void setRatio(const QSize &ratio) { m_selector.setRatio(ratio); }
+    // 现在的选区改成这个宽高比。只在有选区时调用。
+    void applyRatio();
     // 清除选区和上面的标注，长截图换回原来定格的画面。
     void clearSelection();
 
@@ -134,9 +144,9 @@ signals:
 
 protected:
     QRect frame() const override { return selection(); }
-    QRect exportedArea() const override;
+    QRectF exportedArea() const override;
     // 普通截图不动，长图随着翻看移动。
-    QPoint canvasOffset() const override;
+    QPointF canvasOffset() const override;
     QPoint imagePosition() const override { return m_long ? QPoint() : m_desktop.topLeft(); }
     QImage exportedImage(const annotation::AnnotationLayer &annotations) const override;
     AnnotationView *annotationHolder() override;
@@ -166,8 +176,10 @@ private:
     const CaptureOverlay *finest() const;
     // 选区铺到这块屏幕、在另一个窗口里时，把它和标注一起接过来。鼠标在哪块屏幕上，就由哪里的窗口处理。
     void takeSelection();
+    // 用 resize 改变选区的大小，由这个窗口处理。只在选区铺到这块屏幕时调用。
+    void resizeSelection(const std::function<void(RegionSelector &)> &resize);
     // 桌面上的 area 换算到屏幕定格的画面的像素，可以超出画面。
-    QRect screenPixels(const QRect &area) const { return toPixels(area.translated(-m_desktop.topLeft())); }
+    QRect screenPixels(const QRectF &area) const { return toPixels(area.translated(-m_desktop.topLeft())); }
     // 接在一起的屏幕定格的画面，放在桌面上的位置。
     QList<annotation::Picture> desktopPictures() const;
     // 窗口里的 pos 在桌面上的位置。
@@ -189,8 +201,10 @@ private:
 
     // 全局坐标的 rect 在这块屏幕上的部分，换算到窗口里的坐标。
     QRect onScreen(const QRect &rect) const;
-    // framed 是标签说明的选区或预览框，可以有一部分在窗口外面。
-    QRect sizeLabelRect(const QRect &framed, const QString &text) const;
+    // framed 是标签说明的选区或预览框，可以有一部分在窗口外面。size 是标签的大小。
+    QRect sizeLabelRect(const QRect &framed, const QSize &size) const;
+    // 写着 text 的标签有多大。
+    QSize sizeOfLabel(const QString &text) const;
     // 导出的图片有多少像素。只在有选区时调用。
     QString sizeLabelText() const;
     // 窗口里亮着的一块，和画在它四周的边框、把手、尺寸标签占用的范围。
@@ -210,6 +224,10 @@ private:
     void onSelectionUpdated();
     // 选区变了，更新它在这个窗口里显示的部分，重新摆放工具栏。
     void showSelection();
+    // 显示或收起可以输入的尺寸。它显示时不画尺寸标签。
+    void updateSizeBar();
+    // 放在尺寸标签的位置，和工具栏、二级菜单重叠，或者会盖住很小的选区时，让到旁边。
+    void placeSizeBar();
 
     // 这块屏幕在桌面上的位置，见 platform::placeOnDesktop()。
     QRect m_desktop;
@@ -231,6 +249,8 @@ private:
     // 延时截图的按钮和它的二级菜单。
     QAction *m_delayAction = nullptr;
     CaptureToolbar *m_delayMenu = nullptr;
+    // 可以输入的尺寸。选区铺到几块屏幕时只在第一块上显示。
+    SizeBar *m_sizeBar = nullptr;
     // 选区里的二维码，长截图时是整张长图里的。
     QrCodes *m_codes = nullptr;
     // 选区在这个窗口里的部分，没有时为空。

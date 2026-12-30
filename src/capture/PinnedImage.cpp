@@ -193,7 +193,7 @@ void PinnedImage::updatePanels()
 void PinnedImage::paintEvent(QPaintEvent *event)
 {
     QPainter painter(this);
-    const QRect image(canvasOffset(), m_place.size());
+    const QRect image = m_place.translated(-pos());
     painter.save();
     painter.setClipRect(image & event->rect());
     m_shown.paint(painter, image);
@@ -212,7 +212,7 @@ AnnotationView::Target PinnedImage::targetAt(const QPointF &pos) const
 bool PinnedImage::isFrameEdge(const QPoint &pos) const
 {
     // 选了工具时，从边上也能开始画。
-    return !m_tools->tool() && edgesAt(pos - canvasOffset());
+    return !m_tools->tool() && edgesAt((pos - canvasOffset()).toPoint());
 }
 
 QCursor PinnedImage::frameCursor(const QPoint &pos) const
@@ -393,7 +393,7 @@ void PinnedImage::updateImage()
     m_image.setDevicePixelRatio(
         std::min(qreal(m_pixels.width()) / m_place.width(), qreal(m_pixels.height()) / m_place.height()));
     m_textures = std::make_shared<annotation::MosaicTextures>(QList<annotation::Picture>{{m_image}});
-    m_textures->setSelection(exportedArea());
+    m_textures->setSelection(exportedArea().toAlignedRect());
 }
 
 void PinnedImage::mouseMoveEvent(QMouseEvent *event)

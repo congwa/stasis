@@ -90,13 +90,13 @@ private:
     int m_time = 0;
 };
 
-Countdown::Countdown(int seconds, const QRect &screen, const QRect &area, QObject *parent)
+Countdown::Countdown(int seconds, const QRect &screen, const QRectF &area, QObject *parent)
     : QObject(parent)
     , m_dial(std::make_unique<Dial>(seconds))
     , m_time(this)
 {
     addScreen(screen, area);
-    const QRect visible = area & QRect(QPoint(), screen.size());
+    const QRect visible = area.toAlignedRect() & QRect(QPoint(), screen.size());
     QRect place(screen.topLeft() + panelPosition(m_dial->size(), visible, screen.size()), m_dial->size());
     // 刚点过的“开始”也在这个角上。让开鼠标，才看得到数字，多点一下也不会取消。
     if (place.contains(QCursor::pos()))
@@ -114,7 +114,7 @@ Countdown::Countdown(int seconds, const QRect &screen, const QRect &area, QObjec
 
 Countdown::~Countdown() = default;
 
-void Countdown::addScreen(const QRect &screen, const QRect &area)
+void Countdown::addScreen(const QRect &screen, const QRectF &area)
 {
     auto &frame = m_frames.emplace_back(std::make_unique<AreaFrame>(screen));
     frame->setObjectName(QStringLiteral("countdownFrame"));

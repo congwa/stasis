@@ -38,15 +38,15 @@ int framesPerSecond(Format format)
     return specOf(format).framesPerSecond;
 }
 
-FrameArea frameArea(const QRect &area, qreal scale, Format format)
+FrameArea frameArea(const QRectF &area, qreal scale, Format format)
 {
     const FormatSpec &spec = specOf(format);
     const qreal wanted = spec.usesLogicalPixels ? 1 : scale;
     const qreal limit = std::min(qreal(spec.maxSide) / std::max(area.width(), area.height()),
-                                 std::sqrt(qreal(spec.maxPixels) / (qreal(area.width()) * area.height())));
+                                 std::sqrt(spec.maxPixels / (area.width() * area.height())));
     const qreal used = std::min(wanted, limit);
     // 加上一点，避免 768 算成 767.9999 以后少掉 2 个像素。
-    const auto toEven = [used](int length) { return std::max(int(length * used + 0.001) / 2 * 2, 2); };
+    const auto toEven = [used](qreal length) { return std::max(int(length * used + 0.001) / 2 * 2, 2); };
     const QSize size(toEven(area.width()), toEven(area.height()));
     return {QRectF(area.topLeft(), QSizeF(size) / used), size};
 }

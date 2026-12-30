@@ -1,6 +1,5 @@
 #pragma once
 
-#include <QRect>
 #include <QRectF>
 #include <QSize>
 
@@ -26,6 +25,6 @@ int framesPerSecond(Format format);
 
 // 录制 area 时画面有多大。scale 是屏幕的缩放比例。超过编码器能处理的大小时等比缩小。
 // 画面的宽和高都是偶数，右边和下边因此可能少录一点，这样不用拉伸画面。
-FrameArea frameArea(const QRect &area, qreal scale, Format format);
+FrameArea frameArea(const QRectF &area, qreal scale, Format format);
 
 } // namespace stasis::recording

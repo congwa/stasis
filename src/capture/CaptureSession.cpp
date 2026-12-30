@@ -57,7 +57,7 @@ CaptureSession::CaptureSession(const QList<platform::ScreenFrame> &frames, const
 {
     if (!m_moments.isEmpty()) {
         const QList<CaptureOverlay::Content> &contents = m_moments.last().screens;
-        const auto content = std::ranges::find_if_not(contents, &QRect::isEmpty, &CaptureOverlay::Content::selection);
+        const auto content = std::ranges::find_if_not(contents, &QRectF::isEmpty, &CaptureOverlay::Content::selection);
         m_lastSelection = content->selection;
         m_lastScreen = content - contents.begin();
     }
@@ -165,10 +165,12 @@ CaptureSession::CaptureSession(const QList<platform::ScreenFrame> &frames, const
         connect(m_magnifier.get(), &Magnifier::colorCopied, this, &CaptureSession::finish);
     }
     const QList<QList<QAction *>> delayMenu = createDelayMenu();
+    createRatios();
     for (const platform::ScreenFrame &frame : frames) {
         auto &overlay = m_overlays.emplace_back(std::make_unique<CaptureOverlay>(frame, buttons, m_tools, m_picker));
         CaptureOverlay *current = overlay.get();
         current->setDelayMenu(m_delayAction, delayMenu);
+        current->setRatios(m_ratios);
         // 没有放进工具栏的，快捷键也能用。
         current->addActions(sessionActions
                             + QList{m_restoreAction, m_windowsOnlyAction, m_pointerAction, earlierAction, laterAction});
@@ -239,10 +241,10 @@ void CaptureSession::startFullScreen()
 {
     start();
     if (CaptureOverlay *overlay = overlayAt(QCursor::pos()))
-        select(overlay, overlay->rect());
+        select(overlay, {QPointF(), overlay->image().deviceIndependentSize()});
 }
 
-void CaptureSession::startWith(const QRect &screen, const QRect &selection)
+void CaptureSession::startWith(const QRect &screen, const QRectF &selection)
 {
     start();
     const auto it = std::ranges::find(m_overlays, screen, [](const auto &overlay) { return overlay->geometry(); });
@@ -272,16 +274,46 @@ QList<QList<QAction *>> CaptureSession::createDelayMenu()
     return items << QList<QAction *>{} << QList<QAction *>{startAction};
 }
 
+void CaptureSession::createRatios()
+{
+    m_ratios = new QActionGroup(this);
+    m_ratios->addAction(tr("selection.anyRatio"))->setData(QSize());
+    for (const QSize &ratio : {QSize(1, 1), QSize(4, 3), QSize(3, 2), QSize(16, 9), QSize(3, 4), QSize(9, 16)})
+        m_ratios->addAction(QStringLiteral("%1:%2").arg(ratio.width()).arg(ratio.height()))->setData(ratio);
+    for (QAction *action : m_ratios->actions())
+        action->setCheckable(true);
+    m_ratios->actions().first()->setChecked(true);
+    connect(m_ratios, &QActionGroup::triggered, this, [this] {
+        useRatio(ratio());
+        selectedOverlay()->applyRatio();
+    });
+}
+
+QSize CaptureSession::ratio() const
+{
+    return m_ratios->checkedAction()->data().toSize();
+}
+
+void CaptureSession::useRatio(const QSize &ratio)
+{
+    const QList<QAction *> actions = m_ratios->actions();
+    (*std::ranges::find(actions, ratio, [](const QAction *action) {
+        return action->data().toSize();
+    }))->setChecked(true);
+    for (const auto &overlay : m_overlays)
+        overlay->setRatio(ratio);
+}
+
 void CaptureSession::startCountdown()
 {
     const CaptureOverlay *selected = selectedOverlay();
     const QRect screen = selected->geometry();
-    const QRect selection = selected->selection();
+    const QRectF selection = selected->exactSelection();
     fadeOut();
     platform::restorePreviousApp();
     m_countdown = std::make_unique<Countdown>(m_delays->checkedAction()->data().toInt(), screen, selection, this);
     for (const auto &overlay : m_overlays) {
-        if (const QRect shown = overlay->shownSelection(); overlay.get() != selected && !shown.isEmpty())
+        if (const QRectF shown = overlay->shownSelection(); overlay.get() != selected && !shown.isEmpty())
             m_countdown->addScreen(overlay->geometry(), shown);
     }
     connect(m_countdown.get(), &Countdown::canceled, this, &CaptureSession::finish);
@@ -310,7 +342,7 @@ CaptureOverlay *CaptureSession::overlayAt(const QPoint &pos) const
     return it != m_overlays.end() ? it->get() : nullptr;
 }
 
-void CaptureSession::select(CaptureOverlay *overlay, const QRect &selection)
+void CaptureSession::select(CaptureOverlay *overlay, const QRectF &selection)
 {
     // 选区在另一块屏幕上时，也能在这里画出看不见的标注，不能带进新的选区。
     overlay->clearSelection();
@@ -381,6 +413,7 @@ const CaptureMoment &CaptureSession::keepMoment()
         moment.screens.append(overlay->takeContent());
     moment.nextNumber = m_tools->nextNumber();
     moment.dimming = m_tools->dimming();
+    moment.ratio = ratio();
     return moment;
 }
 
@@ -393,6 +426,7 @@ void CaptureSession::showMoment(qsizetype index)
     const CaptureMoment &moment = m_moments[index];
     m_tools->setNextNumber(moment.nextNumber);
     m_tools->setDimming(moment.dimming);
+    useRatio(moment.ratio);
     m_picker->setWindows(moment.windows);
     for (qsizetype i = 0; i < moment.screens.size(); ++i) {
         const CaptureOverlay::Content &content = moment.screens[i];
@@ -413,11 +447,14 @@ void CaptureSession::restoreSelection()
     CaptureOverlay *target = m_overlays[m_lastScreen].get();
     CaptureOverlay *selected = selectedOverlay();
     if (selected && target->isJoinedWith(selected)) {
+        useRatio({});
         target->takeSelection(m_lastSelection);
         return;
     }
     if (selected && selected->hasWork())
         return;
+    // 上次的选区不一定是现在的比例。
+    useRatio({});
     // 先选中再清除，中间一直有选区，打开的工具才不会收起。
     select(target, m_lastSelection);
     if (selected)
@@ -449,10 +486,10 @@ void CaptureSession::setScrolling(bool scrolling)
     }
     closeMenu();
     if (!m_scroll) {
-        m_scroll = std::make_unique<ScrollCapture>(overlay->geometry(), overlay->selection(), overlay->imageScale(),
-                                                   m_horizontalAction->isChecked() ? Qt::Horizontal : Qt::Vertical,
-                                                   m_scrollToolbarItems,
-                                                   m_tools->actions() + m_selectionActions + QList{m_leaveAction});
+        m_scroll = std::make_unique<ScrollCapture>(
+            overlay->geometry(), overlay->exactSelection(), overlay->imageScale(),
+            m_horizontalAction->isChecked() ? Qt::Horizontal : Qt::Vertical, m_scrollToolbarItems,
+            m_tools->actions() + m_selectionActions + QList{m_leaveAction});
         connect(m_scroll.get(), &ScrollCapture::pinRequested, m_pinAction, &QAction::trigger);
         connect(m_scroll.get(), &ScrollCapture::backRequested, this, [this](const QPoint &pos) {
             // 滚动时右键点的是下面的程序，它可能在前台，还会弹出自己的菜单。
@@ -481,8 +518,8 @@ void CaptureSession::setRecording(bool recording)
     }
     m_scrollAction->setChecked(false);
     closeMenu();
-    m_recorder = std::make_unique<ScreenRecorder>(overlay->geometry(), overlay->selection(), overlay->imageScale(),
-                                                  m_recordAction, m_leaveAction);
+    m_recorder = std::make_unique<ScreenRecorder>(overlay->geometry(), overlay->exactSelection(), overlay->imageScale(),
+                                                  ratio(), m_recordAction, m_leaveAction);
     connect(m_recorder.get(), &ScreenRecorder::finished, this, &CaptureSession::finish);
     connect(m_recorder.get(), &ScreenRecorder::recordingChanged, this, &CaptureSession::recordingChanged);
     m_recorder->show();
@@ -502,7 +539,7 @@ void CaptureSession::copySelection()
         takeLongImage();
     const CaptureOverlay *overlay = selectedOverlay();
     const QImage image = overlay->selectedImage();
-    copyScreenshot(image, overlay->selection().translated(overlay->geometry().topLeft()));
+    copyScreenshot(image, overlay->exactSelection().toRect().translated(overlay->geometry().topLeft()));
     output::saveCopiedImage(image);
     m_history.add(keepMoment());
     m_archive.add(image);
@@ -540,7 +577,7 @@ void CaptureSession::pinSelection()
     const QRect screen = overlay->geometry();
     const QImage image = overlay->selectedImage();
     // 关闭后自己销毁，截图结束后仍然留在屏幕上。
-    auto *pin = new PinnedImage(image, screen.topLeft() + overlay->selection().topLeft(), screen);
+    auto *pin = new PinnedImage(image, screen.topLeft() + overlay->exactSelection().topLeft().toPoint(), screen);
     pin->showPinned();
     m_history.add(keepMoment());
     m_archive.add(image);

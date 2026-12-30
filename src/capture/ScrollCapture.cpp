@@ -4,11 +4,13 @@
 #include "capture/FloatingWindow.h"
 #include "capture/MouseKeys.h"
 #include "capture/PanelLayout.h"
+#include "capture/RegionSelector.h"
 #include "capture/ScrollPreview.h"
 #include "platform/Windowing.h"
 
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPainterPath>
 #include <QTransform>
 #include <QWidget>
 
@@ -25,6 +27,12 @@ constexpr int kMinLength = 40;
 // 把手沿选区边和垂直于边的长度。
 constexpr QSize kHandleSize(56, 14);
 
+// 每帧都要用，一样大时不复制。
+QImage croppedTo(const QImage &image, const QRect &area)
+{
+    return area == image.rect() ? image : image.copy(area);
+}
+
 } // namespace
 
 // 选区外的遮罩和选区的边框。选区里面是空的，鼠标的点击和滚动都交给下面的程序。
@@ -36,7 +44,7 @@ public:
         setGeometry(screen);
     }
 
-    void setSelection(const QRect &selection)
+    void setSelection(const QRectF &selection)
     {
         m_selection = selection;
         update();
@@ -46,14 +54,17 @@ protected:
     void paintEvent(QPaintEvent *) override
     {
         QPainter painter(this);
-        painter.setClipRegion(QRegion(rect()) - m_selection);
+        QPainterPath outside;
+        outside.addRect(rect());
+        outside.addRect(m_selection);
+        painter.setClipPath(outside);
         painter.fillRect(rect(), kDim);
         painter.setPen(QPen(kAccent, 1));
-        painter.drawRect(QRectF(m_selection).adjusted(-0.5, -0.5, 0.5, 0.5));
+        painter.drawRect(m_selection.adjusted(-0.5, -0.5, 0.5, 0.5));
     }
 
 private:
-    QRect m_selection;
+    QRectF m_selection;
 };
 
 // 选区一端的把手，拖动它微调长图的这一端。
@@ -117,7 +128,7 @@ private:
     QPoint m_pressPos;
 };
 
-ScrollCapture::ScrollCapture(const QRect &screen, const QRect &selection, qreal scale, Qt::Orientation direction,
+ScrollCapture::ScrollCapture(const QRect &screen, const QRectF &selection, qreal scale, Qt::Orientation direction,
                              const QList<QList<QAction *>> &toolbarItems, const QList<QAction *> &shortcuts)
     : m_screen(screen)
     , m_selection(selection)
@@ -216,18 +227,25 @@ std::optional<LongImage> ScrollCapture::result() const
     };
 }
 
+std::pair<int, int> ScrollCapture::selectedRows() const
+{
+    const QRect pixels = toPixels(m_selection, m_scale);
+    return isVertical() ? std::pair(pixels.y(), pixels.y() + pixels.height())
+                        : std::pair(pixels.x(), pixels.x() + pixels.width());
+}
+
 std::shared_ptr<ScrollStitcher> ScrollCapture::createStitcher() const
 {
-    const int first = along(m_selection.topLeft());
-    const int length = isVertical() ? m_selection.height() : m_selection.width();
-    return std::make_shared<ScrollStitcher>(toPixels(first), toPixels(first + length));
+    const auto [first, last] = selectedRows();
+    return std::make_shared<ScrollStitcher>(first, last);
 }
 
 void ScrollCapture::startStream()
 {
     // 沿滚动方向截取整块屏幕，拖动两端时才有旁边的内容可以补。
-    const QRect area = isVertical() ? QRect(m_selection.x(), 0, m_selection.width(), m_screen.height())
-                                    : QRect(0, m_selection.y(), m_screen.width(), m_selection.height());
+    const QRect selected = m_selection.toAlignedRect();
+    const QRect area = isVertical() ? QRect(selected.x(), 0, selected.width(), m_screen.height())
+                                    : QRect(0, selected.y(), m_screen.width(), selected.height());
     m_stream = platform::startScreenStream(
         area.translated(m_screen.topLeft()), [this](const QImage &frame) { addFrame(frame); },
         [this](const QString &reason) {
@@ -239,7 +257,13 @@ void ScrollCapture::startStream()
 
 void ScrollCapture::addFrame(const QImage &frame)
 {
-    const bool joined = m_stitcher->add(isVertical() ? frame : frame.transformed(QTransform().rotate(90)));
+    // 截到的是整数个逻辑像素，选区的边在一个逻辑像素的中间时，去掉外面多出来的。
+    const QRect part =
+        toPixels(m_selection, m_scale).translated(-toPixels(m_selection.toAlignedRect(), m_scale).topLeft());
+    const QImage selected = isVertical()
+        ? croppedTo(frame, QRect(part.x(), 0, part.width(), frame.height()))
+        : croppedTo(frame, QRect(0, part.y(), frame.width(), part.height())).transformed(QTransform().rotate(90));
+    const bool joined = m_stitcher->add(selected);
     m_preview->setMessage(joined ? QString() : tr("longCapture.tooFast"));
     updatePanels();
     if (!m_previewWindow->isVisible())
@@ -248,19 +272,21 @@ void ScrollCapture::addFrame(const QImage &frame)
 
 void ScrollCapture::dragEdge(bool isStart, const QPoint &offset)
 {
-    int first = along(m_pressSelection.topLeft());
-    int last = first + (isVertical() ? m_pressSelection.height() : m_pressSelection.width());
-    const int minLength = std::min(kMinLength, last - first);
+    qreal first = along(m_pressSelection.topLeft());
+    qreal last = along(m_pressSelection.bottomRight());
+    const qreal minLength = std::min<qreal>(kMinLength, last - first);
     if (isStart) {
-        first = std::clamp(first + along(offset), 0, last - minLength);
-        m_stitcher->setTop(toPixels(first));
+        first = std::clamp(first + along(offset), 0.0, last - minLength);
     } else {
-        const int limit = isVertical() ? m_screen.height() : m_screen.width();
+        const qreal limit = isVertical() ? m_screen.height() : m_screen.width();
         last = std::clamp(last + along(offset), first + minLength, limit);
-        m_stitcher->setBottom(toPixels(last));
     }
-    m_selection = isVertical() ? QRect(m_selection.x(), first, m_selection.width(), last - first)
-                               : QRect(first, m_selection.y(), last - first, m_selection.height());
+    m_selection = isVertical() ? QRectF(m_selection.x(), first, m_selection.width(), last - first)
+                               : QRectF(first, m_selection.y(), last - first, m_selection.height());
+    if (isStart)
+        m_stitcher->setTop(selectedRows().first);
+    else
+        m_stitcher->setBottom(selectedRows().second);
     m_frame->setSelection(m_selection);
     placeHandles();
     updatePanels();
@@ -268,29 +294,31 @@ void ScrollCapture::dragEdge(bool isStart, const QPoint &offset)
 
 void ScrollCapture::updatePanels()
 {
-    const QRect toolbar(panelPosition(m_toolbar->size(), m_selection, m_screen.size()), m_toolbar->size());
+    const QRect selection = m_selection.toAlignedRect();
+    const QRect toolbar(panelPosition(m_toolbar->size(), selection, m_screen.size()), m_toolbar->size());
     m_toolbarWindow->setGeometry(toolbar.translated(m_screen.topLeft()));
-    const QRect area = previewArea(ScrollPreview::minimumSpace(), m_selection, toolbar, m_direction, m_screen.size());
+    const QRect area = previewArea(ScrollPreview::minimumSpace(), selection, toolbar, m_direction, m_screen.size());
     if (!m_stitcher->isEmpty()) {
-        const int length = toPixels(isVertical() ? m_selection.height() : m_selection.width());
-        m_preview->showImage(*m_stitcher, m_direction, m_stitcher->viewStart(), length, area.size());
+        const auto [first, last] = selectedRows();
+        m_preview->showImage(*m_stitcher, m_direction, m_stitcher->viewStart(), last - first, area.size());
     }
-    const QPoint preview = nearestPosition(m_preview->size(), m_selection.topLeft(), area);
+    const QPoint preview = nearestPosition(m_preview->size(), selection.topLeft(), area);
     m_previewWindow->setGeometry(QRect(m_screen.topLeft() + preview, m_preview->size()));
 }
 
 void ScrollCapture::placeHandles()
 {
+    const QRect selection = m_selection.toAlignedRect();
     for (EdgeHandle *handle : {m_startHandle.get(), m_endHandle.get()}) {
         handle->setDirection(m_direction);
         // 把手的中心在选区的边上，选区贴着屏幕边缘时整个留在屏幕里。
         QRect place(QPoint(), handle->size());
-        place.moveCenter(m_selection.center());
+        place.moveCenter(selection.center());
         const bool isStart = handle == m_startHandle.get();
         if (isVertical())
-            place.moveTop((isStart ? m_selection.y() : m_selection.y() + m_selection.height()) - place.height() / 2);
+            place.moveTop((isStart ? selection.y() : selection.y() + selection.height()) - place.height() / 2);
         else
-            place.moveLeft((isStart ? m_selection.x() : m_selection.x() + m_selection.width()) - place.width() / 2);
+            place.moveLeft((isStart ? selection.x() : selection.x() + selection.width()) - place.width() / 2);
         place.moveTopLeft({std::clamp(place.x(), 0, m_screen.width() - place.width()),
                            std::clamp(place.y(), 0, m_screen.height() - place.height())});
         handle->move(m_screen.topLeft() + place.topLeft());

@@ -119,15 +119,18 @@ void SelectionTest::toolbarStaysVisible_data()
 {
     QTest::addColumn<QRect>("selection");
     QTest::addColumn<bool>("inside");
-    QTest::newRow("下方放得下") << QRect(100, 80, 500, 300) << false;
-    QTest::newRow("只有上方放得下") << QRect(100, 200, 500, 395) << false;
-    QTest::newRow("上下都放不下") << QRect(1, 0, 799, 600) << true;
+    QTest::addColumn<bool>("sizeInside");
+    QTest::newRow("下方放得下") << QRect(100, 80, 500, 300) << false << false;
+    // 选区的上方放了工具栏。
+    QTest::newRow("只有上方放得下") << QRect(100, 200, 500, 395) << false << true;
+    QTest::newRow("上下都放不下") << QRect(1, 0, 799, 600) << true << true;
 }
 
 void SelectionTest::toolbarStaysVisible()
 {
     QFETCH(QRect, selection);
     QFETCH(bool, inside);
+    QFETCH(bool, sizeInside);
     open({plainFrame()});
     drag(m_overlay, selection.topLeft(), selection.topLeft() + QPoint(selection.width(), selection.height()));
     QVERIFY(openTool(toolSpecs().first()));
@@ -136,13 +139,13 @@ void SelectionTest::toolbarStaysVisible()
         QVERIFY(m_overlay->rect().contains(panel->geometry()));
         QCOMPARE(panel->geometry().intersects(selection), inside);
     }
-    // 选区贴着屏幕上边时，尺寸标签显示在选区里面。
+    // 选区上方放不下尺寸时，显示在选区里面。
     const QImage screen = m_overlay->grab().toImage();
     const QRect labelInside(selection.topLeft() + QPoint(8, 8), QSize(20, 8));
     const QImage plain(labelInside.size(), screen.format());
     QImage expected = plain;
     expected.fill(screen.pixelColor(selection.x() + 200, selection.y() + 100));
-    QCOMPARE(!changedPixels(expected, screen.copy(labelInside)).isEmpty(), inside);
+    QCOMPARE(!changedPixels(expected, screen.copy(labelInside)).isEmpty(), sizeInside);
 }
 
 void SelectionTest::rightClickGoesBack()
