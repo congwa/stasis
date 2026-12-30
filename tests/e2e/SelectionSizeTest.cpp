@@ -28,6 +28,8 @@ private slots:
     void smallSelectionIsNotCovered();
     void sizeIsOnlyEditableWhenSettled();
     void mouseOnSizeLeavesSelectionAlone();
+    void textIsOnOneLine_data() { typedSizeIsExact_data(); }
+    void textIsOnOneLine();
     void everythingChangedIsRepainted();
 };
 
@@ -441,6 +443,65 @@ void SelectionSizeTest::mouseOnSizeLeavesSelectionAlone()
         QCOMPARE(m_overlay->selection(), kSelection);
     }
     QTest::keyClick(widthField(), Qt::Key_Escape);
+}
+
+// 宽、高、乘号、比例和提示是分开的控件，看起来像一行字。
+void SelectionSizeTest::textIsOnOneLine()
+{
+    QFETCH(qreal, scale);
+    openAt(frameAt(scale), kSelection);
+    // 用 paint 画在尺寸栏那么大的画面上，返回有字的第一行和最后一行，单位是像素。
+    const auto rowsOf = [&](const std::function<void(QImage *)> &paint) {
+        QImage image((QSizeF(sizeBar()->size()) * scale).toSize(), QImage::Format_ARGB32_Premultiplied);
+        image.setDevicePixelRatio(scale);
+        image.fill(Qt::black);
+        paint(&image);
+        std::pair rows(image.height(), -1);
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                if (qGray(image.pixel(x, y)) > 110)
+                    rows = {std::min(rows.first, y), y};
+            }
+        }
+        return rows;
+    };
+    // 和直接写在同一条线上的字相比，每个控件的字偏了多少。正在输入的有光标，不算。
+    const auto offsets = [&] {
+        QMap<QString, std::pair<int, int>> found;
+        for (QWidget *part : sizeBar()->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
+            if (!part->isVisible() || part->hasFocus())
+                continue;
+            const QString text = part->property("text").toString();
+            const auto shown = rowsOf([&](QImage *image) { part->render(image, part->pos(), {}, {}); });
+            const auto expected = rowsOf([&](QImage *image) {
+                QPainter painter(image);
+                painter.setFont(part->font());
+                painter.setPen(Qt::white);
+                painter.drawText(QPoint(1, sizeBar()->height() - 7), text);
+            });
+            found.insert(text, {shown.first - expected.first, shown.second - expected.second});
+        }
+        return found;
+    };
+    const auto verifyOneLine = [&](const QStringList &texts) {
+        const auto found = offsets();
+        QCOMPARE(found.keys(), texts);
+        for (const auto &[text, offset] : found.asKeyValueRange()) {
+            const QString message = QString("“%1”偏了 %2 和 %3 像素，“%4”偏了 %5 和 %6 像素")
+                                        .arg(text)
+                                        .arg(offset.first)
+                                        .arg(offset.second)
+                                        .arg(texts.first())
+                                        .arg(found.first().first)
+                                        .arg(found.first().second);
+            QVERIFY2(offset == found.first(), qPrintable(message));
+        }
+    };
+
+    typeSize({401, 203});
+    verifyOneLine({"203", "401", "×", "自由"});
+    type(widthField(), "9999");
+    verifyOneLine({"203", "×", hint(), "自由"});
 }
 
 void SelectionSizeTest::everythingChangedIsRepainted()

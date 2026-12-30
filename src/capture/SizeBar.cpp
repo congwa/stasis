@@ -257,6 +257,12 @@ SizeBar::SizeBar(const QActionGroup *ratios, QWidget *parent)
     layout->addWidget(ratio);
     m_hint->setContentsMargins(4, 0, 2, 0);
     layout->addWidget(m_hint);
+
+    // 输入框、标签和按钮把文字放在正中时，取整的方法不同。高度比文字多 2 时结果一样，看起来是一行字。
+    m_width->ensurePolished();
+    const int height = qRound(QFontMetricsF(m_width->font()).height()) + 2;
+    for (QWidget *part : findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly))
+        part->setFixedHeight(height);
 }
 
 void SizeBar::setSizes(const QSize &size, const QSize &maximum)
