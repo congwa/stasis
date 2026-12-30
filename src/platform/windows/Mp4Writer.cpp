@@ -69,25 +69,23 @@ winrt::com_ptr<IMFMediaType> createVideoType(const GUID &subtype, const QSize &s
     return type;
 }
 
-// 让显卡把画面从 RGB 转换成编码用的格式，录整块 5K 屏幕时处理器占用少一半。
-// 没有这个功能的显卡（比如虚拟机里的）由处理器转换。
-void convertWithGraphicsCard(const winrt::com_ptr<IMFAttributes> &attributes)
+} // namespace
+
+winrt::com_ptr<IMFDXGIDeviceManager> createGraphicsManager()
 {
     winrt::com_ptr<ID3D11Device> device;
     if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr,
                                  D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT, nullptr, 0,
                                  D3D11_SDK_VERSION, device.put(), nullptr, nullptr)))
-        return;
-    // 编码时有几个线程同时用它。
+        return nullptr;
+    // 编解码时有几个线程同时用它。
     device.as<ID3D11Multithread>()->SetMultithreadProtected(TRUE);
     UINT token = 0;
     winrt::com_ptr<IMFDXGIDeviceManager> manager;
     winrt::check_hresult(MFCreateDXGIDeviceManager(&token, manager.put()));
     winrt::check_hresult(manager->ResetDevice(device.get(), token));
-    winrt::check_hresult(attributes->SetUnknown(MF_SINK_WRITER_D3D_MANAGER, manager.get()));
+    return manager;
 }
-
-} // namespace
 
 Mp4Writer::Mp4Writer(const QString &path, const QSize &size, int framesPerSecond, bool hasSound)
     : m_size(size)
@@ -98,7 +96,9 @@ Mp4Writer::Mp4Writer(const QString &path, const QSize &size, int framesPerSecond
         {{MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, std::min(size.width(), size.height()) >= kMinHardwareSide}});
     // 索引写在文件末尾，有的网站要下载完才能播放。系统把它移到开头的选项会写坏文件。
     winrt::check_hresult(attributes->SetGUID(MF_TRANSCODE_CONTAINERTYPE, MFTranscodeContainerType_MPEG4));
-    convertWithGraphicsCard(attributes);
+    // 由显卡把画面从 RGB 转换成编码用的格式，录整块 5K 屏幕时处理器占用少一半。
+    if (const auto manager = createGraphicsManager())
+        winrt::check_hresult(attributes->SetUnknown(MF_SINK_WRITER_D3D_MANAGER, manager.get()));
     winrt::check_hresult(MFCreateSinkWriterFromURL(reinterpret_cast<const wchar_t *>(path.utf16()), nullptr,
                                                    attributes.get(), m_writer.put()));
     addVideo(framesPerSecond);

@@ -5,6 +5,7 @@
 #include <QTimer>
 #include <QWidget>
 
+#include <atomic>
 #include <memory>
 
 class QLabel;
@@ -69,6 +70,8 @@ private:
     QTimer m_followTimer;
     std::unique_ptr<platform::VideoPlayer> m_player;
     std::unique_ptr<platform::VideoExport> m_export;
+    // 后台线程看到它变成 true 就不再读缩略图和声音，否则退出时要等它们读完。
+    const std::shared_ptr<std::atomic<bool>> m_isClosed = std::make_shared<std::atomic<bool>>(false);
 };
 
 } // namespace stasis::trim

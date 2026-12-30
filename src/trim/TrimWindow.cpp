@@ -139,7 +139,10 @@ TrimWindow::TrimWindow(const QString &path)
     openPlayer();
 }
 
-TrimWindow::~TrimWindow() = default;
+TrimWindow::~TrimWindow()
+{
+    *m_isClosed = true;
+}
 
 QWidget *TrimWindow::createControls()
 {
@@ -214,9 +217,9 @@ void TrimWindow::showOpened(qint64 duration)
     m_original->setText(tr("trim.original").arg(roundedText(duration)));
     m_timeline->setEnabled(true);
     m_bottom->setEnabled(true);
-    QtConcurrent::run([path = m_path, duration, size = m_timeline->thumbnailSize()] {
-        return Overview{platform::videoThumbnails(path, duration, Timeline::kThumbnailCount, size),
-                        platform::soundLevels(path, Timeline::kLevelCount)};
+    QtConcurrent::run([path = m_path, duration, size = m_timeline->thumbnailSize(), isClosed = m_isClosed] {
+        return Overview{platform::videoThumbnails(path, duration, Timeline::kThumbnailCount, size, *isClosed),
+                        platform::soundLevels(path, Timeline::kLevelCount, *isClosed)};
     }).then(this, [this](const Overview &overview) {
         m_timeline->setThumbnails(overview.thumbnails);
         m_timeline->setSoundLevels(overview.levels);

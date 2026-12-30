@@ -408,7 +408,8 @@ std::unique_ptr<VideoPlayer> openVideo(const QString &path, QWidget *view, std::
                                                                        onOpened:std::move(onOpened)]);
 }
 
-QList<QImage> videoThumbnails(const QString &path, qint64 duration, int count, const QSize &size)
+QList<QImage> videoThumbnails(const QString &path, qint64 duration, int count, const QSize &size,
+                              const std::atomic<bool> &isCanceled)
 {
     AVURLAsset *asset = openAsset(path);
     AVAssetTrack *track = trackOf(asset, AVMediaTypeVideo);
@@ -427,11 +428,15 @@ QList<QImage> videoThumbnails(const QString &path, qint64 duration, int count, c
     waitFor([&](dispatch_block_t done) {
         QList<QImage> *result = &images;
         int *remaining = &left;
+        const std::atomic<bool> *canceled = &isCanceled;
         [generator generateCGImagesAsynchronouslyForTimes:times
                                         completionHandler:^(CMTime time, CGImageRef image, CMTime,
                                                             AVAssetImageGeneratorResult, NSError *) {
                                             if (image)
                                                 (*result)[toMilliseconds(time) * count / duration] = toImage(image);
+                                            // 没有取的几张也会各调用一次。
+                                            if (*canceled)
+                                                [generator cancelAllCGImageGeneration];
                                             if (--*remaining == 0)
                                                 done();
                                         }];
@@ -439,7 +444,7 @@ QList<QImage> videoThumbnails(const QString &path, qint64 duration, int count, c
     return images;
 }
 
-QList<float> soundLevels(const QString &path, int count)
+QList<float> soundLevels(const QString &path, int count, const std::atomic<bool> &isCanceled)
 {
     AVURLAsset *asset = openAsset(path);
     AVAssetTrack *track = trackOf(asset, AVMediaTypeAudio);
@@ -459,7 +464,7 @@ QList<float> soundLevels(const QString &path, int count)
     [reader startReading];
     QList<float> levels(count);
     const double duration = CMTimeGetSeconds(asset.duration);
-    while (CMSampleBufferRef sample = [output copyNextSampleBuffer]) {
+    while (CMSampleBufferRef sample = isCanceled ? nullptr : [output copyNextSampleBuffer]) {
         const double time = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sample));
         CMBlockBufferRef data = CMSampleBufferGetDataBuffer(sample);
         QList<qint16> samples(qsizetype(CMBlockBufferGetDataLength(data) / sizeof(qint16)));

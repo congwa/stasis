@@ -161,14 +161,21 @@ bool Application::eventFilter(QObject *object, QEvent *event)
 void Application::restart()
 {
     if (!exitAfterRecording(kRestartExitCode))
-        QApplication::exit(kRestartExitCode);
+        closeAndExit(kRestartExitCode);
+}
+
+void Application::closeAndExit(int exitCode)
+{
+    // quit() 会关闭窗口，exit() 不会。剪辑窗口关闭以后，正在进行的保存才会停下来。
+    QApplication::closeAllWindows();
+    QApplication::exit(exitCode);
 }
 
 bool Application::exitAfterRecording(int exitCode)
 {
     if (!m_session || !m_session->keepRecording())
         return false;
-    connect(m_session, &CaptureSession::finished, qApp, [exitCode] { QApplication::exit(exitCode); });
+    connect(m_session, &CaptureSession::finished, qApp, [exitCode] { closeAndExit(exitCode); });
     return true;
 }
 

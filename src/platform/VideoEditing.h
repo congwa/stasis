@@ -5,6 +5,7 @@
 #include <QSize>
 #include <QString>
 
+#include <atomic>
 #include <functional>
 #include <memory>
 
@@ -39,11 +40,13 @@ std::unique_ptr<VideoPlayer> openVideo(const QString &path, QWidget *view,
                                        std::function<void(qint64 duration)> onOpened);
 
 // 把长度是 duration 的视频平均分成 count 段，每段取一张大约在正中的画面，能盖住 size。没有取到的是空图片。
-// 要等一会儿，在后台线程调用。
-QList<QImage> videoThumbnails(const QString &path, qint64 duration, int count, const QSize &size);
+// 要等一会儿，在后台线程调用。isCanceled 变成 true 以后很快返回，剩下的不再读。
+QList<QImage> videoThumbnails(const QString &path, qint64 duration, int count, const QSize &size,
+                              const std::atomic<bool> &isCanceled);
 
-// 把声音平均分成 count 段，每段最响的地方从 0 到 1。没有声音时为空。要等一会儿，在后台线程调用。
-QList<float> soundLevels(const QString &path, int count);
+// 把声音平均分成 count 段，每段最响的地方从 0 到 1。没有声音时为空。要等一会儿，在后台线程调用，
+// isCanceled 和上面一样。
+QList<float> soundLevels(const QString &path, int count, const std::atomic<bool> &isCanceled);
 
 // 正在进行的导出。没有做完就销毁时取消，之后不再调用回调，写了一半的文件也会删掉。
 class VideoExport {

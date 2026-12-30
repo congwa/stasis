@@ -40,6 +40,9 @@ private slots:
     void originalIsKeptWithoutTrash();
     void folderCanStayClosed();
     void savingCanBeCanceled();
+    void closingStopsReading();
+    void leavingStopsSaving_data();
+    void leavingStopsSaving();
     void failedSavingKeepsEverything();
     void unreadableRecordingIsReported();
     void recordingIsOpenedOnce();
@@ -67,6 +70,8 @@ private:
         return timeline()->grab().toImage().pixelColor(pos * timeline()->devicePixelRatio());
     }
     static QByteArray contents(const QString &path);
+    // 菜单栏图标的菜单，要先创建 Application。
+    static QMenu *applicationMenu();
 
     static constexpr qint64 kDuration = 42000;
     // 刻度和缩略图正中的高度。
@@ -126,6 +131,16 @@ QByteArray TrimTest::contents(const QString &path)
 {
     QFile file(path);
     return file.open(QFile::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+QMenu *TrimTest::applicationMenu()
+{
+    QMenu *menu = nullptr;
+    for (QWidget *widget : QApplication::topLevelWidgets()) {
+        if (auto *found = qobject_cast<QMenu *>(widget); found && !found->parentWidget())
+            menu = found;
+    }
+    return menu;
 }
 
 // 拖动的位置换算成时间时，差不到一个像素。
@@ -422,21 +437,6 @@ void TrimTest::originalIsKeptWithoutTrash()
     QCOMPARE(output::lastRecording(), saved[1]);
 }
 
-void TrimTest::savingCanBeCanceled()
-{
-    const QString path = openTrim();
-    dragTime(at(16000), at(23000));
-    kept();
-    QTest::mouseClick(button("取消"), Qt::LeftButton);
-    QVERIFY(!FakeVideoExport::current);
-    QCOMPARE(contents(path), "mp4");
-    // 剪好的还在，可以接着剪。
-    QCOMPARE(text("kept"), "剪完 00:35");
-    QVERIFY(timeline()->isEnabled() && button("保存")->isVisible());
-    // 不保存就关掉，原来的不变，也不问。
-    kept();
-    press(QKeySequence::Close);
-    QVERIFY(windows().isEmpty());
 // 在设置里关掉以后，录完和剪完都不打开文件夹，仍然可以剪。
 void TrimTest::folderCanStayClosed()
 {
@@ -462,9 +462,67 @@ void TrimTest::folderCanStayClosed()
     QVERIFY(!record().isEmpty());
 }
 
+void TrimTest::savingCanBeCanceled()
+{
+    const QString path = openTrim();
+    dragTime(at(16000), at(23000));
+    kept();
+    QTest::mouseClick(button("取消"), Qt::LeftButton);
+    QVERIFY(!FakeVideoExport::current);
+    QCOMPARE(contents(path), "mp4");
+    // 剪好的还在，可以接着剪。
+    QCOMPARE(text("kept"), "剪完 00:35");
+    QVERIFY(timeline()->isEnabled() && button("保存")->isVisible());
+    // 不保存就关掉，原来的不变，也不问。
+    kept();
+    press(QKeySequence::Close);
+    QVERIFY(windows().isEmpty());
     QTRY_VERIFY(!FakeVideoExport::current);
     QCOMPARE(contents(path), "mp4");
     QCOMPARE(shownInFolder.size(), 1);
+}
+
+// 缩略图读到一半就关掉窗口，退出时不用等它读完。
+void TrimTest::closingStopsReading()
+{
+    FakeVideo::thumbnailsAreSlow = true;
+    record();
+    clickButton(savedNotice(), "剪辑");
+    FakeVideo::open(kDuration);
+    window()->close();
+    // 关闭的窗口之后才销毁。
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QVERIFY(QThreadPool::globalInstance()->waitForDone(1000));
+}
+
+void TrimTest::leavingStopsSaving_data()
+{
+    QTest::addColumn<QString>("item");
+    QTest::addColumn<int>("exitCode");
+    QTest::newRow("退出") << "退出 Stasis" << 0;
+    QTest::newRow("重启") << "重启 Stasis" << Application::kRestartExitCode;
+}
+
+// 正在保存时退出或重启，马上停下来，原来的文件不变。
+void TrimTest::leavingStopsSaving()
+{
+    QFETCH(QString, item);
+    QFETCH(int, exitCode);
+    const QString path = openTrim();
+    m_session.reset();
+    m_globalShortcuts.unregisterAll();
+    const Application application;
+    dragTime(at(16000), at(23000));
+    kept();
+    QVERIFY(FakeVideoExport::current);
+    const auto actions = applicationMenu()->actions();
+    const auto action = std::ranges::find(actions, item, &QAction::text);
+    QVERIFY(action != actions.end());
+    QTimer::singleShot(0, *action, &QAction::trigger);
+    QCOMPARE(QApplication::exec(), exitCode);
+    QVERIFY(windows().isEmpty());
+    QVERIFY(!FakeVideoExport::current);
+    QCOMPARE(contents(path), "mp4");
 }
 
 void TrimTest::failedSavingKeepsEverything()
@@ -572,11 +630,7 @@ void TrimTest::lastRecordingIsInMenu()
     m_session.reset();
     m_globalShortcuts.unregisterAll();
     const Application application;
-    QMenu *menu = nullptr;
-    for (QWidget *widget : QApplication::topLevelWidgets()) {
-        if (auto *found = qobject_cast<QMenu *>(widget); found && !found->parentWidget())
-            menu = found;
-    }
+    QMenu *menu = applicationMenu();
     QVERIFY(menu);
     const auto trimItem = [menu]() -> QAction * {
         // 真实的菜单由系统显示，不用设置层级。

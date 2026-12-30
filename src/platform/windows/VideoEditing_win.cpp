@@ -1,5 +1,6 @@
 #include "platform/VideoEditing.h"
 
+#include "platform/ScreenRecording.h"
 #include "platform/SoundMixer.h"
 #include "platform/Translation.h"
 #include "platform/windows/Mp4Writer.h"
@@ -36,6 +37,7 @@ namespace {
 // 系统的时间单位是 100 纳秒。
 constexpr qint64 kMillisecond = 10'000;
 constexpr qint64 kSecond = 1000 * kMillisecond;
+constexpr qint64 kKeyFrameInterval = kKeyFrameSeconds * kSecond;
 constexpr DWORD kVideo = DWORD(MF_SOURCE_READER_FIRST_VIDEO_STREAM);
 constexpr DWORD kAudio = DWORD(MF_SOURCE_READER_FIRST_AUDIO_STREAM);
 constexpr UINT32 kChannels = 2;
@@ -48,13 +50,18 @@ const wchar_t *toWide(const QString &text)
 // 从 MP4 里读出画面和声音。出错时抛出 winrt::hresult_error。
 class VideoReader {
 public:
-    explicit VideoReader(const QString &path)
+    // graphics 不为空时由显卡解码和转换，适合跳着看画面。保存时每一帧都要取回内存，用它不会更快。
+    explicit VideoReader(const QString &path, const winrt::com_ptr<IMFDXGIDeviceManager> &graphics = nullptr)
     {
         winrt::check_hresult(MFStartup(MF_VERSION));
         winrt::com_ptr<IMFAttributes> attributes;
-        winrt::check_hresult(MFCreateAttributes(attributes.put(), 1));
+        winrt::check_hresult(MFCreateAttributes(attributes.put(), 3));
         // 让系统把画面转换成 RGB。
         winrt::check_hresult(attributes->SetUINT32(MF_SOURCE_READER_ENABLE_ADVANCED_VIDEO_PROCESSING, TRUE));
+        if (graphics) {
+            winrt::check_hresult(attributes->SetUnknown(MF_SOURCE_READER_D3D_MANAGER, graphics.get()));
+            winrt::check_hresult(attributes->SetUINT32(MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, TRUE));
+        }
         winrt::check_hresult(
             MFCreateSourceReaderFromURL(toWide(QDir::toNativeSeparators(path)), attributes.get(), m_reader.put()));
         winrt::check_hresult(m_reader->SetStreamSelection(DWORD(MF_SOURCE_READER_ALL_STREAMS), FALSE));
@@ -406,23 +413,28 @@ std::unique_ptr<VideoPlayer> openVideo(const QString &path, QWidget *view, std::
     return std::make_unique<SystemPlayer>(path, view, std::move(onOpened));
 }
 
-QList<QImage> videoThumbnails(const QString &path, qint64 duration, int count, const QSize &size)
+QList<QImage> videoThumbnails(const QString &path, qint64 duration, int count, const QSize &size,
+                              const std::atomic<bool> &isCanceled)
 {
     prepareWorkerCom();
     QList<QImage> images(count);
     try {
-        VideoReader reader(path);
+        VideoReader reader(path, createGraphicsManager());
         reader.readVideo();
         const QSize scaled = reader.size().scaled(size, Qt::KeepAspectRatioByExpanding);
         const qint64 part = duration * kMillisecond / count;
+        std::optional<VideoReader::Sample> frame;
         for (int i = 0; i < count; ++i) {
+            // 跳转以后要从前一个关键帧开始解码。上一张已经过了那里时接着往后读，不用从头再解码一遍。
             const qint64 middle = part * i + part / 2;
-            reader.seek(middle);
-            // 读到的可能是前面的关键帧，接着读到这一段里为止。
-            auto frame = reader.next(kVideo);
-            while (frame && frame->time < part * i)
+            if (!frame || frame->time < middle / kKeyFrameInterval * kKeyFrameInterval) {
+                reader.seek(middle);
                 frame = reader.next(kVideo);
-            if (!frame)
+            }
+            // 读到的可能还在这一段的前面，接着读到这一段里为止。
+            while (frame && frame->time < part * i && !isCanceled)
+                frame = reader.next(kVideo);
+            if (!frame || isCanceled)
                 break;
             QImage image(reader.size(), QImage::Format_RGB32);
             reader.copyFrame(*frame, image);
@@ -435,7 +447,7 @@ QList<QImage> videoThumbnails(const QString &path, qint64 duration, int count, c
     return images;
 }
 
-QList<float> soundLevels(const QString &path, int count)
+QList<float> soundLevels(const QString &path, int count, const std::atomic<bool> &isCanceled)
 {
     prepareWorkerCom();
     try {
@@ -444,7 +456,7 @@ QList<float> soundLevels(const QString &path, int count)
             return {};
         QList<float> levels(count);
         const double duration = double(reader.duration());
-        while (const auto sound = reader.next(kAudio)) {
+        while (const auto sound = isCanceled ? std::nullopt : reader.next(kAudio)) {
             const std::vector<float> samples = VideoReader::soundOf(*sound);
             for (size_t i = 0; i < samples.size(); ++i) {
                 const double time = double(sound->time) + double(i / kChannels) * kSecond / SoundMixer::kSampleRate;

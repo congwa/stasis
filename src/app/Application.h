@@ -45,6 +45,8 @@ private:
     void createMenu();
     // 正在录屏时，录好存下来以后再重新启动。
     void restart();
+    // 关闭所有窗口，以 exitCode 结束程序。
+    static void closeAndExit(int exitCode);
     // 正在录屏时停下来保存，存好以后以 exitCode 结束程序。没有在录时什么也不做，返回 false。
     bool exitAfterRecording(int exitCode);
     // 不检查现在能不能截图。

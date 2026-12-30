@@ -10,8 +10,10 @@
 
 #include <QColorSpace>
 #include <QCursor>
+#include <QDeadlineTimer>
 #include <QHash>
 #include <QScreen>
+#include <QThread>
 
 #include <private/qhighdpiscaling_p.h>
 
@@ -257,8 +259,11 @@ std::unique_ptr<VideoPlayer> openVideo(const QString &path, QWidget *view, std::
 }
 
 // 从左到右由红变蓝，看得出是第几张。
-QList<QImage> videoThumbnails(const QString &, qint64, int count, const QSize &size)
+QList<QImage> videoThumbnails(const QString &, qint64, int count, const QSize &size,
+                              const std::atomic<bool> &isCanceled)
 {
+    for (const QDeadlineTimer limit(10000); FakeVideo::thumbnailsAreSlow && !isCanceled && !limit.hasExpired();)
+        QThread::msleep(1);
     QList<QImage> images;
     for (int i = 0; i < count; ++i) {
         // 比要的宽，和真实的一样要裁掉两边。
@@ -268,7 +273,7 @@ QList<QImage> videoThumbnails(const QString &, qint64, int count, const QSize &s
     return images;
 }
 
-QList<float> soundLevels(const QString &, int)
+QList<float> soundLevels(const QString &, int, const std::atomic<bool> &)
 {
     return FakeVideo::levels;
 }

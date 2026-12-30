@@ -13,6 +13,9 @@
 
 namespace stasis::platform {
 
+// 让系统用显卡转换和编解码画面，读和写 MP4 都用它。没有这个功能的显卡（比如虚拟机里的）返回空，由处理器来做。
+winrt::com_ptr<IMFDXGIDeviceManager> createGraphicsManager();
+
 // 把画面编码成 H.264、声音编码成 AAC，写进 MP4 文件。时间从第一帧算起，单位是 100 纳秒。
 // 出错时抛出 winrt::hresult_error。没有调用 finish() 就销毁时，留下的文件不完整。
 class Mp4Writer {

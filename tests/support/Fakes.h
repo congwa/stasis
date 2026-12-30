@@ -222,6 +222,14 @@ struct FakeVideo : platform::VideoPlayer {
     static inline FakeVideo *current = nullptr;
     // 之后打开的视频里的声音。
     static inline QList<float> levels;
+    // 缩略图很久都读不完，要等到取消。
+    static inline bool thumbnailsAreSlow = false;
+
+    static void reset()
+    {
+        levels.clear();
+        thumbnailsAreSlow = false;
+    }
 
     FakeVideo(const QString &path, QWidget *view, std::function<void(qint64)> onOpened)
         : path(path)

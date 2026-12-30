@@ -167,7 +167,7 @@ void Fixture::init()
     QDir(m_trashDir).removeRecursively();
     trashDirectory = m_trashDir;
     shownInFolder.clear();
-    FakeVideo::levels.clear();
+    FakeVideo::reset();
     QSettings().setValue("language", "zh-Hans");
     ui::applySavedLanguage();
     ui::applySavedColorScheme();
