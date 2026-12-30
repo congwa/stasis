@@ -12,6 +12,7 @@
 #include <QPainterPath>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QTextBrowser>
 #include <QTextDocument>
 #include <QVBoxLayout>
@@ -128,8 +129,9 @@ UpdatePage::UpdatePage(Updater *updater)
 
     connect(m_checkButton, &QPushButton::clicked, updater, &Updater::check);
     connect(m_updateButton, &QPushButton::clicked, updater, &Updater::update);
-    connect(m_downloadOption, &QCheckBox::clicked, updater, &Updater::setDownloadsAutomatically);
-    connect(m_installOption, &QCheckBox::clicked, updater, &Updater::setInstallsAutomatically);
+    // 旁白切换它们时没有 clicked()。
+    connect(m_downloadOption, &QCheckBox::toggled, updater, &Updater::setDownloadsAutomatically);
+    connect(m_installOption, &QCheckBox::toggled, updater, &Updater::setInstallsAutomatically);
     connect(updater, &Updater::changed, this, &UpdatePage::refresh);
     connect(updater, &Updater::progressed, m_progress, &QProgressBar::setValue);
     m_progress->setValue(updater->progress());
@@ -173,6 +175,9 @@ void UpdatePage::refresh()
     m_progress->setVisible(stage == Updater::Stage::Downloading);
     m_problem->setText(m_updater->problem());
     m_problem->setVisible(!m_problem->text().isEmpty());
+    // 只是显示现在的设置，不算用户切换。
+    const QSignalBlocker downloadBlocker(m_downloadOption);
+    const QSignalBlocker installBlocker(m_installOption);
     m_downloadOption->setChecked(m_updater->downloadsAutomatically());
     m_installOption->setChecked(m_updater->installsAutomatically());
     m_installOption->setEnabled(m_updater->downloadsAutomatically());

@@ -1,4 +1,5 @@
 #include "support/Fixture.h"
+#include "support/VoiceOver.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -6,6 +7,7 @@
 #include <QImageReader>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QRadioButton>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QSignalSpy>
@@ -42,6 +44,7 @@ private slots:
     void imageCanBeSavedInEachFormat();
     void savedJpgHasUsualSuffix();
     void defaultImageFormatCanBeChosen();
+    void voiceOverCanChooseImageFormat();
     void tooLongImageIsSavedInAnotherFormat_data();
     void tooLongImageIsSavedInAnotherFormat();
 };
@@ -516,6 +519,19 @@ void OutputTest::defaultImageFormatCanBeChosen()
     // 在对话框里换的格式只用这一次。
     saveAs("WebP");
     QVERIFY2(type.startsWith("WebP") && name.endsWith(".webp"), qPrintable(type + name));
+    openSettingsPage("截图");
+    QCOMPARE(chosenOption(), "WebP");
+}
+
+// 旁白选格式时不经过鼠标点击，也要生效。
+void OutputTest::voiceOverCanChooseImageFormat()
+{
+    openSettingsPage("截图");
+    const auto formats = m_settings->findChildren<QRadioButton *>();
+    const auto webp = std::ranges::find(formats, QString("WebP"), &QRadioButton::text);
+    QVERIFY(webp != formats.end());
+    toggleByVoiceOver(*webp);
+    QCOMPARE(chosenOption(), "WebP");
     openSettingsPage("截图");
     QCOMPARE(chosenOption(), "WebP");
 }

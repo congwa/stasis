@@ -1,4 +1,5 @@
 #include "support/Fixture.h"
+#include "support/VoiceOver.h"
 
 #include "collage/SettingsPanel.h"
 
@@ -28,6 +29,7 @@ private slots:
     void freeTallImageKeepsRatio();
     void fixedSizeStartsFromCurrent();
     void emptyCollageHasNoSizeToFix();
+    void voiceOverCanChangeOptions();
     void sizeIsAtLeastOnePixel();
     void marginsChangeTogetherOrAlone();
     void backgroundFillsEmptyParts();
@@ -393,6 +395,32 @@ void CollageSettingsTest::emptyCollageHasNoSizeToFix()
     collage::showCollage({kWide});
     QCOMPARE(copiedCollage().width(), 150);
     QVERIFY(canFix());
+}
+
+// 旁白切换选项时不经过鼠标点击，也要马上生效，每次是一步。
+void CollageSettingsTest::voiceOverCanChangeOptions()
+{
+    openCollage({solidPicture({300, 200}, kRed), solidPicture({300, 200}, kGreen)});
+    toggleByVoiceOver(collageButton("自动吸附"));
+    dragGap(kRed, 4);
+    QVERIFY(copiedCollage().height() > 400);
+
+    // 宽和高的数字框能不能改。
+    const auto fixed = [this] {
+        return QList<bool>{collageField("width")->isEnabled(), collageField("height")->isEnabled()};
+    };
+    toggleByVoiceOver(collageButton("固定宽度"));
+    QCOMPARE(fixed(), QList<bool>({true, false}));
+    toggleByVoiceOver(collageButton("固定高度"));
+    QCOMPARE(fixed(), QList<bool>({true, true}));
+    pressInCollage(QKeySequence::Undo);
+    QCOMPARE(fixed(), QList<bool>({true, false}));
+    pressInCollage(QKeySequence::Undo);
+    QCOMPARE(fixed(), QList<bool>({false, false}));
+    pressInCollage(QKeySequence::Redo);
+    QCOMPARE(fixed(), QList<bool>({true, false}));
+    toggleByVoiceOver(collageButton("固定宽度"));
+    QCOMPARE(fixed(), QList<bool>({false, false}));
 }
 
 void CollageSettingsTest::sizeIsAtLeastOnePixel()

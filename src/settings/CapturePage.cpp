@@ -69,7 +69,7 @@ CapturePage::CapturePage(CaptureHistory &history, ScreenshotArchive &archive)
     content->contentLayout()->addWidget(archiveCard);
     auto *archiveOption = new QCheckBox(tr("settings.archive.enabled"));
     archiveOption->setChecked(archive.isEnabled());
-    // 旁白切换它时没有 clicked()。
+    // 旁白切换勾选框和单选按钮时没有 clicked()，这一页都用 toggled()。
     connect(archiveOption, &QCheckBox::toggled, this, [&archive](bool on) { archive.setEnabled(on); });
     addOption(archiveCard, archiveOption);
     QSpinBox *days = addNumber(archiveCard, tr("settings.archive.days"), tr("settings.archive.days.value"),
@@ -122,11 +122,11 @@ CapturePage::CapturePage(CaptureHistory &history, ScreenshotArchive &archive)
         row->setEnabled(output::savesDirectly() || output::savesCopies());
     };
     refresh();
-    connect(directOption, &QCheckBox::clicked, this, [refresh](bool on) {
+    connect(directOption, &QCheckBox::toggled, this, [refresh](bool on) {
         output::setSavesDirectly(on);
         refresh();
     });
-    connect(copiesOption, &QCheckBox::clicked, this, [refresh](bool on) {
+    connect(copiesOption, &QCheckBox::toggled, this, [refresh](bool on) {
         output::setSavesCopies(on);
         refresh();
     });
@@ -146,8 +146,10 @@ CapturePage::CapturePage(CaptureHistory &history, ScreenshotArchive &archive)
         // 和“外观”里的一样，布局不把按钮四周的空白算在外面。
         button->setAttribute(Qt::WA_LayoutUsesWidgetRect);
         formats->addButton(button);
-        connect(button, &QRadioButton::clicked, this,
-                [suffix = format.suffix] { output::setDefaultImageFormat(suffix); });
+        connect(button, &QRadioButton::toggled, this, [suffix = format.suffix](bool on) {
+            if (on)
+                output::setDefaultImageFormat(suffix);
+        });
         QGridLayout *formatLayout = createRowLayout(formatRow);
         formatLayout->setColumnStretch(1, 1);
         formatLayout->addWidget(button, 0, 0);

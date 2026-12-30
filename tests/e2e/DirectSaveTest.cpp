@@ -1,4 +1,5 @@
 #include "support/Fixture.h"
+#include "support/VoiceOver.h"
 
 #include "output/ImageOutput.h"
 
@@ -26,6 +27,7 @@ class DirectSaveTest : public Fixture {
 
 private slots:
     void directSavingCanBeChosen();
+    void voiceOverCanChooseSaving();
     void imageIsSavedDirectly_data();
     void imageIsSavedDirectly();
     void copiedImageIsAlsoSaved_data();
@@ -145,6 +147,28 @@ void DirectSaveTest::directSavingCanBeChosen()
     clickButton(toolbar(), "保存");
     QCOMPARE(savedImages(), QStringList());
     QCOMPARE(QDir(directory.path()).entryList(QDir::Files).size(), 1);
+}
+
+// 旁白切换选项时不经过鼠标点击，也要马上生效。
+void DirectSaveTest::voiceOverCanChooseSaving()
+{
+    openSettingsPage("截图");
+    const QWidget *directory = m_settings->findChild<QLabel *>("imageDirectory")->parentWidget();
+    for (const QString &name : {kSaveDirectly, kSaveCopies}) {
+        toggleByVoiceOver(settingsOption(name));
+        QVERIFY2(directory->isEnabled(), qPrintable("没有生效：" + name));
+        toggleByVoiceOver(settingsOption(name));
+        QVERIFY2(!directory->isEnabled(), qPrintable("没有生效：" + name));
+    }
+    toggleByVoiceOver(settingsOption(kSaveDirectly));
+    openWithSelection();
+    clickButton(toolbar(), "保存");
+    QCOMPARE(savedImages().size(), 1);
+    openSettingsPage("截图");
+    toggleByVoiceOver(settingsOption(kSaveCopies));
+    openWithSelection();
+    clickButton(toolbar(), "复制");
+    QCOMPARE(savedImages().size(), 2);
 }
 
 void DirectSaveTest::imageIsSavedDirectly_data()

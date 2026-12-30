@@ -1,11 +1,11 @@
 #include "support/Fixture.h"
+#include "support/VoiceOver.h"
 
 #include "capture/HistoryStrip.h"
 #include "capture/ScreenshotArchive.h"
 #include "ui/Language.h"
 #include "ui/Panel.h"
 
-#include <QAccessible>
 #include <QApplication>
 #include <QClipboard>
 #include <QCursor>
@@ -428,9 +428,7 @@ void HistoryStripTest::historyCanBeTurnedOff()
 void HistoryStripTest::voiceOverCanTurnHistoryOff()
 {
     openSettingsPage("截图");
-    QAccessible::queryAccessibleInterface(settingsOption(kKeepOption))
-        ->actionInterface()
-        ->doAction(QAccessibleActionInterface::toggleAction());
+    toggleByVoiceOver(settingsOption(kKeepOption));
     QVERIFY(!settingsOption(kKeepOption)->isChecked());
     takeCapture(plainFrame());
     QCOMPARE(files(), QStringList());

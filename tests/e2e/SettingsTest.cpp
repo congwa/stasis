@@ -1,5 +1,6 @@
 #include "support/Fixture.h"
 #include "support/TextCheck.h"
+#include "support/VoiceOver.h"
 
 #include "ui/Appearance.h"
 #include "ui/ShortcutField.h"
@@ -39,6 +40,7 @@ private slots:
     void appearanceCanBeChosen();
     void openingAtLoginCanBeChosen();
     void openingAtLoginMayFail();
+    void voiceOverCanChooseOpeningAtLogin();
     void aboutShowsProject();
     void wordingSuitsTheSystem();
     void settingsAreReadable_data();
@@ -548,6 +550,30 @@ void SettingsTest::openingAtLoginMayFail()
     loginItemError = "签名无效";
     QVERIFY(clickAndAnswer("好").contains("签名无效"));
     QVERIFY(!button->isChecked());
+}
+
+// 旁白切换选项时不经过鼠标点击，也要马上生效。
+void SettingsTest::voiceOverCanChooseOpeningAtLogin()
+{
+    QCheckBox *button = openLoginOption();
+    toggleByVoiceOver(button);
+    QVERIFY(button->isChecked());
+    QCOMPARE(loginItemState, platform::LoginItem::On);
+    toggleByVoiceOver(button);
+    QVERIFY(!button->isChecked());
+    QCOMPARE(loginItemState, platform::LoginItem::Off);
+
+    // 没有成功时只提示一次，勾选框变回来。
+    loginItemDenied = true;
+    int prompts = 0;
+    answerDialogs({[&](QDialog *dialog) {
+        ++prompts;
+        clickPushButton(dialog, "取消");
+    }});
+    toggleByVoiceOver(button);
+    QCOMPARE(prompts, 1);
+    QVERIFY(!button->isChecked());
+    QCOMPARE(loginItemState, platform::LoginItem::Denied);
 }
 
 // “关于”里写着版本和项目的地址，点链接在浏览器里打开。

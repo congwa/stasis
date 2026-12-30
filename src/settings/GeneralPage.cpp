@@ -10,6 +10,7 @@
 #include <QGridLayout>
 #include <QGuiApplication>
 #include <QLabel>
+#include <QSignalBlocker>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -66,11 +67,16 @@ GeneralPage::GeneralPage()
     hint->setWordWrap(true);
     addOption(card, button)->addWidget(hint);
 
-    const auto refresh = [button] { button->setChecked(platform::loginItem() == platform::LoginItem::On); };
+    const auto refresh = [button] {
+        // 只是显示现在的状态，不算用户切换。
+        const QSignalBlocker blocker(button);
+        button->setChecked(platform::loginItem() == platform::LoginItem::On);
+    };
     refresh();
     // 用户可能刚在系统设置里改过。
     connect(qApp, &QGuiApplication::applicationStateChanged, button, refresh);
-    connect(button, &QCheckBox::clicked, this, [refresh](bool on) {
+    // 旁白切换它时没有 clicked()。
+    connect(button, &QCheckBox::toggled, this, [refresh](bool on) {
         const QString problem = platform::setLoginItem(on);
         refresh();
         if (platform::loginItem() == platform::LoginItem::Denied) {

@@ -1,5 +1,6 @@
 #include "support/Fixture.h"
 #include "support/Releases.h"
+#include "support/VoiceOver.h"
 
 #include <QLabel>
 #include <QProgressBar>
@@ -48,6 +49,7 @@ private slots:
     void automaticInstallUsesLatestVersion();
     void olderVersionIsDroppedWhenLatestIsNotReady();
     void automaticUpdatesCanBeTurnedOff();
+    void voiceOverCanTurnAutomaticUpdatesOff();
     void failedAutomaticUpdateIsExplained();
     void updateIsInstalledAutomaticallyOnce();
     void updateCanBeInstalled();
@@ -70,6 +72,8 @@ private:
     // 按钮下面说明更新会有什么影响的文字。
     QString updateEffect() const { return updateText("effect"); }
     QString updateProblem() const { return updateText("problem"); }
+    // 自动下载有没有勾选，自动安装有没有勾选、能不能改。
+    QList<bool> options() const;
     // 设置窗口里有没有显示着 text 这一行文字。
     bool showsText(const QString &text) const;
     // “更新”里显示不全的文字。
@@ -121,6 +125,13 @@ bool UpdateTest::showsText(const QString &text) const
 {
     return std::ranges::any_of(m_settings->findChildren<QLabel *>(),
                                [&](const QLabel *label) { return label->isVisible() && label->text() == text; });
+}
+
+QList<bool> UpdateTest::options() const
+{
+    const QCheckBox *download = settingsOption("自动下载更新");
+    const QCheckBox *install = settingsOption("自动安装更新");
+    return {download->isChecked(), install->isChecked(), install->isEnabled()};
 }
 
 void UpdateTest::clickUpdateOption(const QString &name) const
@@ -533,11 +544,6 @@ void UpdateTest::olderVersionIsDroppedWhenLatestIsNotReady()
 // 没有下载就没有东西可以安装，所以自动安装跟着自动下载关掉。
 void UpdateTest::automaticUpdatesCanBeTurnedOff()
 {
-    const auto options = [this] {
-        const QCheckBox *download = settingsOption("自动下载更新");
-        const QCheckBox *install = settingsOption("自动安装更新");
-        return QList<bool>{download->isChecked(), install->isChecked(), install->isEnabled()};
-    };
     openUpdates();
     QCOMPARE(options(), QList<bool>({true, true, true}));
     clickUpdateOption("自动下载更新");
@@ -570,6 +576,22 @@ void UpdateTest::automaticUpdatesCanBeTurnedOff()
     QCOMPARE(options(), QList<bool>({true, false, true}));
 }
 
+// 旁白切换选项时不经过鼠标点击，也要马上生效。
+void UpdateTest::voiceOverCanTurnAutomaticUpdatesOff()
+{
+    openUpdates();
+    toggleByVoiceOver(settingsOption("自动下载更新"));
+    QCOMPARE(options(), QList<bool>({false, false, false}));
+    openUpdates();
+    QCOMPARE(options(), QList<bool>({false, false, false}));
+    // 自动安装回到原来的选择。
+    toggleByVoiceOver(settingsOption("自动下载更新"));
+    QCOMPARE(options(), QList<bool>({true, true, true}));
+    toggleByVoiceOver(settingsOption("自动安装更新"));
+    openUpdates();
+    QCOMPARE(options(), QList<bool>({true, false, true}));
+}
+
 void UpdateTest::failedAutomaticUpdateIsExplained()
 {
     FakeInstaller::obstacle = "没有权限";
@@ -586,6 +608,10 @@ void UpdateTest::failedAutomaticUpdateIsExplained()
     FakeHttpRequest::answer(latestRelease("v0.2.0"));
     FakeHttpRequest::answer({.error = "网络连接已中断。"});
     QCOMPARE(updateProblem(), "下载失败：网络连接已中断。");
+    // 再打开设置时仍然写着原因，不会马上重新下载。
+    openUpdates();
+    QCOMPARE(updateProblem(), "下载失败：网络连接已中断。");
+    QVERIFY(!FakeHttpRequest::current);
     passHour();
     FakeHttpRequest::answer(latestRelease("v0.2.0"));
     QCOMPARE(FakeHttpRequest::current->url, packageUrl("0.2.0"));
