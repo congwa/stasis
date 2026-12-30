@@ -98,7 +98,7 @@ void ClosingTest::captureFadesAway_data()
         {"复制", Qt::Key_Return},
         {"保存", QKeySequence::Save},
         {"固定在屏幕", Shortcuts::shared()->shortcut(pinCommand())},
-        {"提取文字", Shortcuts::shared()->shortcut(extractTextCommand())},
+        {"复制识别到的文字", Shortcuts::shared()->shortcut(extractTextCommand())},
         {"退出", Qt::Key_Escape},
     };
     for (const auto &[name, keys] : ways) {

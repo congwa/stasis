@@ -44,7 +44,7 @@ Press `Ctrl+Opt+A` (Control + Option + A), or click the Stasis icon in the menu 
 | Keep a fixed aspect ratio | Click “Free” to the right of the width and height, and choose `1:1`, `4:3`, `3:2`, `16:9`, `3:4`, or `9:16`. The width stays the same and the height follows at once. The selection shrinks if it doesn’t fit. The ratio is kept when you drag an edge or corner or select a new area, and when you type the width or height, the other is worked out for you. It applies only to this screenshot |
 | Copy to the clipboard | Click the copy button on the toolbar, press `Cmd+C` or Return, or double-click the selection |
 | Save as an image | Click the save button on the toolbar, or press `Cmd+S`, and choose a folder and a format in the dialog, see [File formats](#file-formats). Clicking “Cancel” takes you back to the selection with your annotations still there. You can also skip the dialog and save straight to a folder, see [Save directly](#save-directly) |
-| Extract text (OCR) | Click the button with a T inside four corners, or press `O`. The screenshot closes right away, and the text is copied to the clipboard. A dozen lines take about 0.3 seconds, forty long lines about 1.5 seconds, and a full screen of small text several seconds. Scrolling captures work too. It reads Chinese, English, Japanese, and 46 other languages that use the Latin alphabet, and runs on your computer. Redacted text isn’t read. If no text is found, Stasis tells you and leaves the clipboard as it was |
+| Copy recognized text | Click the button with a T inside four corners, or press `O`. The screenshot closes right away, and the text is copied to the clipboard. A dozen lines take about 0.3 seconds, forty long lines about 1.5 seconds, and a full screen of small text several seconds. Scrolling captures work too. It reads Chinese, English, Japanese, and 46 other languages that use the Latin alphabet, and runs on your computer. Redacted text isn’t read. If no text is found, Stasis tells you and leaves the clipboard as it was |
 | Show the mouse pointer | Press `` ` `` (left of the `1` key) to show the mouse pointer in the screenshot, with the position and shape it had when you took it. Press again to hide it. This works before and after you select an area. Annotations are drawn above the pointer, and Redact covers it too. It is always hidden at first, and isn’t available for scrolling captures and recordings |
 | Read a QR code | When there is a QR code in the selection, a blue dot appears in the middle of it. Move the mouse onto the dot to see the content, and click “Copy” to copy it. If it is a link that starts with `http://` or `https://`, you can also click “Open link” to open it in your default browser. The screenshot then closes. The dot is hidden while an annotation tool is open. It also works in a scrolling capture once you stop scrolling. Codes are read on your computer |
 | Draw an arrow or a line | Click the first button on the toolbar to open the tool. Click the small arrow on its right to switch between “Arrow” and “Line”. Click the button again to close the tool. Anything drawn outside the selection is hidden until you make the selection larger |
@@ -138,7 +138,7 @@ After you select an area, press a shortcut once to open a tool or do something, 
 | Record screen | `R` |
 | Delayed capture | `T` |
 | Pin to screen | `F` |
-| Extract text (OCR) | `O` |
+| Copy recognized text | `O` |
 | Save | `Cmd+S` |
 | Copy | `Cmd+C` |
 

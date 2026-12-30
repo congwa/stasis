@@ -247,7 +247,7 @@ protected:
     // 二级菜单里显示下一个序号的输入框。
     ui::NumberField *nextNumberInput() const { return propertyBar()->findChild<ui::NumberField *>("nextNumber"); }
     void typeNextNumber(const QString &number);
-    // 点“OCR 提取文字”，返回识别的结果。截图随之结束。
+    // 点“复制识别到的文字”，返回识别的结果。截图随之结束。
     QString recognizedText();
     // 把鼠标移到 widget 的正中，不点击。
     void pointAt(const QWidget *widget) const;

@@ -177,7 +177,7 @@ Command extractTextCommand()
         .name = tr("command.extractText"),
         .icon = QStringLiteral(":/icons/copy-text.svg"),
         .defaultShortcut = Qt::Key_O,
-        .detail = tr("command.extractText.detail"),
+        .detail = {},
     };
 }
 

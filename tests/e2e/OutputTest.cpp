@@ -64,7 +64,7 @@ void OutputTest::textCanBeCopied()
     drag(m_overlay, {110, 280}, {300, 310});
     QGuiApplication::clipboard()->clear();
     QSignalSpy finished(m_session.get(), &CaptureSession::finished);
-    clickButton(toolbar(), "OCR 提取文字");
+    clickButton(toolbar(), "复制识别到的文字");
     // 识别需要时间，不让用户等：前台马上交还给原来的程序，截图界面开始淡出。
     QVERIFY(previousAppRestored);
     QCOMPARE(finished.count(), 0);
@@ -107,7 +107,7 @@ void OutputTest::textAtEdgesCanBeCopied()
         if (QWidget *warning = QApplication::activeModalWidget())
             warning->close();
     });
-    clickButton(toolbar(), "OCR 提取文字");
+    clickButton(toolbar(), "复制识别到的文字");
     QVERIFY(finished.wait());
     QCOMPARE(QGuiApplication::clipboard()->text(), "7");
 }
@@ -131,7 +131,7 @@ void OutputTest::longCaptureTextCanBeCopied()
     page.scrollTo({0, 3000});
     QGuiApplication::clipboard()->clear();
     QSignalSpy finished(m_session.get(), &CaptureSession::finished);
-    clickButton(scrollToolbar(), "OCR 提取文字");
+    clickButton(scrollToolbar(), "复制识别到的文字");
     QVERIFY(!FakeStream::current);
     QVERIFY(finished.wait(20000));
     QTRY_VERIFY(!scrollToolbar());
@@ -163,7 +163,7 @@ void OutputTest::wideCaptureTextCanBeCopied()
     page.scrollTo({4600, 0});
     QGuiApplication::clipboard()->clear();
     QSignalSpy finished(m_session.get(), &CaptureSession::finished);
-    clickButton(scrollToolbar(), "OCR 提取文字");
+    clickButton(scrollToolbar(), "复制识别到的文字");
     QVERIFY(finished.wait(20000));
     QCOMPARE(QGuiApplication::clipboard()->text().remove(' '), expected.join('\n'));
 }
@@ -172,7 +172,7 @@ void OutputTest::blankTextCopyIsReported()
 {
     QGuiApplication::clipboard()->setText("原来的内容");
     QSignalSpy finished(m_session.get(), &CaptureSession::finished);
-    clickButton(toolbar(), "OCR 提取文字");
+    clickButton(toolbar(), "复制识别到的文字");
     appActivated = false;
     previousAppRestored = false;
     const auto warning = [] { return qobject_cast<QMessageBox *>(QApplication::activeModalWidget()); };
@@ -206,7 +206,7 @@ void OutputTest::failedTextCopyIsReported()
     }});
     QSignalSpy finished(m_session.get(), &CaptureSession::finished);
     setMemoryFull(true);
-    clickButton(toolbar(), "OCR 提取文字");
+    clickButton(toolbar(), "复制识别到的文字");
     QVERIFY(finished.wait());
     setMemoryFull(false);
     QCOMPARE(warning, "没能识别文字");
