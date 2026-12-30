@@ -55,8 +55,8 @@ public:
 signals:
     // 开始录制或继续，或者暂停、不再录了。
     void recordingChanged(RecordingState state);
-    // 录屏已经复制、保存或放弃，窗口可能还在。
-    void finished();
+    // 录屏已经复制、保存或放弃，窗口可能还在。restorePrevious 为 false 时马上会打开剪辑窗口，不把前台还给上一个程序。
+    void finished(bool restorePrevious = true);
 
 private:
     class Edge;
@@ -81,9 +81,6 @@ private:
     // 文件写完了，保存或复制它。error 是失败的原因。
     void finishRecording(const QString &error);
     void discard();
-
-    // 打开存好的 path 所在的文件夹。能剪辑时，在工具栏原来的位置问要不要剪。
-    void showSaved(const QString &path);
 
     // 换一组按钮。status 不为空时显示在最前面。
     void setToolbar(const QList<QList<QAction *>> &items, const QString &status = {});
@@ -111,9 +108,12 @@ private:
     // 暂停以后变成“继续”。
     QAction *m_pauseAction = nullptr;
     QAction *m_stopAction = nullptr;
+    QAction *m_trimAction = nullptr;
     bool m_isPaused = false;
     // 录完以后复制，不保存。
     bool m_copies = false;
+    // 存好以后打开剪辑窗口。
+    bool m_trims = false;
     // Stasis 正在退出，只保存，不再打开别的窗口。
     bool m_isLeaving = false;
 

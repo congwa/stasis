@@ -206,7 +206,6 @@ void Fixture::cleanup()
         window->hide();
         delete window;
     }
-    closeSavedNotice();
     for (QWidget *window : QApplication::topLevelWidgets())
         delete qobject_cast<trim::TrimWindow *>(window);
     qDeleteAll(pins());

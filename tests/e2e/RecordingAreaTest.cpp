@@ -103,9 +103,15 @@ void RecordingAreaTest::recordingShowsLiveScreen()
     QColor recording;
     checkRecordingFrame(kSelection, false, &recording);
     QVERIFY(waiting != recording);
-    // 录制时没有退回截图和改选项的按钮。
-    for (const QToolButton *button : recordingBar()->findChildren<QToolButton *>())
-        QVERIFY((QStringList{"暂停", "完成", "复制", "放弃"}).contains(button->text()));
+    // 录制时没有退回截图和改选项的按钮。录 MP4 时多一个“完成并剪辑”。
+    QStringList buttons;
+    const QLayout *layout = recordingBar()->layout();
+    for (int i = 0; i < layout->count(); ++i) {
+        if (const auto *button = qobject_cast<QToolButton *>(layout->itemAt(i)->widget()))
+            buttons.append(button->text());
+    }
+    QCOMPARE(buttons, (QStringList{"暂停", "完成", "完成并剪辑", "复制", "放弃"}));
+    QCOMPARE(buttonIn(recordingBar(), "完成并剪辑")->toolButtonStyle(), Qt::ToolButtonTextBesideIcon);
 }
 
 void RecordingAreaTest::recordingAreaCanBeAdjusted_data()

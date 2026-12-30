@@ -520,7 +520,7 @@ void CaptureSession::setRecording(bool recording)
     closeMenu();
     m_recorder = std::make_unique<ScreenRecorder>(overlay->geometry(), overlay->exactSelection(), overlay->imageScale(),
                                                   ratio(), m_recordAction, m_leaveAction);
-    connect(m_recorder.get(), &ScreenRecorder::finished, this, &CaptureSession::finish);
+    connect(m_recorder.get(), &ScreenRecorder::finished, this, &CaptureSession::end);
     connect(m_recorder.get(), &ScreenRecorder::recordingChanged, this, &CaptureSession::recordingChanged);
     m_recorder->show();
     for (const auto &other : m_overlays)
@@ -651,11 +651,17 @@ void CaptureSession::fadeOut()
 
 void CaptureSession::finish()
 {
+    end(true);
+}
+
+void CaptureSession::end(bool restorePrevious)
+{
     // 录屏时用户可以换到别的程序，先记下现在用的是哪个，再回到它。
-    if (m_recorder)
+    if (restorePrevious && m_recorder)
         platform::activateApp();
     fadeOut();
-    platform::restorePreviousApp();
+    if (restorePrevious)
+        platform::restorePreviousApp();
     m_isFinished = true;
     emit finished();
     if (!m_fade.isActive())

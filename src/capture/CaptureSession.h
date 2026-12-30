@@ -104,6 +104,7 @@ private:
     // 截图界面不再接收鼠标和按键，很快地淡出。已经在淡出或者看不到时什么也不做。
     void fadeOut();
     void finish();
+    void end(bool restorePrevious);
 
     ToolState *m_tools = nullptr;
     TargetPicker *m_picker = nullptr;

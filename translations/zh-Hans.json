@@ -312,6 +312,8 @@
   "recording.resume.hint": "接着录到同一个文件里",
   "recording.finish": "完成",
   "recording.finish.hint": "停止录制，保存到 %1",
+  "recording.trim": "完成并剪辑",
+  "recording.trim.hint": "停止录制，保存后剪掉不要的部分",
   "recording.copy": "复制",
   "recording.copy.hint": "停止录制，复制录好的文件，不保存",
   "recording.discard": "放弃",
@@ -321,9 +323,6 @@
   "recording.failed.nothing": "没有录到画面，请再录一次。",
   "recording.stopped": "录制中断",
   "recording.stopped.saved": "已经录到的部分保存在 %1",
-  "recording.saved": "已保存 %1",
-  "recording.trim": "剪辑",
-  "recording.trim.hint": "剪掉开头、结尾或中间不要的部分",
 
   "trim.title": "剪辑录屏 %1",
   "trim.hint": "拖两端剪掉开头和结尾，在中间拖过哪一段就剪掉哪一段",

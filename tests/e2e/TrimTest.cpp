@@ -4,7 +4,6 @@
 #include "app/Application.h"
 #include "output/RecordingOutput.h"
 #include "trim/Timeline.h"
-#include "ui/Colors.h"
 
 #include <QCloseEvent>
 #include <QLabel>
@@ -21,14 +20,13 @@
 using platform::TimeRange;
 using trim::Timeline;
 
-// 剪辑录好的 MP4：录完以后的小条，时间轴，预览，保存。
+// 剪辑录好的 MP4：录制时的“完成并剪辑”按钮，时间轴，预览，保存。
 class TrimTest : public Fixture {
     Q_OBJECT
 
 private slots:
-    void noticeOffersTrimming_data();
-    void noticeOffersTrimming();
-    void noticeDisappears();
+    void recordingCanOpenTrim_data();
+    void recordingCanOpenTrim();
     void headAndTailAreCut();
     void middleIsCutOnRelease();
     void cutsCanBeRestoredAndAdjusted();
@@ -50,8 +48,8 @@ private slots:
     void lastRecordingIsInMenu();
 
 private:
-    // 录一段 time 毫秒的视频并保存，返回保存在哪里。
-    QString record(qint64 time = kDuration, const QString &format = "MP4");
+    // 录一段 time 毫秒的视频并点 button 结束，返回保存在哪里。
+    QString record(qint64 time = kDuration, const QString &format = "MP4", const QString &button = "完成");
     // 录一段并打开剪辑窗口，等时间轴上的缩略图显示出来。
     QString openTrim(qint64 duration = kDuration);
     static QList<trim::TrimWindow *> windows();
@@ -79,25 +77,25 @@ private:
     static constexpr int kStripY = 84;
 };
 
-QString TrimTest::record(qint64 time, const QString &format)
+QString TrimTest::record(qint64 time, const QString &format, const QString &button)
 {
     // 文件名里的时间精确到秒，上一段留着时会重名。
-    if (!shownInFolder.isEmpty())
-        QFile::remove(shownInFolder.last());
+    for (const QString &file : QDir(m_recordingDir).entryList(QDir::Files))
+        QFile::remove(QDir(m_recordingDir).filePath(file));
     openRecorder({format});
     clickButton(recordingBar(), "开始录制");
     FakeRecording::send(FakeRecording::blank(), 0);
     FakeRecording::send(FakeRecording::blank(), time);
     QSignalSpy finished(m_session.get(), &CaptureSession::finished);
-    clickButton(recordingBar(), "完成");
+    clickButton(recordingBar(), button);
     [[maybe_unused]] const bool isFinished = finished.wait();
-    return shownInFolder.value(shownInFolder.size() - 1);
+    const QStringList files = QDir(m_recordingDir).entryList(QDir::Files);
+    return files.isEmpty() ? QString() : QDir(m_recordingDir).filePath(files.first());
 }
 
 QString TrimTest::openTrim(qint64 duration)
 {
-    const QString path = record();
-    clickButton(savedNotice(), "剪辑");
+    const QString path = record(kDuration, "MP4", "完成并剪辑");
     FakeVideo::open(duration);
     QThreadPool::globalInstance()->waitForDone();
     QCoreApplication::processEvents();
@@ -157,38 +155,46 @@ static bool isNear(const QList<TimeRange> &actual, const QList<TimeRange> &expec
     return isSame;
 }
 
-void TrimTest::noticeOffersTrimming_data()
+void TrimTest::recordingCanOpenTrim_data()
 {
     QTest::addColumn<QString>("format");
     QTest::addColumn<bool>("canTrim");
     QTest::newRow("MP4") << "MP4" << true;
-    // 系统打不开这两种，只打开文件夹。
+    // 系统打不开这两种，不显示“完成并剪辑”。
     QTest::newRow("WebM") << "WebM" << false;
     QTest::newRow("GIF") << "GIF" << false;
 }
 
-void TrimTest::noticeOffersTrimming()
+void TrimTest::recordingCanOpenTrim()
 {
     QFETCH(QString, format);
     QFETCH(bool, canTrim);
-    openRecorder();
-    const QPoint barTop = recordingBar()->mapToGlobal(QPoint());
-    const QString path = record(kDuration, format);
-    QVERIFY(path.endsWith('.' + format.toLower()));
-    QCOMPARE(savedNotice() != nullptr, canTrim);
+    openRecorder({format});
+    clickButton(recordingBar(), "开始录制");
+    QCOMPARE(buttonIn(recordingBar(), "完成并剪辑") != nullptr, canTrim);
+    FakeRecording::send(FakeRecording::blank(), 0);
+    FakeRecording::send(FakeRecording::blank(), kDuration);
+    QSignalSpy finished(m_session.get(), &CaptureSession::finished);
+    clickButton(recordingBar(), "完成");
+    QVERIFY(finished.wait());
+    const QStringList files = QDir(m_recordingDir).entryList(QDir::Files);
+    QCOMPARE(files.size(), 1);
+    const QString saved = QDir(m_recordingDir).filePath(files.first());
+    QVERIFY(saved.endsWith('.' + format.toLower()));
+    QCOMPARE(shownInFolder, QStringList{saved});
+    QVERIFY(windows().isEmpty());
     if (!canTrim) {
         QCOMPARE(output::lastRecording(), "");
         return;
     }
-    // 在录制时工具栏的位置，不会挡住录的内容。
-    QCOMPARE(savedNotice()->mapToGlobal(QPoint()).y(), barTop.y());
-    QCOMPARE(savedNotice()->findChild<QLabel *>("saved")->text(), "已保存 00:42");
-    // 唯一能点的按钮是蓝色的。
-    const QImage trimButton = savedNotice()->findChild<QToolButton *>()->grab().toImage();
-    QCOMPARE(trimButton.pixelColor(trimButton.width() / 2, 3), ui::kBlue);
+    QCOMPARE(output::lastRecording(), saved);
 
-    clickButton(savedNotice(), "剪辑");
-    QVERIFY(!savedNotice());
+    // 点“完成并剪辑”存好以后直接打开剪辑窗口，先不打开文件夹，也不把前台还给上一个程序。
+    shownInFolder.clear();
+    previousAppRestored = false;
+    const QString path = record(kDuration, "MP4", "完成并剪辑");
+    QVERIFY(shownInFolder.isEmpty());
+    QVERIFY(!previousAppRestored);
     QCOMPARE(windows().size(), 1);
     QCOMPARE(window()->path(), path);
     QCOMPARE(window()->windowTitle(), "剪辑录屏 " + QFileInfo(path).fileName());
@@ -198,21 +204,6 @@ void TrimTest::noticeOffersTrimming()
     // 还没有打开时不能剪，也不会出错。
     timeline()->grab();
     QVERIFY(!timeline()->isEnabled() && !button("保存")->isEnabled());
-}
-
-// 不管它时自己消失，鼠标在上面时留着。
-void TrimTest::noticeDisappears()
-{
-    record();
-    auto *timer = savedNotice()->window()->findChild<QTimer *>();
-    QCOMPARE(timer->interval(), 10000);
-    timer->start(20);
-    QTest::mouseMove(savedNotice());
-    QTest::qWait(100);
-    QVERIFY(savedNotice());
-    QEvent leave(QEvent::Leave);
-    QApplication::sendEvent(savedNotice()->window(), &leave);
-    QTRY_VERIFY(!savedNotice());
 }
 
 void TrimTest::headAndTailAreCut()
@@ -407,7 +398,7 @@ void TrimTest::trimmedRecordingReplacesOriginal()
     QCOMPARE(contents(path), "trimmed");
     QCOMPARE(contents(QDir(m_trashDir).filePath(QFileInfo(path).fileName())), "mp4");
     QCOMPARE(QDir(m_recordingDir).entryList(QDir::Files).size(), 1);
-    QCOMPARE(shownInFolder, (QStringList{path, path}));
+    QCOMPARE(shownInFolder, QStringList{path});
     QCOMPARE(output::lastRecording(), path);
 }
 
@@ -459,7 +450,8 @@ void TrimTest::folderCanStayClosed()
 
     QVERIFY(QFile::remove(path));
     toggleByVoiceOver(settingsOption(option));
-    QVERIFY(!record().isEmpty());
+    const QString reopened = record();
+    QCOMPARE(shownInFolder, QStringList{reopened});
 }
 
 void TrimTest::savingCanBeCanceled()
@@ -479,15 +471,14 @@ void TrimTest::savingCanBeCanceled()
     QVERIFY(windows().isEmpty());
     QTRY_VERIFY(!FakeVideoExport::current);
     QCOMPARE(contents(path), "mp4");
-    QCOMPARE(shownInFolder.size(), 1);
+    QVERIFY(shownInFolder.isEmpty());
 }
 
 // 缩略图读到一半就关掉窗口，退出时不用等它读完。
 void TrimTest::closingStopsReading()
 {
     FakeVideo::thumbnailsAreSlow = true;
-    record();
-    clickButton(savedNotice(), "剪辑");
+    record(kDuration, "MP4", "完成并剪辑");
     FakeVideo::open(kDuration);
     window()->close();
     // 关闭的窗口之后才销毁。
@@ -556,8 +547,7 @@ void TrimTest::failedSavingKeepsEverything()
 
 void TrimTest::unreadableRecordingIsReported()
 {
-    record();
-    clickButton(savedNotice(), "剪辑");
+    record(kDuration, "MP4", "完成并剪辑");
     QString shown;
     answerDialogs({answerMessage("好", &shown)});
     FakeVideo::open(0);

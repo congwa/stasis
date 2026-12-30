@@ -312,6 +312,8 @@
   "recording.resume.hint": "Continue in the same file",
   "recording.finish": "Done",
   "recording.finish.hint": "Stop recording and save to %1",
+  "recording.trim": "Done and trim",
+  "recording.trim.hint": "Stop recording, save, and cut off what you don’t need",
   "recording.copy": "Copy",
   "recording.copy.hint": "Stop and copy the file without saving it",
   "recording.discard": "Discard",
@@ -321,9 +323,6 @@
   "recording.failed.nothing": "Nothing was recorded. Please try again.",
   "recording.stopped": "Recording stopped early",
   "recording.stopped.saved": "What was recorded so far is saved here:\n%1",
-  "recording.saved": "Saved %1",
-  "recording.trim": "Trim",
-  "recording.trim.hint": "Cut off the beginning, the end, or parts in the middle",
 
   "trim.title": "Trim recording: %1",
   "trim.hint": "Drag the ends to cut off the beginning and end. Drag across a part in the middle to cut it out",

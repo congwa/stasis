@@ -4,7 +4,6 @@
 #include "capture/CopiedScreenshot.h"
 #include "capture/GlobalShortcuts.h"
 #include "capture/HistoryStrip.h"
-#include "capture/SavedNotice.h"
 #include "capture/ScreenRecorder.h"
 #include "capture/Shortcuts.h"
 #include "collage/CollageWindow.h"
@@ -247,7 +246,6 @@ void Application::startCapture(const std::function<void(CaptureSession *)> &star
 
     setCapturing(true);
     HistoryStrip::closeUnpinned();
-    closeSavedNotice();
     captureScreens(start);
 }
 

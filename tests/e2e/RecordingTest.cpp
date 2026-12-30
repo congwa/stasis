@@ -66,6 +66,8 @@ private:
     void finishRecording(const QString &button = "完成");
     // 自动保存的录屏的文件名。
     QStringList savedRecordings() const;
+    // Stasis 没有任何窗口显示在屏幕上。
+    static bool nothingIsShown();
     // 录屏工具栏上显示的时间和大小。
     QString recordingStatus() const { return recordingBar()->findChild<QLabel *>("status")->text(); }
     bool isRecordingOptionOn(const QString &text) const;
@@ -95,6 +97,11 @@ void RecordingTest::finishRecording(const QString &button)
 QStringList RecordingTest::savedRecordings() const
 {
     return QDir(m_recordingDir).entryList(QDir::Files);
+}
+
+bool RecordingTest::nothingIsShown()
+{
+    return std::ranges::none_of(QApplication::topLevelWidgets(), &QWidget::isVisible);
 }
 
 bool RecordingTest::isRecordingOptionOn(const QString &text) const
@@ -567,6 +574,7 @@ void RecordingTest::pausedRecordingCanBeEnded_data()
     QTest::addColumn<QString>("button");
     QTest::addColumn<int>("saved");
     QTest::newRow("完成") << "完成" << 1;
+    QTest::newRow("完成并剪辑") << "完成并剪辑" << 1;
     QTest::newRow("复制") << "复制" << 0;
     QTest::newRow("放弃") << "放弃" << 0;
     QTest::newRow("退出 Stasis") << "" << 1;
@@ -627,9 +635,10 @@ void RecordingTest::recordingIsSaved()
     QCOMPARE(saved.readAll(), "mp4");
     QVERIFY(!QFile::exists(recorded));
     QCOMPARE(QGuiApplication::clipboard()->text(), "原来的内容");
-    // 回到用户原来的程序以后才打开文件夹，它在最前面。
+    // 回到用户原来的程序以后才打开文件夹，它在最前面。屏幕上没有留下别的窗口。
     QCOMPARE(shownInFolder, QStringList{saved.fileName()});
     QVERIFY(previousAppWasRestored);
+    QVERIFY(nothingIsShown());
 }
 
 // 设置里的文件夹写不进去时（例如移动硬盘拔掉了），录好的内容不丢，让用户另选位置。
@@ -730,7 +739,10 @@ void RecordingTest::recordingCanBeDiscarded()
 // 菜单栏图标在录制和暂停时变化，由 Application 按这个信号更换。
 void RecordingTest::menuBarIconShowsRecording()
 {
-    for (const QString &button : {"完成", "复制", "放弃"}) {
+    for (const QString &button : {"完成", "完成并剪辑", "复制", "放弃"}) {
+        // 文件名里的时间精确到秒，上一段留着时会重名。
+        for (const QString &file : savedRecordings())
+            QVERIFY(QFile::remove(QDir(m_recordingDir).filePath(file)));
         openRecorder();
         QSignalSpy changes(m_session.get(), &CaptureSession::recordingChanged);
         clickButton(recordingBar(), "开始录制");
@@ -779,7 +791,19 @@ void RecordingTest::quittingKeepsRecording()
     QCOMPARE(savedRecordings().size(), 1);
     // 正在退出，不再打开别的窗口。
     QVERIFY(shownInFolder.isEmpty());
-    QVERIFY(!savedNotice());
+    QVERIFY(nothingIsShown());
+
+    // 点了“完成并剪辑”，还没写完就退出时，也不打开剪辑窗口。
+    QVERIFY(QFile::remove(QDir(m_recordingDir).filePath(savedRecordings().first())));
+    startRecording();
+    FakeRecording::send(FakeRecording::blank(), 0);
+    QSignalSpy trimFinished(m_session.get(), &CaptureSession::finished);
+    clickButton(recordingBar(), "完成并剪辑");
+    QVERIFY(m_session->keepRecording());
+    QVERIFY(trimFinished.wait());
+    QCOMPARE(savedRecordings().size(), 1);
+    QVERIFY(shownInFolder.isEmpty());
+    QVERIFY(nothingIsShown());
 }
 
 void RecordingTest::failedRecordingIsReported_data()

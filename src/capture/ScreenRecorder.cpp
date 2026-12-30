@@ -5,10 +5,10 @@
 #include "capture/FloatingWindow.h"
 #include "capture/MouseKeys.h"
 #include "capture/PanelLayout.h"
-#include "capture/SavedNotice.h"
 #include "capture/Shortcuts.h"
 #include "output/RecordingOutput.h"
 #include "platform/Windowing.h"
+#include "trim/TrimWindow.h"
 #include "ui/Alerts.h"
 #include "ui/Colors.h"
 #include "ui/Icon.h"
@@ -158,6 +158,14 @@ ScreenRecorder::ScreenRecorder(const QRect &screen, const QRectF &selection, qre
     m_stopAction->setToolTip(tr("recording.finish.hint").arg(QDir::toNativeSeparators(output::recordingDirectory())));
     m_stopAction->setPriority(QAction::HighPriority);
     connect(m_stopAction, &QAction::triggered, this, &ScreenRecorder::stopRecording);
+    m_trimAction =
+        m_recordingActions->addAction(ui::createIcon(QStringLiteral(":/icons/trim.svg")), tr("recording.trim"));
+    m_trimAction->setToolTip(tr("recording.trim.hint"));
+    m_trimAction->setPriority(QAction::HighPriority);
+    connect(m_trimAction, &QAction::triggered, this, [this] {
+        m_trims = true;
+        stopRecording();
+    });
     QAction *copyAction = m_recordingActions->addAction(ui::createIcon(copyCommand().icon), tr("recording.copy"));
     copyAction->setToolTip(tr("recording.copy.hint"));
     connect(copyAction, &QAction::triggered, this, [this] {
@@ -384,8 +392,11 @@ void ScreenRecorder::startRecording()
     m_edges.clear();
     setPaused(false);
     QList<QList<QAction *>> items;
-    for (QAction *action : m_recordingActions->actions())
-        items.append({action});
+    for (QAction *action : m_recordingActions->actions()) {
+        // WebM 和 GIF 不能剪辑，不显示“完成并剪辑”。
+        if (action != m_trimAction || format().format == recording::Format::Mp4)
+            items.append({action});
+    }
     setToolbar(items, ui::timeText(0));
     // 让用户马上能操作要录的程序。
     platform::leaveFront();
@@ -439,17 +450,14 @@ void ScreenRecorder::finishRecording(const QString &error)
                             m_stopReason + QStringLiteral("\n\n")
                                 + tr("recording.stopped.saved").arg(QDir::toNativeSeparators(saved)));
     }
-    emit finished();
+    const bool canOpen = !saved.isEmpty() && !m_isLeaving;
+    const bool opensTrim = canOpen && m_trims;
+    emit finished(!opensTrim);
+    if (opensTrim)
+        trim::showTrim(saved);
     // 结束时会回到用户原来的程序，之后再打开文件夹，它才在最前面。
-    if (!saved.isEmpty() && !m_isLeaving)
-        showSaved(saved);
-}
-
-void ScreenRecorder::showSaved(const QString &path)
-{
-    output::revealRecording(path);
-    if (format().format == recording::Format::Mp4)
-        showSavedNotice(path, m_time, [this](const QSize &size) { return barPosition(size); });
+    else if (canOpen)
+        output::revealRecording(saved);
 }
 
 void ScreenRecorder::discard()
