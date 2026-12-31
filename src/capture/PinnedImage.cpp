@@ -45,6 +45,23 @@ constexpr int kOpacityShownTime = 2000;
 // 不透明度的数值到贴图左上角的距离。
 constexpr int kOpacityGap = 6;
 
+// 和 image 共用像素，只有缩放比例不同。直接改比例会把整张图片复制一份。
+QImage withScale(const QImage &image, qreal scale)
+{
+    auto *owner = new QImage(image);
+    QImage shared(
+        owner->constBits(), image.width(), image.height(), image.bytesPerLine(), image.format(),
+        [](void *data) { delete static_cast<QImage *>(data); }, owner);
+    // 保存和复制时要用的信息不会自动带过来。
+    shared.setColorSpace(image.colorSpace());
+    shared.setDotsPerMeterX(image.dotsPerMeterX());
+    shared.setDotsPerMeterY(image.dotsPerMeterY());
+    for (const QString &key : image.textKeys())
+        shared.setText(key, image.text(key));
+    shared.setDevicePixelRatio(scale);
+    return shared;
+}
+
 Qt::CursorShape cursorFor(Qt::Edges edges)
 {
     if (!edges)
@@ -79,6 +96,7 @@ PinnedImage::PinnedImage(const QImage &image, const QPoint &topLeft, const QRect
     : AnnotationView(image, tools, Qt::Tool | Qt::WindowDoesNotAcceptFocus)
     , m_original(image)
     , m_pixels(image.size())
+    , m_stretched(image)
     , m_shown(image)
     , m_opacityWindow(this,
                       Qt::Window | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::NoDropShadowWindowHint
@@ -351,6 +369,7 @@ void PinnedImage::releaseFrame(QMouseEvent *)
         const qreal scale = std::clamp(1.0, std::min(x, y), std::max(x, y));
         const QSizeF pixels(m_original.width() * x / scale, m_original.height() * y / scale);
         m_pixels = pixels.toSize().expandedTo({1, 1});
+        stretch();
     }
     if (m_drag && m_drag->edges)
         updateImage();
@@ -398,15 +417,19 @@ void PinnedImage::followWindow()
         Qt::QueuedConnection);
 }
 
-void PinnedImage::updateImage()
+void PinnedImage::stretch()
 {
-    m_image = m_pixels == m_original.size()
+    m_stretched = m_pixels == m_original.size()
         ? m_original
         : m_original.scaled(m_pixels, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+}
+
+void PinnedImage::updateImage()
+{
     // 让图片的一个逻辑像素等于屏幕上的一个逻辑像素。贴图缩放过时，标注仍然画在鼠标的位置，粗细也和看到的一样。
     // 宽和高取整后比例可能略有不同，取较小的，图片的坐标范围才盖得住整个贴图。
-    m_image.setDevicePixelRatio(
-        std::min(qreal(m_pixels.width()) / m_place.width(), qreal(m_pixels.height()) / m_place.height()));
+    m_image = withScale(
+        m_stretched, std::min(qreal(m_pixels.width()) / m_place.width(), qreal(m_pixels.height()) / m_place.height()));
     m_textures = std::make_shared<annotation::MosaicTextures>(QList<annotation::Picture>{{m_image}});
     m_textures->setSelection(exportedArea().toAlignedRect());
 }
@@ -487,6 +510,7 @@ void PinnedImage::transform(const QTransform &transform)
 {
     m_original = m_original.transformed(transform);
     m_pixels = transform.mapRect(QRect(QPoint(), m_pixels)).size();
+    stretch();
     m_shown = ui::ScaledImage(m_original);
 
     // 变换以后图片的左上角仍然是原点。

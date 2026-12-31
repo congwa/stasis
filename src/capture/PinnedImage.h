@@ -96,6 +96,8 @@ private:
     void setPlace(const QRect &place);
     // 改显示缩放或拔掉显示器时，系统会移动窗口，改变它的大小。图片跟着变。
     void followWindow();
+    // 图片的内容或形状变了，按 m_pixels 重新拉伸。
+    void stretch();
     // 图片的内容、形状或显示的大小变了，更新标注用的图片。
     void updateImage();
     // 翻转或旋转整张图片。
@@ -115,6 +117,8 @@ private:
     QImage m_original;
     // 复制和保存的图片有多少像素。长宽比改变过时和 m_original 不同。
     QSize m_pixels;
+    // 拉伸到 m_pixels 的 m_original。
+    QImage m_stretched;
     ui::ScaledImage m_shown;
     // 图片在屏幕上的位置，全局坐标。
     QRect m_place;

@@ -96,6 +96,7 @@ private slots:
     void imageIsPinnedWhenItsFileIsPrivate();
 #endif
     void rotatedPhotoIsUpright();
+    void imageKeepsItsDetails();
     void imageCanBeAnnotated();
     void secretsOnTransparentImageAreCovered();
 
@@ -220,6 +221,19 @@ void CopiedImageTest::sameImageIsPinnedOnce()
     other = pinCopied();
     QVERIFY(other);
     QCOMPARE(other->geometry().topLeft(), kMouse + QPoint(100, 50) - QPoint(150, 100));
+}
+
+// 图片里写着的作者等信息和 DPI，从贴图再复制出来时还在。
+void CopiedImageTest::imageKeepsItsDetails()
+{
+    QImage image = opaquePicture();
+    image.setText("Author", "作者");
+    image.setDotsPerMeterX(5000);
+    PinnedImage *pin = copyAndPin(image);
+    QVERIFY(pin);
+    const QImage copied = copiedPin(pin);
+    QCOMPARE(copied.text("Author"), "作者");
+    QCOMPARE(copied.dotsPerMeterX(), 5000);
 }
 
 // 剪贴板里有图片时固定它，换成文字以后固定的仍然是上次复制的截图。
