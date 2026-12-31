@@ -93,13 +93,10 @@ CaptureSession::CaptureSession(const QList<platform::ScreenFrame> &frames, const
     runOnTarget(m_pinAction, &CaptureSession::pinSelection);
     runOnTarget(createAction(extractTextCommand()), &CaptureSession::copyText);
 
-    // 只有快捷键，不放进工具栏。快捷键可以换成 Home 这样拖动时也收得到的键，拖到一半时不能换掉选区。
+    // 只有快捷键，不放进工具栏。
     const auto createSwitch = [this](const Command &command, const std::function<void()> &run) {
         QAction *action = Shortcuts::shared()->createAction(command, this);
-        connect(action, &QAction::triggered, this, [run] {
-            if (QGuiApplication::mouseButtons() == Qt::NoButton)
-                run();
-        });
+        connect(action, &QAction::triggered, this, run);
         return action;
     };
     m_restoreAction = createSwitch(restoreSelectionCommand(), [this] { restoreSelection(); });

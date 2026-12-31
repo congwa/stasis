@@ -7,6 +7,7 @@
 #include "settings/PageLayout.h"
 #include "settings/Segments.h"
 #include "ui/Alerts.h"
+#include "ui/ShortcutField.h"
 
 #include <QCheckBox>
 #include <QLabel>
@@ -26,11 +27,10 @@ constexpr int kNumberWidth = 124;
 // 怎样打开截过的图接着改，写着用户现在设置的快捷键。
 QString historyHint()
 {
-    const Command &command = earlierCaptureCommand();
-    const QKeySequence shortcut = Shortcuts::shared()->shortcut(command);
+    const QKeySequence shortcut = Shortcuts::shared()->shortcut(earlierCaptureCommand());
     if (shortcut.isEmpty())
         return CapturePage::tr("settings.screenshots.history.noShortcut");
-    return CapturePage::tr("settings.screenshots.history.hint").arg(shortcutText(command, shortcut));
+    return CapturePage::tr("settings.screenshots.history.hint").arg(ui::shortcutText(shortcut));
 }
 
 // 在 card 里加一行，右边选 1 到 max 的数量。text 是数量和它前后的文字。

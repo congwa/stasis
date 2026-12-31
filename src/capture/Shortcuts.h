@@ -26,8 +26,6 @@ struct Command {
     bool isGlobal = false;
     // 还没有选区时也有效，其余的选好区域以后才有效。
     bool worksBeforeSelection = false;
-    // 没有 Ctrl 这类修饰键时，按不按 Shift 都有效。
-    bool ignoresShift = false;
 };
 
 Command captureCommand();
@@ -47,7 +45,7 @@ Command extractTextCommand();
 Command saveCommand();
 Command copyCommand();
 Command pointerCommand();
-// 打开截过的图接着改，默认是键盘上印着 < 和 > 的键。
+// 打开截过的图接着改，默认是 , 和 . 键。
 Command earlierCaptureCommand();
 Command laterCaptureCommand();
 // 打开标注工具。
@@ -72,10 +70,6 @@ inline const QList<QKeySequence> kConfirmKeys{Qt::Key_Return, Qt::Key_Enter};
 // Mac 键盘上的 delete 键在 Qt 里是 Backspace。
 inline const QList<QKeySequence> kDeleteKeys{Qt::Key_Backspace, Qt::Key_Delete};
 
-// 在设置里怎样显示 command 的快捷键 shortcut。接着改截过的图用的 , 和 . 显示成同一个键上的
-// < 和 >，更容易看清。
-QString shortcutText(const Command &command, const QKeySequence &shortcut);
-
 // 用户设置的快捷键，保存在 QSettings 里。
 class Shortcuts : public QObject {
     Q_OBJECT
@@ -84,7 +78,7 @@ public:
     // 整个程序共用一份。
     static Shortcuts *shared();
 
-    // 用户清除了快捷键时为空。
+    // 用户清除了快捷键，或者默认的键被用户设给了别的功能时为空。
     QKeySequence shortcut(const Command &command) const;
     void setShortcut(const Command &command, const QKeySequence &shortcut);
     void restoreDefaults();

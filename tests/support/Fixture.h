@@ -276,9 +276,9 @@ protected:
     bool repaintsEverythingChangedBy(const std::function<void()> &action);
     // 二级菜单里调聚光灯遮罩深浅的滑块。
     QSlider *dimmingSlider() const { return propertyBar()->findChildren<QSlider *>().last(); }
-    // 按 < 键，换成上一张截图。
+    // 按 , 键，换成上一张截图。
     void showEarlier() const { QTest::keyClick(m_overlay, Qt::Key_Comma); }
-    // 按 > 键，换成下一张，最后是现在的画面。
+    // 按 . 键，换成下一张，最后是现在的画面。
     void showLater() const { QTest::keyClick(m_overlay, Qt::Key_Period); }
     // 收起打开的工具。
     void closeTool();

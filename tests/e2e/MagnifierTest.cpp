@@ -191,6 +191,16 @@ void MagnifierTest::colorCanBeCopied()
     // ⌘C 是复制截图，得到的是图片。
     open({frame});
     hover(m_overlay, {300, 200});
+    // 和 Shift 一起按的是别的快捷键，不复制颜色，不切换格式和坐标的起点。
+    const QString coordinates = magnifierText("coordinates");
+    QSignalSpy finished(m_session.get(), &CaptureSession::finished);
+    for (const Qt::Key key : {Qt::Key_C, Qt::Key_P})
+        QTest::keyClick(m_overlay, key, Qt::ShiftModifier);
+    QCOMPARE(finished.count(), 0);
+    QCOMPARE(magnifierText("coordinates"), coordinates);
+    // 按着 ⌘ 时，Shift 也不切换格式。
+    QTest::keyClick(m_overlay, Qt::Key_Shift, Qt::ControlModifier);
+    QCOMPARE(magnifierText("color"), hex);
     QTest::keyClick(m_overlay, Qt::Key_C, Qt::ControlModifier);
     QCOMPARE(QGuiApplication::clipboard()->text(), "");
     QCOMPARE(QGuiApplication::clipboard()->image().size(), kScreenSize * kScale);

@@ -1,6 +1,7 @@
 #include "capture/MouseKeys.h"
 
 #include "capture/Shortcuts.h"
+#include "platform/GlobalHotkey.h"
 #include "platform/Windowing.h"
 
 #include <QApplication>
@@ -10,7 +11,6 @@
 #include <QScreen>
 
 #include <algorithm>
-#include <array>
 
 namespace stasis {
 
@@ -67,7 +67,11 @@ void MouseKeys::enableIn(QWidget *window)
 
 bool MouseKeys::movesMouse(QKeyCombination keys)
 {
-    return !(keys.keyboardModifiers() & ~Qt::ShiftModifier) && !directionOf(keys.key()).isNull();
+    // 画标注时按住 Shift 约束形状，仍然可以用方向键微调。字母和 Shift 一起按时是别的快捷键。
+    // macOS 上方向键总是带有 KeypadModifier。
+    const Qt::KeyboardModifiers ignored =
+        keys.key() < Qt::Key_Escape ? Qt::NoModifier : Qt::ShiftModifier | Qt::KeypadModifier;
+    return !(keys.keyboardModifiers() & ~ignored) && !directionOf(keys.key()).isNull();
 }
 
 MouseKeys::MouseKeys(QObject *parent)
@@ -106,24 +110,23 @@ bool MouseKeys::blocksShortcut(const QKeyEvent *event)
 {
     if (QGuiApplication::mouseButtons() == Qt::NoButton)
         return false;
-    // 拖动途中不能换工具或开始长截图，按字母还可能是在移动鼠标或取色。复制、保存、撤销和重做不影响拖动。
-    const int key = event->key();
-    return (key < Qt::Key_Escape || isFunctionKey(key))
-        && std::ranges::none_of(
-               std::array{QKeySequence::Copy, QKeySequence::Save, QKeySequence::Undo, QKeySequence::Redo},
-               [event](auto standard) { return event->matches(standard); });
+    // 拖动途中不能换工具或开始长截图，按字母还可能是在移动鼠标或取色。下面这些不影响拖动，
+    // 其中“只识别整个窗口”在鼠标移动以后没有作用。
+    const QKeySequence pressed = platform::GlobalHotkey::shortcutOf(event);
+    const auto runs = [&](const Command &command) { return Shortcuts::shared()->shortcut(command) == pressed; };
+    return !runs(copyCommand()) && !runs(saveCommand()) && !runs(windowsOnlyCommand())
+        && !(kConfirmKeys + kDeleteKeys + kLeaveKeys).contains(pressed) && !event->matches(QKeySequence::Undo)
+        && !event->matches(QKeySequence::Redo);
 }
 
 bool MouseKeys::press(QWidget *receiver, const QKeyEvent *event)
 {
-    // macOS 上方向键总是带有 KeypadModifier。
     if (event->modifiers() & ~(Qt::ShiftModifier | Qt::KeypadModifier)) {
         // 按着 ⌘ 时，系统不通知其他键已经松开。
         stop();
         return false;
     }
-    const QPoint direction = directionOf(event->key());
-    if (direction.isNull() || !receiver->window()->property(kEnabledProperty).toBool())
+    if (!movesMouse(event->keyCombination()) || !receiver->window()->property(kEnabledProperty).toBool())
         return false;
     // 按住鼠标时总是移动鼠标。没有按住时先交给正在接收按键的控件，比如滑杆，它不用的才会传到窗口。
     if (QGuiApplication::mouseButtons() == Qt::NoButton && (!receiver->isWindow() || isTyping()))
@@ -134,7 +137,7 @@ bool MouseKeys::press(QWidget *receiver, const QKeyEvent *event)
     m_held.append(event->key());
     if (!m_timer.isActive())
         m_timer.start(kHoldDelay);
-    move(direction);
+    move(directionOf(event->key()));
     return true;
 }
 

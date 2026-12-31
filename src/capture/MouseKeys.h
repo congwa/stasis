@@ -20,7 +20,7 @@ class MouseKeys : public QObject {
 public:
     // window 接收键盘输入时可以用按键移动鼠标。
     static void enableIn(QWidget *window);
-    // 是不是用来移动鼠标的按键，按住 Shift 时也是。
+    // 是不是用来移动鼠标的按键。方向键和 Shift 一起按时也是，字母不是。
     static bool movesMouse(QKeyCombination keys);
 
 protected:

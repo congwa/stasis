@@ -67,7 +67,7 @@ Press `Ctrl+Opt+A` (Control + Option + A) or click the menu bar icon → “Take
 | Exact pixel dimensions | Click the width or height label at top-left, enter pixels (odd values supported), and press Return / `Tab` or click away (`Esc` cancels). Out-of-bounds values highlight red with the maximum allowed. Disabled while dragging or after stopping a scrolling capture. |
 | Lock aspect ratio | Click “Free” next to W×H and select `1:1`, `4:3`, `3:2`, `16:9`, `3:4`, or `9:16`. Applies to the current capture; auto-computes the paired dimension on manual input. |
 | Magnifier & color picker | Shown while selecting or resizing edges/corners. Displays zoomed pixels, coordinates (px), and color. Press `C` to copy color and exit, `Shift` to toggle `#530a5b` / `rgb(83, 10, 91)`, `P` to toggle main-screen vs. current-screen origin (both choices persist). |
-| Nudge cursor (1 px) | Press `W`/`A`/`S`/`D` or arrow keys (1 logical px; 2 physical px on Retina). Hold to repeat or hold two keys for diagonal movement. Works while holding LMB during selection, drawing, handle dragging, recording-frame resizing, or pin adjustments. |
+| Nudge cursor (1 px) | Press `W`/`A`/`S`/`D` or arrow keys (1 logical px; 2 physical px on Retina). Hold to repeat or hold two keys for diagonal movement. With `Shift` held, use the arrow keys. Works while holding LMB during selection, drawing, handle dragging, recording-frame resizing, or pin adjustments. |
 | Toggle mouse pointer | Press `` ` `` (left of `1`) before or after selecting to include the pointer as captured. Hidden by default; renders below annotations and redactions; unavailable in scrolling captures and recordings. |
 | Step back / exit | Right-click drops the selection (or exits if none), never discarding a selection with annotations or scrolled content; stops an active scrolling capture while keeping the image. `Esc` exits immediately. |
 
@@ -175,9 +175,9 @@ Copied, saved, and pinned screenshots (including scrolling captures) are archive
 
 ### Re-editing Past Screenshots
 
-Press `<` during a screenshot to reopen the previous capture with its full screen, selection, and editable annotations intact (you can even expand the selection outside its original bounds). Press `>` to step forward back to the current screen without losing your current selection or annotations.
+Press `,` during a screenshot to reopen the previous capture with its full screen, selection, and editable annotations intact (you can even expand the selection outside its original bounds). Press `.` to step forward back to the current screen without losing your current selection or annotations.
 
-- `<` and `>` map to `,` and `.` (with or without `Shift`), work before selecting an area, and are customizable.
+- Both keys work before selecting an area, and are customizable.
 - Keeps the last 3 copied/saved/pinned captures by default (configurable 1–20 under “Settings… → Screenshots” → “Edit past screenshots”; lowering drops excess immediately).
 - Full pre-redaction screens are stored as temporary files on disk (~56 MB per 5K display × display count; larger for scrolling captures) rather than RAM, and deleted on quit or restart (on Windows, abnormal exits clean up on next launch).
 
@@ -275,7 +275,7 @@ Tool shortcuts toggle tools open/closed after selecting an area (also work when 
 | Restore last selection | `Space` | Before/after selection |
 | Detect windows only | `Tab` | Before selection |
 | Show mouse pointer | `` ` `` | Before/after selection |
-| Edit previous / next screenshot | `<` / `>` | Before/after selection |
+| Edit previous / next screenshot | `,` / `.` | Before/after selection |
 | Arrow, Line, Rectangle, Ellipse, Spotlight, Text, Number, Highlighter, Redact | `1` – `9` | After selection / pins |
 | Pen | `0` | After selection / pins |
 | Scrolling capture / Record screen / Delayed capture | `L` / `R` / `T` | After selection |
@@ -283,7 +283,7 @@ Tool shortcuts toggle tools open/closed after selecting an area (also work when 
 | Save / Copy | `Cmd+S` / `Cmd+C` | Before/after selection |
 
 - **Remapping**: Open “Settings… → Shortcuts” (“Screenshots” or “Annotation” tab), click a field, and press the new shortcut (immediate; `Esc` cancels; click “Clear” to unbind).
-- **Constraints**: Global shortcuts require `Cmd`, `Ctrl`, `Opt`, or an F-key. Duplicate bindings are prevented. Modifier-less `<`/`>` bindings match with and without `Shift` (reserving both). Fixed keys cannot be changed: `W`/`A`/`S`/`D`, arrow keys, `Esc`, Return, `delete`, `Cmd+Z`, and `Cmd+Shift+Z`.
+- **Constraints**: Global shortcuts require `Cmd`, `Ctrl`, `Opt`, or an F-key. Duplicate bindings are prevented. If an update adds a feature whose default key you already use, the new feature shows “Not set”. Adding `Shift` makes a separate shortcut, so `C` and `Shift+C` can be used independently. Fixed keys cannot be changed: `W`/`A`/`S`/`D`, arrow keys (also with `Shift`), `Esc`, Return, `delete`, `Cmd+Z`, and `Cmd+Shift+Z`.
 
 ### Toolbar
 

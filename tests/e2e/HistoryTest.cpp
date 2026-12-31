@@ -102,9 +102,8 @@ void HistoryTest::earlierCapturesCanBeShown()
     showLater();
     QCOMPARE(difference(shownBesidesLongCapture(), current), "");
 
-    // 按住 Shift 也一样。
-    for (const Qt::Key key : {Qt::Key_Comma, Qt::Key_Comma, Qt::Key_Period, Qt::Key_Comma})
-        QTest::keyClick(m_overlay, key, Qt::ShiftModifier);
+    showEarlier();
+    showEarlier();
     QCOMPARE(difference(exported(), firstImage), "");
     // 当时没有截进去的也还在，可以把选区拖大。
     drag(m_overlay, kSelection.topLeft(), {10, 10});
@@ -711,7 +710,7 @@ void HistoryTest::restoreKeyHasNoOtherUse()
     }
 }
 
-// 用户换成了拖动时也收得到的键，拖到一半时按了也不起作用。
+// 用户换成了不会打出文字的键，拖到一半时按了也不起作用。
 void HistoryTest::draggingIsNotInterrupted()
 {
     Shortcuts::shared()->setShortcut(restoreSelectionCommand(), Qt::Key_Home);

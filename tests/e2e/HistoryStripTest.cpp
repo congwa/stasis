@@ -255,7 +255,7 @@ void HistoryStripTest::canceledCaptureIsNotKept()
     QVERIFY(cards().isEmpty());
 }
 
-// 退出再打开还在，新的在左边。原来按 < 打开的截图不受影响，仍然是退出就没有了。
+// 退出再打开还在，新的在左边。原来按 , 打开的截图不受影响，仍然是退出就没有了。
 void HistoryStripTest::screenshotsSurviveRestart()
 {
     takeColors({Qt::red, Qt::green});
@@ -411,7 +411,7 @@ void HistoryStripTest::limitsCanBeChanged()
 }
 
 // 关掉以后不再存新的，菜单栏里不再显示“历史截图…”，已经存下的还在，要清空才删除。
-// 按 < 和 > 接着改截过的图不受影响。
+// 按 , 和 . 接着改截过的图不受影响。
 void HistoryStripTest::historyCanBeTurnedOff()
 {
     const auto menuItems = [] {

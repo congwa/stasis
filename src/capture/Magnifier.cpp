@@ -151,17 +151,24 @@ bool Magnifier::eventFilter(QObject *object, QEvent *event)
     case QEvent::MouseButtonPress:
         trackMouse(static_cast<QWidget *>(object), static_cast<QMouseEvent *>(event)->position());
         return false;
-    // 旧版本里可以把这些键设成固定、复制等功能的快捷键。放大镜显示着时先给放大镜用，不触发快捷键。
+    // 旧版本里可以把 C 和 P 设成固定、复制等功能的快捷键。放大镜显示着时先给放大镜用，不触发快捷键。
     case QEvent::ShortcutOverride:
     case QEvent::KeyPress: {
         const auto *key = static_cast<QKeyEvent *>(event);
-        if (!isVisible() || !usesKey(key))
+        const bool isUsed = usesKey(key);
+        m_shiftAlone = isUsed && key->key() == Qt::Key_Shift;
+        if (!isVisible() || !isUsed)
             return false;
         event->accept();
-        if (event->type() == QEvent::KeyPress)
+        if (event->type() == QEvent::KeyPress && !m_shiftAlone)
             pressKey(key->key());
         return true;
     }
+    // Shift 可能是快捷键的一部分，松开时才知道有没有和别的键一起按。
+    case QEvent::KeyRelease:
+        if (static_cast<QKeyEvent *>(event)->key() == Qt::Key_Shift && m_shiftAlone && isVisible())
+            pressKey(Qt::Key_Shift);
+        return false;
     default:
         return false;
     }
@@ -170,8 +177,9 @@ bool Magnifier::eventFilter(QObject *object, QEvent *event)
 bool Magnifier::usesKey(const QKeyEvent *event)
 {
     // 按下 Shift 时，事件里已经带有 Shift 修饰键。
-    return !(event->modifiers() & ~Qt::ShiftModifier)
-        && (event->key() == Qt::Key_Shift || event->key() == Qt::Key_P || event->key() == Qt::Key_C);
+    if (event->key() == Qt::Key_Shift)
+        return !(event->modifiers() & ~Qt::ShiftModifier);
+    return !event->modifiers() && (event->key() == Qt::Key_P || event->key() == Qt::Key_C);
 }
 
 void Magnifier::pressKey(int key)

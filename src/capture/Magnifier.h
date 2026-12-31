@@ -50,6 +50,8 @@ private:
 
     QHash<QWidget *, platform::ScreenFrame> m_frames;
     bool m_active = false;
+    // 最后按下的键是单独的 Shift。
+    bool m_shiftAlone = false;
     // 鼠标所在屏幕的画面，和它的颜色到 sRGB 的转换。
     platform::ScreenFrame m_frame;
     QColorTransform m_toSRgb;

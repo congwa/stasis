@@ -406,7 +406,7 @@ void SettingsTest::everyGroupIsExplained()
                           "接着改上一张截图",
                           "接着改下一张截图",
                           "处理截图",
-                          "选好截图区域后可用，其中固定、保存和复制不用先选",
+                          "选好截图区域后可用，其中固定、复制文字、保存和复制不用先选",
                           "长截图",
                           "录屏",
                           "延时截图",
@@ -544,7 +544,7 @@ void SettingsTest::historyHintFollowsShortcut()
         Shortcuts::shared()->setShortcut(earlierCaptureCommand(), shortcut);
         QCoreApplication::processEvents();
     };
-    QCOMPARE(hint(), "截图时按 < 打开上一张截过的图，选区和标注都在，能接着改。退出 Stasis 后清空。");
+    QCOMPARE(hint(), "截图时按 , 打开上一张截过的图，选区和标注都在，能接着改。退出 Stasis 后清空。");
     change(Qt::Key_F5);
     QCOMPARE(hint(), "截图时按 F5 打开上一张截过的图，选区和标注都在，能接着改。退出 Stasis 后清空。");
 

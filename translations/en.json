@@ -45,7 +45,7 @@
   "settings.shortcuts.beforeSelection": "Screen and selection",
   "settings.shortcuts.beforeSelection.hint": "Work as soon as you start a screenshot",
   "settings.shortcuts.afterSelection": "Screenshot actions",
-  "settings.shortcuts.afterSelection.hint": "Need a selected area, except pin, save, and copy",
+  "settings.shortcuts.afterSelection.hint": "Need a selected area, except pin, copy text, save, and copy",
   "settings.shortcuts.annotation.hint": "After you select an area, press once to open, again to close",
   "settings.shortcuts.press": "Press shortcut",
   "settings.shortcuts.none": "Not set",

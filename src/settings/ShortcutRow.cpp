@@ -66,9 +66,7 @@ ShortcutRow::ShortcutRow(Command command, QWidget *parent)
         layout->addWidget(createNote(m_command.availability, this), 1, 1);
     layout->addWidget(m_problem, 2, 1, 1, 3);
 
-    const auto showShortcut = [this] {
-        m_field->setShown(shortcutText(m_command, Shortcuts::shared()->shortcut(m_command)));
-    };
+    const auto showShortcut = [this] { m_field->setShown(ui::shortcutText(Shortcuts::shared()->shortcut(m_command))); };
     showShortcut();
     connect(Shortcuts::shared(), &Shortcuts::changed, this, showShortcut);
     connect(m_field, &ui::ShortcutField::recordingChanged, this, [this](bool recording) {

@@ -54,6 +54,17 @@ void ArrowKeysTest::keysMoveMouse()
         answerDialogs({&QDialog::reject});
     tapKey(m_overlay, key, 1, Qt::ControlModifier);
     QCOMPARE(QCursor::pos(), start + offset * 3);
+    // 和 Shift 一起按时，字母也是快捷键，方向键照常移动鼠标。按住鼠标时也一样。
+    const bool isLetter = QChar::isLetter(char32_t(key));
+    open({plainFrame()});
+    for (const bool held : {false, true}) {
+        QCursor::setPos(start);
+        if (held)
+            pressMouse(m_overlay, start);
+        tapKey(m_overlay, key, 2, Qt::ShiftModifier);
+        QCOMPARE(QCursor::pos(), isLetter ? start : start + offset * 2);
+    }
+    releaseMouse(m_overlay);
 }
 
 void ArrowKeysTest::heldKeysKeepMoving()

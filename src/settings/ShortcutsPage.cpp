@@ -156,7 +156,7 @@ QString ShortcutsPage::problemWith(const Command &command, const QKeySequence &s
 #endif
     }
     if (const QString use = Shortcuts::shared()->useOf(shortcut, command); !use.isEmpty())
-        return tr("settings.shortcuts.used").arg(shortcutText(command, shortcut), use);
+        return tr("settings.shortcuts.used").arg(ui::shortcutText(shortcut), use);
     if (command.isGlobal && !m_globalShortcuts->hotkey(command)->setShortcut(shortcut))
         return takenProblem(shortcut);
     return {};
