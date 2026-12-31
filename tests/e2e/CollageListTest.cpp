@@ -29,6 +29,8 @@ private slots:
     void transparentImagesAreJoined();
     void overlapsAreSuggestedInOrder();
     void dismissedImagesCanStillBeJoined();
+    void similarRowsAreJoinedInAnyOrder_data();
+    void similarRowsAreJoinedInAnyOrder();
     void unrelatedImagesAreNotJoined_data();
     void unrelatedImagesAreNotJoined();
     void joinButtonsHideWhileDragging();
@@ -447,6 +449,34 @@ void CollageListTest::dismissedImagesCanStillBeJoined()
     pressInCollage(QKeySequence::Undo);
     QCOMPARE(suggestion(), "");
     QVERIFY(rowButton("合成一张"));
+}
+
+void CollageListTest::similarRowsAreJoinedInAnyOrder_data()
+{
+    QTest::addColumn<QList<QRect>>("parts");
+    QTest::newRow("先放上面的") << QList<QRect>{{0, 0, 600, 400}, {0, 100, 600, 500}};
+    QTest::newRow("先放下面的") << QList<QRect>{{0, 100, 600, 500}, {0, 0, 600, 400}};
+}
+
+// 待办清单这样每行都差不多的页面，截成两张以后不管先放哪一张，都能合成，换了顺序也一样。
+void CollageListTest::similarRowsAreJoinedInAnyOrder()
+{
+    QFETCH(QList<QRect>, parts);
+    ScrollingPage page = webPage({600, 600});
+    page.page.fill(Qt::white);
+    QPainter painter(&page.page);
+    for (int row = 0; row < 15; ++row) {
+        painter.fillRect(0, row * 40, 600, 1, QColor::fromRgb(220, 220, 220));
+        painter.fillRect(20, row * 40 + 12, 16, 16, QColor::fromRgb(60, 120, 220));
+        painter.fillRect(60, row * 40 + 14, 80 + (row * row * 7 + row * 3) % 4 * 37, 12, QColor::fromRgb(40, 40, 40));
+    }
+    painter.end();
+    openCollage({page.page.copy(parts[0]), page.page.copy(parts[1])});
+    QCOMPARE(suggestion(), "第 1 张和第 2 张有一段内容相同，可以合成一张");
+    dragRow(0, 1);
+    QCOMPARE(suggestion(), "第 1 张和第 2 张有一段内容相同，可以合成一张");
+    QTest::mouseClick(rowButton("合成一张"), Qt::LeftButton);
+    QCOMPARE(difference(copiedCollage(), page.page), "");
 }
 
 void CollageListTest::unrelatedImagesAreNotJoined_data()

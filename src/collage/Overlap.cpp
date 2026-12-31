@@ -125,15 +125,20 @@ std::optional<int> findShift(const RowPrints &last, const RowPrints &next)
 
 std::optional<Overlap> findOverlap(const QImage &first, const QImage &second)
 {
+    // 只在后一张里隔几行取样。每行都差不多的页面，取样的是哪一张会影响找不找得到，所以反过来再找一次，结果才不分先后。
+    const auto find = [](const QImage &one, const QImage &other, Qt::Orientation direction) {
+        const auto overlap = findOverlap(one, other, direction);
+        return overlap ? overlap : findOverlap(other, one, direction);
+    };
     if (first.width() == second.width()) {
-        if (auto overlap = findOverlap(first, second, Qt::Vertical))
+        if (auto overlap = find(first, second, Qt::Vertical))
             return overlap;
     }
     if (first.height() != second.height())
         return std::nullopt;
     // 左边转到上面。
     const QTransform turn = QTransform().rotate(90);
-    return findOverlap(first.transformed(turn), second.transformed(turn), Qt::Horizontal);
+    return find(first.transformed(turn), second.transformed(turn), Qt::Horizontal);
 }
 
 QImage join(const Overlap &overlap)
