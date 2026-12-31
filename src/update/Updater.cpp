@@ -5,7 +5,6 @@
 
 #include <QApplication>
 #include <QCryptographicHash>
-#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSettings>
@@ -23,13 +22,14 @@ namespace {
 
 using namespace std::chrono_literals;
 
-// 最新的正式版本，不包括草稿和预发布的。不登录时，同一个网络每小时最多查 60 次。
-constexpr auto kLatestRelease = "https://api.github.com/repos/lainbo/stasis/releases/latest";
-// 安装包的文件名在版本号后面的部分，和 scripts/package.sh、scripts/package.ps1 生成的一样。
+// 最新正式版的更新清单，由 scripts/release_manifest.py 生成，和安装包一起上传。
+// 不用 api.github.com：不登录时，同一个网络每小时最多查 60 次。
+constexpr auto kLatestRelease = "https://github.com/lainbo/stasis/releases/latest/download/latest.json";
+// 清单里对应当前系统的安装包键名，和 scripts/release_manifest.py 生成的一样。
 #ifdef Q_OS_WIN
-constexpr auto kPackageEnding = "-Setup.exe";
+constexpr auto kPlatform = "windows";
 #else
-constexpr auto kPackageEnding = ".dmg";
+constexpr auto kPlatform = "macos";
 #endif
 constexpr auto kCheckInterval = 24h;
 // 每隔这么久看一次有没有到时间。检查失败时不用等一天，电脑睡眠以后也不会错过。
@@ -155,15 +155,13 @@ void Updater::requestLatest(std::function<void()> onReady, std::function<void(co
         QUrl(kLatestRelease),
         [this, onReady = std::move(onReady), onProblem = std::move(onProblem)](const platform::HttpResponse &response) {
             const auto explain = [](const QString &problem) { return tr("update.checkFailed").arg(problem); };
-            // 还没有发布过任何版本时，状态码是 404，回答里没有版本号。
-            if (const QString problem = problemWith(response); response.status != 404 && !problem.isEmpty()) {
+            if (const QString problem = problemWith(response); !problem.isEmpty()) {
                 onProblem(explain(problem));
                 return;
             }
             m_nextCheck.setRemainingTime(kCheckInterval);
             const QJsonObject json = QJsonDocument::fromJson(response.body).object();
-            // 标签是 v 加上版本号。
-            const QString version = json["tag_name"].toString().mid(1);
+            const QString version = json["version"].toString();
             if (m_installer && version == m_release.version) {
                 onReady();
                 return;
@@ -177,22 +175,18 @@ void Updater::requestLatest(std::function<void()> onReady, std::function<void(co
                 enter(Stage::UpToDate);
                 return;
             }
-            const QJsonArray assets = json["assets"].toArray();
-            const auto found = std::ranges::find_if(assets, [&](const QJsonValue &asset) {
-                return asset["name"] == "Stasis-" + version + kPackageEnding && asset["state"] == "uploaded";
-            });
-            if (found == assets.end()) {
+            const QJsonObject package = json["packages"].toObject()[kPlatform].toObject();
+            if (package.isEmpty()) {
                 enter(Stage::Unknown);
                 onProblem(explain(tr("update.packageMissing").arg(version)));
                 return;
             }
-            const QJsonObject package = found->toObject();
             m_release = {
                 .version = version,
-                .notes = json["body"].toString(),
-                .package = QUrl(package["browser_download_url"].toString()),
+                .notes = json["notes"].toString(),
+                .package = QUrl(package["url"].toString()),
                 .packageSize = package["size"].toInteger(),
-                .packageDigest = package["digest"].toString(),
+                .packageSha256 = package["sha256"].toString(),
             };
             offer();
         });
@@ -258,8 +252,8 @@ void Updater::prepare(const platform::HttpResponse &response)
     QString problem = problemWith(response);
     // 安装包和校验值都来自 GitHub，所以只能发现下载出错。Windows 的安装包没有签名，有人用作者的账号换掉它时发现不了。
     if (problem.isEmpty()
-        && m_release.packageDigest
-            != "sha256:" + QCryptographicHash::hash(response.body, QCryptographicHash::Sha256).toHex())
+        && m_release.packageSha256
+            != QString::fromLatin1(QCryptographicHash::hash(response.body, QCryptographicHash::Sha256).toHex()))
         problem = tr("update.wrongContent");
     if (!problem.isEmpty()) {
         // 网络断了和检查失败时一样，一小时后再试。

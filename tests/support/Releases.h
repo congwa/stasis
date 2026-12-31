@@ -3,40 +3,40 @@
 #include "support/Fakes.h"
 
 #include <QCryptographicHash>
-#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 
 inline const QByteArray kPackage = "新版本的安装包";
 
-// 安装包的文件名在版本号后面的部分，这个系统的和另一个系统的。
+// 清单里的平台名和安装包文件名在版本号后面的部分，这个系统的和另一个系统的。
 #ifdef Q_OS_WIN
+inline const QString kPlatform = "windows";
+inline const QString kForeignPlatform = "macos";
 inline const QString kPackageEnding = "-Setup.exe";
 inline const QString kForeignPackageEnding = ".dmg";
 #else
+inline const QString kPlatform = "macos";
+inline const QString kForeignPlatform = "windows";
 inline const QString kPackageEnding = ".dmg";
 inline const QString kForeignPackageEnding = "-Setup.exe";
 #endif
 
-// GitHub 对“最新的 Release”的回答，只留下用到的内容。
-inline platform::HttpResponse latestRelease(const QString &tag, const QString &notes = {},
-                                            const QString &packageState = "uploaded",
-                                            const QStringList &endings = {kForeignPackageEnding, kPackageEnding})
+// 发布在 GitHub Release 里的更新清单 latest.json。
+inline platform::HttpResponse latestRelease(const QString &version, const QString &notes = {},
+                                            const QStringList &platforms = {kForeignPlatform, kPlatform})
 {
-    const QString version = tag.mid(1);
-    const QByteArray hash = QCryptographicHash::hash(kPackage, QCryptographicHash::Sha256).toHex();
-    const auto asset = [&](const QString &name) {
-        return QJsonObject{
-            {"name", name},
-            {"state", packageState},
-            {"size", 200},
-            {"digest", "sha256:" + QString::fromLatin1(hash)},
-            {"browser_download_url", "https://github.com/lainbo/stasis/releases/download/" + tag + "/" + name},
-        };
-    };
-    QJsonArray assets{asset("Source.zip")};
-    for (const QString &ending : endings)
-        assets.append(asset("Stasis-" + version + ending));
-    const QJsonObject release{{"tag_name", tag}, {"body", notes}, {"assets", assets}};
-    return {.status = 200, .body = QJsonDocument(release).toJson()};
+    const QString sha256 = QString::fromLatin1(QCryptographicHash::hash(kPackage, QCryptographicHash::Sha256).toHex());
+    QJsonObject packages;
+    for (const QString &platform : platforms) {
+        const QString ending = platform == kPlatform ? kPackageEnding : kForeignPackageEnding;
+        const QString name = "Stasis-" + version + ending;
+        packages.insert(platform,
+                        QJsonObject{
+                            {"url", "https://github.com/lainbo/stasis/releases/download/v" + version + "/" + name},
+                            {"size", 200},
+                            {"sha256", sha256},
+                        });
+    }
+    const QJsonObject manifest{{"version", version}, {"notes", notes}, {"packages", packages}};
+    return {.status = 200, .body = QJsonDocument(manifest).toJson()};
 }

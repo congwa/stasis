@@ -259,13 +259,13 @@ void TextFitTest::updatesFit()
     FakeHttpRequest::answer({.status = 503});
     check("检查更新失败", m_settings.get());
     checkNow();
-    FakeHttpRequest::answer(latestRelease("v" + version, {}, "open"));
+    FakeHttpRequest::answer(latestRelease(version, {}, {kForeignPlatform}));
     check("安装包还没传完", m_settings.get());
     checkNow();
-    FakeHttpRequest::answer(latestRelease("v10.10.10"));
+    FakeHttpRequest::answer(latestRelease("10.10.10"));
     check("已经是最新版本", m_settings.get());
     checkNow();
-    FakeHttpRequest::answer(latestRelease("v" + version, "- 1\n- 2"));
+    FakeHttpRequest::answer(latestRelease(version, "- 1\n- 2"));
     check("有新版本", m_settings.get());
 
     m_updater->setInstallsAutomatically(false);
@@ -278,12 +278,12 @@ void TextFitTest::updatesFit()
     check("准备重启", m_settings.get());
     m_updater->setDownloadsAutomatically(false);
     checkNow();
-    FakeHttpRequest::answer(latestRelease("v10.10.10"));
+    FakeHttpRequest::answer(latestRelease("10.10.10"));
     checkNow();
-    FakeHttpRequest::answer(latestRelease("v" + version, "- 1\n- 2"));
+    FakeHttpRequest::answer(latestRelease(version, "- 1\n- 2"));
 
     clickPushButton(m_settings.get(), tr("settings.updates.update"));
-    FakeHttpRequest::answer(latestRelease("v" + version));
+    FakeHttpRequest::answer(latestRelease(version));
     FakeHttpRequest::current->onProgress(100);
     check("正在下载", m_settings.get());
     FakeHttpRequest::answer({.status = 200, .body = "不是安装包"});
@@ -291,7 +291,7 @@ void TextFitTest::updatesFit()
     for (const QString &problem : {tr("update.wrongSignature"), tr("update.wrongApp").arg(version),
                                    tr("update.oldSystem").arg("26.0"), tr("update.cannotOpen")}) {
         clickPushButton(m_settings.get(), tr("settings.updates.update"));
-        FakeHttpRequest::answer(latestRelease("v" + version));
+        FakeHttpRequest::answer(latestRelease(version));
         FakeHttpRequest::answer({.status = 200, .body = kPackage});
         check("正在安装", m_settings.get());
         FakeInstaller::finish(problem);
@@ -301,14 +301,14 @@ void TextFitTest::updatesFit()
                                    tr("update.noPermission").arg("/Applications")}) {
         FakeInstaller::obstacle = problem;
         clickPushButton(m_settings.get(), tr("settings.updates.update"));
-        FakeHttpRequest::answer(latestRelease("v" + version));
+        FakeHttpRequest::answer(latestRelease(version));
         check("不能更新", m_settings.get());
     }
     FakeInstaller::obstacle.clear();
 
     m_updater->setCapturing(true);
     clickPushButton(m_settings.get(), tr("settings.updates.update"));
-    FakeHttpRequest::answer(latestRelease("v" + version));
+    FakeHttpRequest::answer(latestRelease(version));
     FakeHttpRequest::answer({.status = 200, .body = kPackage});
     FakeInstaller::finish();
     check("截图结束后更新", m_settings.get());

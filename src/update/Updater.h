@@ -18,7 +18,7 @@ class UpdateInstaller;
 
 namespace stasis::update {
 
-// 从 GitHub 的 Release 检查新版本，下载并替换现在的程序。创建后马上检查一次，之后每天一次。
+// 从 GitHub Release 里的更新清单检查新版本，下载并替换现在的程序。创建后马上检查一次，之后每天一次。
 // 找到以后要不要自动下载和安装由用户选择，保存在 QSettings 里。
 class Updater : public QObject {
     Q_OBJECT
@@ -82,8 +82,8 @@ private:
         QString notes;
         QUrl package;
         qint64 packageSize = 0;
-        // 安装包的校验值，形如 sha256:4fd0…。
-        QString packageDigest;
+        // 安装包的 SHA-256 校验值，小写十六进制。
+        QString packageSha256;
     };
 
     void enter(Stage stage, const QString &problem = {});
