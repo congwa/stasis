@@ -120,7 +120,10 @@ void Application::createMenu()
     m_menu.addSeparator();
     m_menu.addAction(tr("menu.collage"), qApp, [] { collage::showCollage(); });
     m_menu.addAction(tr("menu.trim"), qApp, [] { trim::showTrim(); });
-    m_menu.addAction(tr("menu.history"), this, &Application::toggleHistory);
+    // 关闭历史截图时不显示。
+    QAction *historyAction = m_menu.addAction(tr("menu.history"), this, &Application::toggleHistory);
+    connect(&m_menu, &QMenu::aboutToShow, historyAction,
+            [this, historyAction] { historyAction->setVisible(m_archive.isEnabled()); });
     m_menu.addSeparator();
     // 有新版本时才显示。
     QAction *updateAction = m_menu.addAction({}, this, [this] {

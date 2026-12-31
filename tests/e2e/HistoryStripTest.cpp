@@ -1,6 +1,7 @@
 #include "support/Fixture.h"
 #include "support/VoiceOver.h"
 
+#include "app/Application.h"
 #include "capture/HistoryStrip.h"
 #include "capture/ScreenshotArchive.h"
 #include "ui/Language.h"
@@ -13,6 +14,7 @@
 #include <QImageReader>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -408,15 +410,57 @@ void HistoryStripTest::limitsCanBeChanged()
     QCOMPARE(spinBox("archiveLimit")->value(), 2);
 }
 
-// 关掉以后不再存新的，已经存下的还在，要清空才删除。
+// 关掉以后不再存新的，菜单栏里不再显示“历史截图…”，已经存下的还在，要清空才删除。
+// 按 < 和 > 接着改截过的图不受影响。
 void HistoryStripTest::historyCanBeTurnedOff()
 {
-    takeCapture(plainFrame());
+    const auto menuItems = [] {
+        QMenu *menu = nullptr;
+        for (QWidget *widget : QApplication::topLevelWidgets()) {
+            if (auto *found = qobject_cast<QMenu *>(widget); found && !found->parentWidget())
+                menu = found;
+        }
+        preparedWindows.insert(menu);
+        menu->popup({});
+        QStringList items;
+        for (const QAction *action : menu->actions()) {
+            if (action->isVisible() && !action->isSeparator())
+                items.append(action->text());
+        }
+        menu->close();
+        return items;
+    };
+
+    m_session.reset();
+    m_globalShortcuts.unregisterAll();
+    auto application = std::make_unique<Application>();
+    QVERIFY(menuItems().contains("历史截图…"));
+
+    const QImage first = takeCapture(gradientFrame());
     openSettingsPage("截图");
     QVERIFY(settingsOption(kKeepOption)->isChecked());
     QTest::mouseClick(settingsOption(kKeepOption), Qt::LeftButton, {}, {10, 10});
-    takeCapture(plainFrame());
+    QVERIFY(!menuItems().contains("历史截图…"));
+    QVERIFY(menuItems().contains("图片拼接…"));
+    QVERIFY(menuItems().contains("视频剪辑…"));
+    // 退出后重新打开，依然不显示。
+    application.reset();
+    m_globalShortcuts.unregisterAll();
+    application = std::make_unique<Application>();
+    QVERIFY(!menuItems().contains("历史截图…"));
+
+    const QImage second = takeCapture(plainFrame());
     QCOMPARE(files().size(), 1);
+    open({grayFrame()});
+    showEarlier();
+    QCOMPARE(difference(exported(), second), "");
+    showEarlier();
+    QCOMPARE(difference(exported(), first), "");
+    showLater();
+    showLater();
+    QVERIFY(!m_overlay->hasSelection());
+    m_session.reset();
+
     toggle();
     QCOMPARE(cards().size(), 1);
     clickOnCard(0, "delete");
@@ -425,6 +469,7 @@ void HistoryStripTest::historyCanBeTurnedOff()
     openSettingsPage("截图");
     QVERIFY(!settingsOption(kKeepOption)->isChecked());
     QTest::mouseClick(settingsOption(kKeepOption), Qt::LeftButton, {}, {10, 10});
+    QVERIFY(menuItems().contains("历史截图…"));
     takeCapture(plainFrame());
     QCOMPARE(files().size(), 1);
 }

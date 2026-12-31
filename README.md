@@ -168,7 +168,7 @@ Rest the mouse on an image to see three buttons:
 | Save as a file | Works like saving during a screenshot. If “Save directly, without a dialog” is on, you don’t choose a place |
 | Delete from history | Deletes it right away, without asking |
 
-Screenshots are kept for 7 days, up to 100 of them, and older or extra ones are deleted automatically. To change this, click the Stasis icon in the menu bar, choose “Settings…”, then “Screenshots” on the left. Under “Screenshot history” you can choose 1 to 365 days and 1 to 500 screenshots. If you lower them, the extra ones are deleted right away. To stop storing screenshots, turn off “Keep screenshots you copy, save, or pin”. The ones already stored stay until they expire. To delete them all right away, click “Clear screenshot history…”.
+Screenshots are kept for 7 days, up to 100 of them, and older or extra ones are deleted automatically. To change this, click the Stasis icon in the menu bar, choose “Settings…”, then “Screenshots” on the left. Under “Screenshot history” you can choose 1 to 365 days and 1 to 500 screenshots. If you lower them, the extra ones are deleted right away. To stop storing screenshots, turn off “Keep screenshots you copy, save, or pin”. “Screenshot history…” isn’t shown in the menu while it is off, and the ones already stored stay until they expire. To delete them all right away, click “Clear screenshot history…”.
 
 The images stay on this computer, as PNG files that aren’t encrypted, in the folder `~/Library/Application Support/Stasis/History`. Deleting Stasis doesn’t delete them, so clear the history first if you stop using Stasis.
 
