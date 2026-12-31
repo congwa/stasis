@@ -1,8 +1,10 @@
 #include "support/Fixture.h"
 
 #include <QApplication>
+#include <QClipboard>
 #include <QCursor>
 #include <QElapsedTimer>
+#include <QSignalSpy>
 #include <QVariantAnimation>
 #include <QWheelEvent>
 
@@ -25,7 +27,26 @@ private slots:
     void previewGlidesBetweenTargets();
     void previewIgnoresPassedTargets();
     void clickSelectsWhatIsUnderMouse();
+    void previewIsUsedWithoutClick_data();
+    void previewIsUsedWithoutClick();
+    void previewTextCanBeCopied();
+    void previewIsUsedBeforeItSettles();
+    void previewIsUsedOnScreenUnderMouse();
+    void previewIsUsedAtScreenEdge();
+    void heldMouseDoesNotUsePreview();
+    void nothingIsUsedWithoutPreview();
+
+private:
+    // 不点击，按 F 固定识别出的范围，返回贴图的位置。
+    QRect pinnedPreview();
 };
+
+QRect PreviewTest::pinnedPreview()
+{
+    qDeleteAll(pins());
+    QTest::keyClick(m_overlay, Qt::Key_F);
+    return pins().size() == 1 ? pins().first()->geometry() : QRect();
+}
 
 void PreviewTest::windowUnderMouseIsPreviewed()
 {
@@ -433,6 +454,192 @@ void PreviewTest::clickSelectsWhatIsUnderMouse()
     QCOMPARE(brightArea(), kPostText);
     QTest::mouseClick(m_overlay, Qt::LeftButton, {}, {450, 430});
     QCOMPARE(m_overlay->selection(), kPost);
+}
+
+void PreviewTest::previewIsUsedWithoutClick_data()
+{
+    QTest::addColumn<QKeySequence>("shortcut");
+    QTest::newRow("固定") << QKeySequence(Qt::Key_F);
+    QTest::newRow("鼠标中键") << QKeySequence();
+    QTest::newRow("复制") << QKeySequence(QKeySequence::Copy);
+    QTest::newRow("回车") << QKeySequence(Qt::Key_Return);
+    QTest::newRow("小键盘的回车") << QKeySequence(Qt::Key_Enter);
+    QTest::newRow("保存") << QKeySequence(QKeySequence::Save);
+}
+
+// 不用先点一下选中，直接处理识别出的范围，结果和选中以后再处理一样。
+void PreviewTest::previewIsUsedWithoutClick()
+{
+    QFETCH(QKeySequence, shortcut);
+    const auto preview = [this] {
+        open({gradientFrame()}, kWindows);
+        hover(m_overlay, kInPost);
+        FakeFinder::current->answer(kPostElements);
+        // 用滚轮扩大以后是外面那一层。
+        turnWheel(m_overlay, kInPost, 1);
+    };
+    preview();
+    QTest::mouseClick(m_overlay, Qt::LeftButton, {}, kInPost);
+    QCOMPARE(m_overlay->selection(), kPost);
+    const QImage expected = exported();
+
+    preview();
+    QGuiApplication::clipboard()->clear();
+    QSignalSpy finished(m_session.get(), &CaptureSession::finished);
+    QImage image;
+    if (shortcut == QKeySequence::Save) {
+        const QTemporaryDir directory;
+        const QString path = directory.filePath("截图.png");
+        saveWith([&](QFileDialog *dialog) {
+            dialog->selectFile(path);
+            QMetaObject::invokeMethod(dialog, "accept");
+        });
+        image = QImage(path).convertToFormat(expected.format());
+        image.setDevicePixelRatio(kScale);
+    } else if (shortcut.isEmpty()) {
+        QTest::mouseClick(m_overlay, Qt::MiddleButton, {}, kInPost);
+    } else {
+        QTest::keySequence(m_overlay, shortcut);
+    }
+    QCOMPARE(finished.count(), 1);
+    if (!pins().isEmpty()) {
+        QCOMPARE(pins().size(), 1);
+        QCOMPARE(pins().first()->geometry(), kPost);
+        image = copiedPin(pins().first());
+    } else if (image.isNull()) {
+        image = QGuiApplication::clipboard()->image();
+    }
+    QCOMPARE(difference(image, expected), "");
+
+    // 和框选过的一样，下次可以恢复这个选区，也可以接着改这张截图。
+    open({plainFrame()});
+    QTest::keyClick(m_overlay, Qt::Key_Space);
+    QCOMPARE(m_overlay->selection(), kPost);
+    showEarlier();
+    QCOMPARE(difference(exported(), expected), "");
+}
+
+void PreviewTest::previewTextCanBeCopied()
+{
+    open({textFrame({{{320, 260}, "窗口里的文字"}, {{120, 560}, "窗口外面"}})}, kWindows);
+    hover(m_overlay, {400, 300});
+    QGuiApplication::clipboard()->clear();
+    QSignalSpy finished(m_session.get(), &CaptureSession::finished);
+    QTest::keyClick(m_overlay, Qt::Key_O);
+    QVERIFY(finished.wait());
+    QCOMPARE(QGuiApplication::clipboard()->text(), "窗口里的文字");
+}
+
+// 移过去马上按键，预览框还没跟上，处理的也是鼠标下面的，和点击时选中的一样。
+void PreviewTest::previewIsUsedBeforeItSettles()
+{
+    open({plainFrame()}, kWindows);
+    hover(m_overlay, {150, 300});
+    QCOMPARE(brightArea(), kVisibleBackWindow);
+    hover(m_overlay, {400, 300});
+    QCOMPARE(pinnedPreview(), kFrontWindow);
+
+    // 程序还没回答新位置的元素。
+    open({plainFrame()}, kWindows);
+    hover(m_overlay, kInPost);
+    FakeFinder::current->answer(kPostElements);
+    QCOMPARE(brightArea(), kPostText);
+    hover(m_overlay, {450, 430});
+    QCOMPARE(pinnedPreview(), kPost);
+
+    // 远程控制软件发出的点击可能没有先移动鼠标。
+    qDeleteAll(pins());
+    open({plainFrame()}, kWindows);
+    hover(m_overlay, {150, 300});
+    QTest::mouseClick(m_overlay, Qt::MiddleButton, {}, {400, 300});
+    QCOMPARE(pins().size(), 1);
+    QCOMPARE(pins().first()->geometry(), kFrontWindow);
+}
+
+// 按键可能由另一块屏幕的窗口接收，处理的是鼠标所在的那块屏幕上的部分。
+void PreviewTest::previewIsUsedOnScreenUnderMouse()
+{
+    constexpr QRect window(500, 100, 600, 300);
+    open({plainFrame(), plainFrame({kScreenSize.width(), 0})}, {{window, 0}});
+    hover(m_overlay, {700, 200});
+    hover(secondOverlay(), {100, 200});
+    m_overlay->activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(m_overlay));
+    QCOMPARE(pinnedPreview(), QRect(800, 100, 300, 300));
+}
+
+// 鼠标贴着屏幕的右边和下边时，坐标带小数，取整以后不能跑到屏幕外面。
+void PreviewTest::previewIsUsedAtScreenEdge()
+{
+    constexpr QRect window(500, 300, 300, 300);
+    const QPointF corner(kScreenSize.width() - 0.004, kScreenSize.height() - 0.004);
+    const auto send = [&](QEvent::Type type, Qt::MouseButton button) {
+        QMouseEvent event(type, corner, corner, button, button, {});
+        QCoreApplication::sendEvent(m_overlay, &event);
+    };
+    open({plainFrame()}, {{window, 0}});
+    send(QEvent::MouseMove, Qt::NoButton);
+    QCOMPARE(pinnedPreview(), window);
+
+    qDeleteAll(pins());
+    open({plainFrame()}, {{window, 0}});
+    send(QEvent::MouseButtonPress, Qt::MiddleButton);
+    QCOMPARE(pins().size(), 1);
+    QCOMPARE(pins().first()->geometry(), window);
+
+    // 放弃选区以后，重新识别鼠标下面的窗口。
+    open({plainFrame()}, {{window, 0}});
+    QTest::mouseClick(m_overlay, Qt::LeftButton, {}, {600, 400});
+    QCOMPARE(m_overlay->selection(), window);
+    send(QEvent::MouseButtonPress, Qt::RightButton);
+    send(QEvent::MouseButtonRelease, Qt::RightButton);
+    QVERIFY(!m_overlay->hasSelection());
+    QCOMPARE(pinnedPreview(), window);
+}
+
+// 按着左键时还不知道是点击还是框选，松开之前不处理预览的范围。
+void PreviewTest::heldMouseDoesNotUsePreview()
+{
+    open({gradientFrame()}, kWindows);
+    pressMouse(m_overlay, {400, 300});
+    QGuiApplication::clipboard()->clear();
+    QSignalSpy finished(m_session.get(), &CaptureSession::finished);
+    tapKey(m_overlay, Qt::Key_C, 1, Qt::ControlModifier);
+    for (const Qt::Key key : {Qt::Key_Return, Qt::Key_F, Qt::Key_O})
+        tapKey(m_overlay, key);
+    QTest::mouseClick(m_overlay, Qt::MiddleButton, {}, {400, 300});
+    QCOMPARE(finished.count(), 0);
+    QVERIFY(pins().isEmpty());
+    QVERIFY(!m_overlay->hasSelection());
+    releaseMouse(m_overlay);
+    QCOMPARE(m_overlay->selection(), kFrontWindow);
+
+    // 已经拖出范围时，复制的是拖出来的。
+    open({gradientFrame()}, kWindows);
+    QTest::mousePress(m_overlay, Qt::LeftButton, {}, {400, 300});
+    QTest::mouseMove(m_overlay, {500, 350});
+    QTest::keyClick(m_overlay, Qt::Key_Return);
+    const QRect pixels(QPoint(400, 300) * kScale, QSize(100, 50) * kScale);
+    QCOMPARE(difference(QGuiApplication::clipboard()->image(), gradientFrame().image.copy(pixels)), "");
+    QCursor::setPos(0, 0);
+}
+
+// 鼠标不在截图窗口上时没有预览。
+void PreviewTest::nothingIsUsedWithoutPreview()
+{
+    QCursor::setPos(-100, -100);
+    open({plainFrame()}, kWindows);
+    QVERIFY(brightArea().isEmpty());
+    QGuiApplication::clipboard()->clear();
+    QSignalSpy finished(m_session.get(), &CaptureSession::finished);
+    for (const QKeySequence &shortcut : {QKeySequence(Qt::Key_F), QKeySequence(Qt::Key_O), QKeySequence(Qt::Key_Return),
+                                         QKeySequence(QKeySequence::Copy), QKeySequence(QKeySequence::Save)})
+        QTest::keySequence(m_overlay, shortcut);
+    QCOMPARE(finished.count(), 0);
+    QVERIFY(m_overlay->isEnabled() && !m_overlay->hasSelection());
+    QVERIFY(pins().isEmpty());
+    QVERIFY(QGuiApplication::clipboard()->image().isNull());
+    QCursor::setPos(0, 0);
 }
 
 static const bool registered = registerTest<PreviewTest>();

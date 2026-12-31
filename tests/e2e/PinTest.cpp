@@ -14,7 +14,7 @@ class PinTest : public Fixture {
 private slots:
     void pinAppearsInPlace_data();
     void pinAppearsInPlace();
-    void middleClickPinsOnlySelection();
+    void middleClickElsewhereDoesNothing();
     void longCaptureCanBePinned_data();
     void longCaptureCanBePinned();
     void pinCanBeResized_data();
@@ -81,15 +81,20 @@ void PinTest::pinAppearsInPlace()
     QCOMPARE(pin->geometry(), kSelection);
 }
 
-// 没有选区，或者点在工具栏上时，中键没有作用。
-void PinTest::middleClickPinsOnlySelection()
+// 点在工具栏上，或者选区在另一块屏幕上时，中键没有作用。
+void PinTest::middleClickElsewhereDoesNothing()
 {
     QTest::mouseClick(m_overlay, Qt::MiddleButton, {}, toolbar()->geometry().topLeft() + QPoint(2, 2));
     QVERIFY(m_overlay->isVisible());
-    open({plainFrame()});
-    QTest::mouseClick(m_overlay, Qt::MiddleButton, {}, {300, 200});
-    QVERIFY(m_overlay->isVisible());
     QVERIFY(pins().isEmpty());
+
+    screensCanJoin = false;
+    open({plainFrame(), plainFrame({kScreenSize.width(), 0})}, kWindows);
+    QTest::mouseClick(m_overlay, Qt::LeftButton, {}, {400, 300});
+    QCOMPARE(m_overlay->selection(), kFrontWindow);
+    QTest::mouseClick(secondOverlay(), Qt::MiddleButton, {}, {300, 200});
+    QVERIFY(pins().isEmpty());
+    QCOMPARE(m_overlay->selection(), kFrontWindow);
 }
 
 void PinTest::longCaptureCanBePinned_data()

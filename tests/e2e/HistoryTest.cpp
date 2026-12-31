@@ -19,6 +19,7 @@ private slots:
     void currentCaptureIsKeptWhileBrowsing();
     void onlyFinishedCapturesAreKept();
     void earlierCaptureCanBeReselected();
+    void previewOfEarlierCaptureCanBeUsed();
     void earlierLongCaptureCanBeShown();
     void longCaptureContinuesAfterBrowsing();
     void earlierCapturesFollowScreens();
@@ -262,6 +263,32 @@ void HistoryTest::earlierCaptureCanBeReselected()
     QCOMPARE(m_overlay->selection(), kFrontWindow);
     const QRect pixels(kFrontWindow.topLeft() * kScale, kFrontWindow.size() * kScale);
     QCOMPARE(difference(exported(), plainFrame().image.copy(pixels)), "");
+}
+
+// 看截过的图时放弃选区，识别的是那次截图里的窗口。换回现在的画面以后，识别的是现在的。
+void HistoryTest::previewOfEarlierCaptureCanBeUsed()
+{
+    open({gradientFrame()}, kWindows);
+    QTest::mouseClick(m_overlay, Qt::LeftButton, {}, {400, 300});
+    QTest::keyClick(m_overlay, Qt::Key_Return);
+
+    open({plainFrame()});
+    showEarlier();
+    QCOMPARE(m_overlay->selection(), kFrontWindow);
+    QTest::mouseClick(m_overlay, Qt::RightButton, {}, {150, 300});
+    QVERIFY(!m_overlay->hasSelection());
+    QTest::keyClick(m_overlay, Qt::Key_Return);
+    const QRect pixels(kVisibleBackWindow.topLeft() * kScale, kVisibleBackWindow.size() * kScale);
+    QCOMPARE(difference(QGuiApplication::clipboard()->image(), gradientFrame().image.copy(pixels)), "");
+
+    open({plainFrame()}, {{kPost, 0}});
+    showEarlier();
+    showLater();
+    QVERIFY(!m_overlay->hasSelection());
+    hover(m_overlay, kInPost);
+    QTest::keyClick(m_overlay, Qt::Key_F);
+    QCOMPARE(pins().size(), 1);
+    QCOMPARE(pins().first()->geometry(), kPost);
 }
 
 void HistoryTest::earlierLongCaptureCanBeShown()

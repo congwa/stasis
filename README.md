@@ -86,6 +86,8 @@ Press `Ctrl+Opt+A` (Control + Option + A) or click the menu bar icon → “Take
 
 After copying, saving, or pinning, the overlay closes and focus returns to your previous app for immediate pasting.
 
+These three and OCR also work without selecting first: while a window or element is framed, press the shortcut (Return also copies; middle-click also pins) to use the framed area. If you “Cancel” saving, that area stays selected.
+
 | Action | Trigger / Behavior |
 |---|---|
 | Copy to clipboard | Click the copy button, press `Cmd+C` or Return, or double-click the selection. |
@@ -212,7 +214,7 @@ Supported for MP4, MOV, and M4V (WebM and GIF cannot be trimmed).
 
 ## Pinned Images
 
-Click the pushpin button, press `F`, or middle-click during capture to pin the selection (including annotations and scrolling captures) above all windows across desktops. Multiple pins are supported and appear in subsequent normal screenshots. Cross-screen captures open on one display; images larger than the screen scale down initially.
+Click the pushpin button, press `F`, or middle-click during capture to pin the selection (including annotations and scrolling captures) above all windows across desktops. Before selecting, `F` or middle-click pins the window or element currently framed. Multiple pins are supported and appear in subsequent normal screenshots. Cross-screen captures open on one display; images larger than the screen scale down initially.
 
 ![Two screenshots pinned above a document window, one of them being annotated](resources/screenshots/en/pins.webp)
 
@@ -262,7 +264,7 @@ Open settings from the menu bar icon → “Settings…” (or right-click the s
 
 ### Shortcuts
 
-Tool shortcuts toggle tools open/closed after selecting an area (also work when annotating pinned images). “Restore last selection”, “Show mouse pointer”, and past-screenshot editing work immediately upon starting capture; “Detect windows only” works before selecting. Hover any toolbar button to inspect its shortcut.
+Tool shortcuts toggle tools open/closed after selecting an area (also work when annotating pinned images). “Restore last selection”, “Show mouse pointer”, past-screenshot editing, “Pin to screen”, “Copy recognized text”, “Save”, and “Copy” work immediately upon starting capture; “Detect windows only” works before selecting. Hover any toolbar button to inspect its shortcut.
 
 | Action | Default (macOS) | Scope |
 |---|---|---|
@@ -277,8 +279,8 @@ Tool shortcuts toggle tools open/closed after selecting an area (also work when 
 | Arrow, Line, Rectangle, Ellipse, Spotlight, Text, Number, Highlighter, Redact | `1` – `9` | After selection / pins |
 | Pen | `0` | After selection / pins |
 | Scrolling capture / Record screen / Delayed capture | `L` / `R` / `T` | After selection |
-| Pin to screen / Copy recognized text | `F` / `O` | After selection |
-| Save / Copy | `Cmd+S` / `Cmd+C` | After selection |
+| Pin to screen / Copy recognized text | `F` / `O` | Before/after selection |
+| Save / Copy | `Cmd+S` / `Cmd+C` | Before/after selection |
 
 - **Remapping**: Open “Settings… → Shortcuts” (“Screenshots” or “Annotation” tab), click a field, and press the new shortcut (immediate; `Esc` cancels; click “Clear” to unbind).
 - **Constraints**: Global shortcuts require `Cmd`, `Ctrl`, `Opt`, or an F-key. Duplicate bindings are prevented. Modifier-less `<`/`>` bindings match with and without `Shift` (reserving both). Fixed keys cannot be changed: `W`/`A`/`S`/`D`, arrow keys, `Esc`, Return, `delete`, `Cmd+Z`, and `Cmd+Shift+Z`.

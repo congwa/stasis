@@ -45,7 +45,7 @@
   "settings.shortcuts.beforeSelection": "画面和选区",
   "settings.shortcuts.beforeSelection.hint": "开始截图后就能用，不用先框选",
   "settings.shortcuts.afterSelection": "处理截图",
-  "settings.shortcuts.afterSelection.hint": "选好截图区域后可用",
+  "settings.shortcuts.afterSelection.hint": "选好截图区域后可用，其中固定、保存和复制不用先选",
   "settings.shortcuts.annotation.hint": "选好截图区域后，按一下打开，再按一下收起",
   "settings.shortcuts.press": "按下新的快捷键",
   "settings.shortcuts.none": "未设置",

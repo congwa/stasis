@@ -30,6 +30,8 @@ public:
 
     // 识别出的范围，没有在预览时为空。
     QRect target() const { return m_levels.value(m_level); }
+    // 正在跟着识别的鼠标位置，没有预览，或者预览停住时为空。
+    std::optional<QPoint> pos() const { return m_pos; }
     // 预览框要框住的范围。识别出的范围稳定下来以后才跟上，鼠标扫过的元素大小不一，跟着每一个变会闪。
     QRect framed() const { return m_framed; }
     // 预览框现在的位置，正在平滑地移到 framed()。
@@ -68,7 +70,7 @@ private:
     std::unique_ptr<platform::ElementFinder> m_finder;
     bool m_enabled = true;
     bool m_findsElements = true;
-    // 鼠标的位置，不跟着鼠标识别时为空。
+    // 见 pos()。
     std::optional<QPoint> m_pos;
     // 鼠标所在的窗口在 m_windows 里的位置。
     qsizetype m_window = -1;

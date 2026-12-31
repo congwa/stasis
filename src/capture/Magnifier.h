@@ -43,8 +43,9 @@ private:
     void trackMouse(QWidget *receiver, const QPointF &pos);
     // 换成放大 frame 里的像素。
     void showFrame(const platform::ScreenFrame &frame);
-    // 返回是不是放大镜用的按键。
-    bool pressKey(const QKeyEvent *event);
+    // 是不是放大镜用的按键。
+    static bool usesKey(const QKeyEvent *event);
+    void pressKey(int key);
     void updateText();
 
     QHash<QWidget *, platform::ScreenFrame> m_frames;

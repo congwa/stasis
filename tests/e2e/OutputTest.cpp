@@ -35,6 +35,7 @@ private slots:
     void failedTextCopyIsReported();
     void copyAndSave();
     void saveCanBeCanceled();
+    void canceledSaveKeepsPreviewSelected();
     void failedSaveCanBeRetried();
     void savingDoesNotWait_data();
     void savingDoesNotWait();
@@ -254,6 +255,37 @@ void OutputTest::saveCanBeCanceled()
     drag(m_overlay, {320, 150}, {380, 250});
     const QImage changed = exported();
     QVERIFY(changed != image);
+    const QTemporaryDir directory;
+    const QString path = directory.filePath("截图.png");
+    saveWith([&](QFileDialog *dialog) {
+        dialog->selectFile(path);
+        QMetaObject::invokeMethod(dialog, "accept");
+    });
+    QCOMPARE(finished.count(), 1);
+    QCOMPARE(difference(QImage(path).convertToFormat(changed.format()), changed), "");
+}
+
+// 还没有选区时直接保存识别出的范围，取消以后它已经选中，可以接着调整和标注，再保存。
+void OutputTest::canceledSaveKeepsPreviewSelected()
+{
+    open({gradientFrame()}, kWindows);
+    hover(m_overlay, {400, 300});
+    QSignalSpy finished(m_session.get(), &CaptureSession::finished);
+    saveWith([](QFileDialog *dialog) { dialog->reject(); });
+    QCOMPARE(finished.count(), 0);
+    QVERIFY(!previousAppRestored);
+    QVERIFY(QTest::qWaitForWindowActive(m_overlay));
+    QCOMPARE(m_overlay->selection(), kFrontWindow);
+    QVERIFY(toolbar()->isVisible());
+    QCOMPARE(m_overlay->cursor().shape(), Qt::SizeAllCursor);
+    // 鼠标移到别的窗口上，选区不变。
+    hover(m_overlay, {150, 150});
+    QCOMPARE(m_overlay->selection(), kFrontWindow);
+
+    openShape(Tool::Rectangle, kFilled);
+    drag(m_overlay, {350, 250}, {450, 350});
+    QVERIFY(canUndo());
+    const QImage changed = exported();
     const QTemporaryDir directory;
     const QString path = directory.filePath("截图.png");
     saveWith([&](QFileDialog *dialog) {

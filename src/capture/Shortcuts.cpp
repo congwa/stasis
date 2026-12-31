@@ -167,6 +167,7 @@ Command pinCommand()
         .icon = QStringLiteral(":/icons/pin.svg"),
         .defaultShortcut = Qt::Key_F,
         .detail = tr("command.pin.detail"),
+        .worksBeforeSelection = true,
     };
 }
 
@@ -178,6 +179,7 @@ Command extractTextCommand()
         .icon = QStringLiteral(":/icons/copy-text.svg"),
         .defaultShortcut = Qt::Key_O,
         .detail = {},
+        .worksBeforeSelection = true,
     };
 }
 
@@ -189,6 +191,7 @@ Command saveCommand()
         .icon = QStringLiteral(":/icons/save.svg"),
         .defaultShortcut = QKeySequence::Save,
         .detail = {},
+        .worksBeforeSelection = true,
     };
 }
 
@@ -200,6 +203,7 @@ Command copyCommand()
         .icon = QStringLiteral(":/icons/copy.svg"),
         .defaultShortcut = QKeySequence::Copy,
         .detail = {},
+        .worksBeforeSelection = true,
     };
 }
 

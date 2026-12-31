@@ -1,5 +1,7 @@
 #include "support/SizeFixture.h"
 
+#include <QClipboard>
+
 namespace {
 
 // size 的宽高比和 ratio 相差不超过一个像素。
@@ -25,6 +27,7 @@ private slots:
     void ratioIsKeptWhileDragging_data();
     void ratioIsKeptWhileDragging();
     void ratioIsKeptByOtherSelections();
+    void ratioIsKeptByUnselectedPreview();
     void typedSizeFollowsRatio();
     void nextCaptureIsFree();
 };
@@ -184,6 +187,20 @@ void SelectionRatioTest::ratioIsKeptByOtherSelections()
         QVERIFY2(matches(exported().size(), {16, 9}), qPrintable(shownSize()));
         QVERIFY(m_overlay->selection().contains(pos));
     }
+}
+
+// 不点下去，直接复制识别出的窗口，和点一下选中的范围一样。
+void SelectionRatioTest::ratioIsKeptByUnselectedPreview()
+{
+    const platform::ScreenFrame frame = gradientFrame();
+    open({frame}, kWindows);
+    drag(m_overlay, {20, 20}, {90, 60});
+    chooseRatio("16:9");
+    QTest::mouseClick(m_overlay, Qt::RightButton, {}, {5, 5});
+    hover(m_overlay, kFrontWindow.center());
+    QTest::keyClick(m_overlay, Qt::Key_Return);
+    const QRect expected(kFrontWindow.topLeft() * kScale, QSize(600, 338));
+    QCOMPARE(difference(QGuiApplication::clipboard()->image(), frame.image.copy(expected)), "");
 }
 
 void SelectionRatioTest::typedSizeFollowsRatio()

@@ -151,19 +151,32 @@ bool Magnifier::eventFilter(QObject *object, QEvent *event)
     case QEvent::MouseButtonPress:
         trackMouse(static_cast<QWidget *>(object), static_cast<QMouseEvent *>(event)->position());
         return false;
-    case QEvent::KeyPress:
-        return isVisible() && pressKey(static_cast<QKeyEvent *>(event));
+    // 旧版本里可以把这些键设成固定、复制等功能的快捷键。放大镜显示着时先给放大镜用，不触发快捷键。
+    case QEvent::ShortcutOverride:
+    case QEvent::KeyPress: {
+        const auto *key = static_cast<QKeyEvent *>(event);
+        if (!isVisible() || !usesKey(key))
+            return false;
+        event->accept();
+        if (event->type() == QEvent::KeyPress)
+            pressKey(key->key());
+        return true;
+    }
     default:
         return false;
     }
 }
 
-bool Magnifier::pressKey(const QKeyEvent *event)
+bool Magnifier::usesKey(const QKeyEvent *event)
 {
     // 按下 Shift 时，事件里已经带有 Shift 修饰键。
-    if (event->modifiers() & ~Qt::ShiftModifier)
-        return false;
-    switch (event->key()) {
+    return !(event->modifiers() & ~Qt::ShiftModifier)
+        && (event->key() == Qt::Key_Shift || event->key() == Qt::Key_P || event->key() == Qt::Key_C);
+}
+
+void Magnifier::pressKey(int key)
+{
+    switch (key) {
     case Qt::Key_Shift:
         m_rgb = !m_rgb;
         QSettings().setValue(kRgbKey, m_rgb);
@@ -175,12 +188,9 @@ bool Magnifier::pressKey(const QKeyEvent *event)
     case Qt::Key_C:
         QGuiApplication::clipboard()->setText(m_color->text());
         emit colorCopied();
-        return true;
-    default:
-        return false;
+        return;
     }
     updateText();
-    return true;
 }
 
 void Magnifier::updateText()

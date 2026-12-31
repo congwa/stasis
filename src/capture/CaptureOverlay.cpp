@@ -42,6 +42,13 @@ constexpr int kUnscaledDpi = 96;
 constexpr int kUnscaledDpi = 72;
 #endif
 
+// 鼠标在屏幕上的哪个像素。鼠标贴着屏幕边缘时坐标带小数，四舍五入会跑到屏幕外面。
+QPoint mousePixel(const QSinglePointEvent *event)
+{
+    const QPointF pos = event->globalPosition();
+    return {qFloor(pos.x()), qFloor(pos.y())};
+}
+
 // 选区外面看到的画面。
 QImage dimmed(const QImage &screen)
 {
@@ -229,6 +236,13 @@ void CaptureOverlay::takeSelection(const QRectF &selection)
     activateWindow();
     onSelectionUpdated();
     updateCursor(mapFromGlobal(QCursor::pos()));
+}
+
+void CaptureOverlay::selectTarget()
+{
+    const QPoint pos = mapFromGlobal(*m_picker->pos());
+    pressSelection(toDesktop(pos));
+    releaseSelection(pos);
 }
 
 void CaptureOverlay::clearSelection()
@@ -531,7 +545,7 @@ void CaptureOverlay::pressFrame(QMouseEvent *event)
     }
     // 远程控制软件发出的点击可能没有先移动鼠标。
     if (!hasSelection())
-        m_picker->pointAt(event->globalPosition().toPoint());
+        m_picker->pointAt(mousePixel(event));
     pressSelection(toDesktop(pos));
 }
 
@@ -545,6 +559,18 @@ void CaptureOverlay::pressSelection(const QPoint &pos)
         clearAnnotations();
         emit selectionStarted();
     }
+    onSelectionUpdated();
+}
+
+void CaptureOverlay::releaseSelection(const QPointF &pos)
+{
+    const QRectF picture(QPointF(), m_image.deviceIndependentSize());
+    if (const QRectF preview = picture & onScreen(m_picker->target()); !preview.isEmpty()) {
+        m_selector.setRect(preview.translated(m_desktop.topLeft()));
+        m_selector.applyRatio();
+    }
+    m_selector.release();
+    updateCursor(pos);
     onSelectionUpdated();
 }
 
@@ -568,7 +594,7 @@ bool CaptureOverlay::dragFrame(QMouseEvent *event)
         return true;
     }
     if (!hasSelection())
-        m_picker->pointAt(event->globalPosition().toPoint());
+        m_picker->pointAt(mousePixel(event));
     return false;
 }
 
@@ -582,16 +608,9 @@ void CaptureOverlay::releaseFrame(QMouseEvent *event)
     }
     if (!m_selector.isDragging())
         return;
-    const QRectF picture(QPointF(), m_image.deviceIndependentSize());
-    if (const QRectF preview = picture & onScreen(m_picker->target()); !preview.isEmpty()) {
-        m_selector.setRect(preview.translated(m_desktop.topLeft()));
-        m_selector.applyRatio();
-    }
-    m_selector.release();
-    updateCursor(event->position());
-    onSelectionUpdated();
+    releaseSelection(event->position());
     if (!hasSelection())
-        m_picker->pointAt(event->globalPosition().toPoint());
+        m_picker->pointAt(mousePixel(event));
 }
 
 void CaptureOverlay::mousePressEvent(QMouseEvent *event)
@@ -600,10 +619,15 @@ void CaptureOverlay::mousePressEvent(QMouseEvent *event)
         m_rightPressed = true;
     else
         takeSelection();
-    if (event->button() == Qt::MiddleButton && hasSelection() && !isOnPanel(event->position()))
-        emit pinRequested();
-    else
+    if (event->button() != Qt::MiddleButton || isOnPanel(event->position())) {
         AnnotationView::mousePressEvent(event);
+        return;
+    }
+    // 远程控制软件发出的点击可能没有先移动鼠标。按着左键时预览停在按下的地方，不能让它动。
+    if (!m_selector.isDragging())
+        m_picker->pointAt(mousePixel(event));
+    if (hasSelection() || m_picker->pos())
+        emit pinRequested();
 }
 
 void CaptureOverlay::mouseMoveEvent(QMouseEvent *event)
@@ -621,7 +645,7 @@ void CaptureOverlay::mouseReleaseEvent(QMouseEvent *event)
     // 松开时才处理。按下就关闭的话，下面的程序会收到松开右键的事件。
     // 长截图滚动时在下面的程序上按右键，会在松开之前回到这个窗口，那次松开不算。
     if (event->button() == Qt::RightButton && std::exchange(m_rightPressed, false) && !isOnPanel(event->position()))
-        emit backRequested(event->globalPosition().toPoint());
+        emit backRequested(mousePixel(event));
     else
         AnnotationView::mouseReleaseEvent(event);
     if (event->button() != Qt::LeftButton || !hasSelection() || isEditing())

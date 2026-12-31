@@ -188,8 +188,12 @@ void MagnifierTest::colorCanBeCopied()
                  QTest::keyClick(m_overlay, Qt::Key_C);
              }),
              hex);
-    // ⌘C 是复制截图，还没有选区时什么也不做。
-    QCOMPARE(copied([&] { QTest::keyClick(m_overlay, Qt::Key_C, Qt::ControlModifier); }), "");
+    // ⌘C 是复制截图，得到的是图片。
+    open({frame});
+    hover(m_overlay, {300, 200});
+    QTest::keyClick(m_overlay, Qt::Key_C, Qt::ControlModifier);
+    QCOMPARE(QGuiApplication::clipboard()->text(), "");
+    QCOMPARE(QGuiApplication::clipboard()->image().size(), kScreenSize * kScale);
 }
 
 void MagnifierTest::coordinatesCanBeRelative()

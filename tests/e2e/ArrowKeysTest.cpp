@@ -49,7 +49,9 @@ void ArrowKeysTest::keysMoveMouse()
         QCOMPARE(QCursor::pos(), pos);
         QCOMPARE(magnifierText("coordinates"), QString("(%1, %2)").arg(pos.x() * kScale).arg(pos.y() * kScale));
     }
-    // 和 ⌘ 等修饰键一起按时是快捷键，不移动鼠标。
+    // 和 ⌘ 等修饰键一起按时是快捷键，不移动鼠标。⌘S 会打开保存对话框。
+    if (key == Qt::Key_S)
+        answerDialogs({&QDialog::reject});
     tapKey(m_overlay, key, 1, Qt::ControlModifier);
     QCOMPARE(QCursor::pos(), start + offset * 3);
 }

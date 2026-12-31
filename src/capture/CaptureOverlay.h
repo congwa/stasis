@@ -106,6 +106,8 @@ public:
     void setRatio(const QSize &ratio) { m_selector.setRatio(ratio); }
     // 现在的选区改成这个宽高比。只在有选区时调用。
     void applyRatio();
+    // 选中鼠标下面识别出的范围，和点一下一样。只在这块屏幕上有预览时调用。
+    void selectTarget();
     // 清除选区和上面的标注，长截图换回原来定格的画面。
     void clearSelection();
 
@@ -134,7 +136,7 @@ signals:
     void selectionChanged();
     // 双击选区。
     void confirmRequested();
-    // 有选区时按了鼠标中键。
+    // 在选区所在的屏幕或者预览上按了鼠标中键。
     void pinRequested();
     // 在屏幕的 pos 点了鼠标右键。
     void backRequested(const QPoint &pos);
@@ -189,6 +191,8 @@ private:
     bool isSelectionFixed() const;
     // pos 是桌面上的位置。在 pos 按住选区或它的边、角，都不在时开始框选新的区域。
     void pressSelection(const QPoint &pos);
+    // 在窗口里的 pos 松开。识别出的范围还停在那里时，选中的就是它。
+    void releaseSelection(const QPointF &pos);
     // 翻到最后时，选区里显示的内容从长图的哪里开始。
     int lastViewStart() const;
     // 翻到长图的 start 处，超出范围时停在两头。

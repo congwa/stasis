@@ -25,7 +25,8 @@ class ToolState;
 enum class RecordingState;
 
 // 一次截图：每块显示器一个覆盖窗口，同一时间只有一个选区。
-// 选区确定后可以画标注，然后复制、保存或固定在屏幕上，结束截图。长截图在滚动截取和画标注之间来回切换。
+// 选区确定后可以画标注，然后复制、保存或固定在屏幕上，结束截图。没有选区时，处理的是智能窗口识别找出的范围。
+// 长截图在滚动截取和画标注之间来回切换。
 // 录屏有自己的界面，录完就结束。
 class CaptureSession : public QObject {
     Q_OBJECT
@@ -72,6 +73,8 @@ private:
     QList<QList<QAction *>> createDelayMenu();
     // 收起截图界面，倒数完了重新截下选区。
     void startCountdown();
+    // 还没有选区时，选中鼠标下面识别出的范围。返回现在有没有选区。
+    bool selectTarget();
     void updateActions();
     // 后退一步：有选区时放弃它，回到识别窗口的阶段，否则退出截图。pos 是鼠标在屏幕上的位置。
     // 选区里有标注或长图时不放弃，正在滚动的只停下来。
@@ -110,8 +113,8 @@ private:
     TargetPicker *m_picker = nullptr;
     QAction *m_copyAction = nullptr;
     QAction *m_pinAction = nullptr;
-    // 有选区时才能用的动作。
-    QList<QAction *> m_selectionActions;
+    // 标注工具以外处理截图的动作，和 outputCommands() 里的功能一样。
+    QList<QAction *> m_outputActions;
     QAction *m_restoreAction = nullptr;
     QAction *m_windowsOnlyAction = nullptr;
     QAction *m_pointerAction = nullptr;

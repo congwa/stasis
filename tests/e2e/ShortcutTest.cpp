@@ -4,6 +4,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QMessageBox>
+#include <QSettings>
 #include <QSignalSpy>
 
 // 快捷键和它的设置。
@@ -14,6 +15,9 @@ private slots:
     void shortcutsOpenEveryTool();
     void shortcutsRunEveryFeature();
     void shortcutsWaitForSelection();
+    void changedShortcutsUsePreview();
+    void magnifierKeepsItsKeys_data();
+    void magnifierKeepsItsKeys();
     void shortcutsIgnoreHeldMouse();
     void shortcutsLeaveInputsAlone();
     void heldShortcutRunsOnce();
@@ -89,24 +93,24 @@ void ShortcutTest::shortcutsRunEveryFeature()
 
 void ShortcutTest::shortcutsWaitForSelection()
 {
-    Shortcuts::shared()->setShortcut(pinCommand(), Qt::Key_C);
+    Shortcuts::shared()->setShortcut(toolCommand(toolSpec(Tool::Arrow)), Qt::Key_C);
     open({plainFrame()});
     hover(m_overlay, {300, 200});
     QSignalSpy finished(m_session.get(), &CaptureSession::finished);
-    for (const Qt::Key key : {Qt::Key_1, Qt::Key_L, Qt::Key_O})
+    for (const Qt::Key key : {Qt::Key_3, Qt::Key_L, Qt::Key_R, Qt::Key_T})
         QTest::keyClick(m_overlay, key);
     QVERIFY(!scrollToolbar());
+    QVERIFY(m_overlay->isVisible() && !m_overlay->hasSelection());
     QCOMPARE(finished.count(), 0);
     // 还没有选区时，放大镜的按键仍然有效，即使同一个键在选好区域后有别的用处。
     QGuiApplication::clipboard()->clear();
     QTest::keyClick(m_overlay, Qt::Key_C);
     QCOMPARE(QGuiApplication::clipboard()->text(), "#ffffff");
-    QCOMPARE(pins().size(), 0);
 
     openWithSelection();
     QCOMPARE(openedTool(), "");
     QTest::keyClick(m_overlay, Qt::Key_C);
-    QCOMPARE(pins().size(), 1);
+    QCOMPARE(openedTool(), "箭头");
 
     // 放弃选区以后也不再有效。
     openWithSelection();
@@ -114,6 +118,70 @@ void ShortcutTest::shortcutsWaitForSelection()
     QVERIFY(!m_overlay->hasSelection());
     QTest::keyClick(m_overlay, Qt::Key_L);
     QVERIFY(!scrollToolbar());
+}
+
+// 还没有选区时，改过的快捷键也直接处理识别出的窗口。
+void ShortcutTest::changedShortcutsUsePreview()
+{
+    openSettings();
+    changeShortcut("固定在屏幕", Qt::Key_J);
+    changeShortcut("复制", Qt::Key_X, Qt::ControlModifier);
+    QCOMPARE(shownShortcut("固定在屏幕"), "J");
+    QCOMPARE(shownShortcut("复制"), nativeKeys("Cmd+X"));
+
+    open({gradientFrame()}, kWindows);
+    hover(m_overlay, {400, 300});
+    QSignalSpy pinned(m_session.get(), &CaptureSession::finished);
+    QTest::keyClick(m_overlay, Qt::Key_F);
+    QTest::keyClick(m_overlay, Qt::Key_C, Qt::ControlModifier);
+    QCOMPARE(pinned.count(), 0);
+    QTest::keyClick(m_overlay, Qt::Key_J);
+    QCOMPARE(pinned.count(), 1);
+    QCOMPARE(pins().size(), 1);
+    QCOMPARE(pins().first()->geometry(), kFrontWindow);
+
+    open({gradientFrame()}, kWindows);
+    hover(m_overlay, {400, 300});
+    QTest::keyClick(m_overlay, Qt::Key_X, Qt::ControlModifier);
+    const QRect pixels(kFrontWindow.topLeft() * kScale, kFrontWindow.size() * kScale);
+    QCOMPARE(difference(QGuiApplication::clipboard()->image(), gradientFrame().image.copy(pixels)), "");
+}
+
+void ShortcutTest::magnifierKeepsItsKeys_data()
+{
+    QTest::addColumn<QKeyCombination>("keys");
+    QTest::newRow("C") << QKeyCombination(Qt::Key_C);
+    QTest::newRow("P") << QKeyCombination(Qt::Key_P);
+    QTest::newRow("Shift+P") << (Qt::ShiftModifier | Qt::Key_P);
+}
+
+// 旧版本里可以把放大镜的键设成固定在屏幕的快捷键。放大镜显示着的时候仍然归放大镜用，选好区域以后才固定。
+void ShortcutTest::magnifierKeepsItsKeys()
+{
+    QFETCH(QKeyCombination, keys);
+    Shortcuts::shared()->setShortcut(pinCommand(), keys);
+    const auto press = [&] { QTest::keyClick(m_overlay, keys.key(), keys.keyboardModifiers()); };
+    open({plainFrame({kScreenSize.width(), 0}), plainFrame()});
+    hover(m_overlay, {300, 200});
+    const QString before = magnifierText("coordinates");
+    QGuiApplication::clipboard()->clear();
+    press();
+    QVERIFY(pins().isEmpty());
+    if (keys.key() == Qt::Key_C)
+        QCOMPARE(QGuiApplication::clipboard()->text(), "#ffffff");
+    else
+        QVERIFY(magnifierText("coordinates") != before);
+
+    openWithSelection();
+    press();
+    QCOMPARE(pins().size(), 1);
+
+    // 关掉放大镜以后，这个键没有别的用处。
+    QSettings().setValue("magnifier/enabled", false);
+    open({plainFrame()}, kWindows);
+    hover(m_overlay, {400, 300});
+    press();
+    QCOMPARE(pins().size(), 2);
 }
 
 void ShortcutTest::shortcutsIgnoreHeldMouse()
@@ -429,6 +497,10 @@ void ShortcutTest::unusableShortcutsAreExplained_data()
     add("复制颜色，按住 Shift", "显示鼠标指针", Qt::Key_C, Qt::ShiftModifier, "Shift+C 已用于“复制颜色”，请换一个");
     add("切换坐标", "显示鼠标指针", Qt::Key_P, {}, "P 已用于“切换坐标的起点”，请换一个");
     add("只识别窗口", "显示鼠标指针", Qt::Key_Tab, {}, "Tab 已用于“只识别整个窗口”，请换一个");
+    add("固定，复制颜色", "固定在屏幕", Qt::Key_C, {}, "C 已用于“复制颜色”，请换一个");
+    add("提取文字，切换坐标", "复制识别到的文字", Qt::Key_P, {}, "P 已用于“切换坐标的起点”，请换一个");
+    add("保存，复制颜色", "保存", Qt::Key_C, Qt::ShiftModifier, "Shift+C 已用于“复制颜色”，请换一个");
+    add("复制，切换坐标", "复制", Qt::Key_P, Qt::ShiftModifier, "Shift+P 已用于“切换坐标的起点”，请换一个");
     // 单独一个字母会让用户在别的程序里打不出这个字母。
     add("截图只有字母", "截图", Qt::Key_X, {}, "要加上 Cmd、Ctrl 或 Opt，否则会影响打字");
     add("截图只加 Shift", "截图", Qt::Key_X, Qt::ShiftModifier, "要加上 Cmd、Ctrl 或 Opt，否则会影响打字");

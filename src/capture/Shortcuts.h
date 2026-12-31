@@ -56,7 +56,7 @@ Command toolCommand(const ToolSpec &spec);
 QList<Command> globalCommands();
 // 不在工具栏上，开始截图后就能用、不用先框选的功能。
 QList<Command> beforeSelectionCommands();
-// 选好区域以后才能用的全部功能，顺序和默认的工具栏一致。
+// 工具栏上的全部功能，顺序和默认的工具栏一致。标注工具选好区域以后才能用，其余的见 worksBeforeSelection。
 QList<Command> toolCommands();
 QList<Command> outputCommands();
 

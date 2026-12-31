@@ -76,17 +76,22 @@ CaptureSession::CaptureSession(const QList<platform::ScreenFrame> &frames, const
 
     const auto createAction = [this](const Command &command, const QList<QKeySequence> &fixed = {}) {
         QAction *action = Shortcuts::shared()->createAction(command, this, fixed);
-        m_selectionActions.append(action);
+        m_outputActions.append(action);
         return action;
     };
-    QAction *saveAction = createAction(saveCommand());
-    connect(saveAction, &QAction::triggered, this, &CaptureSession::saveSelection);
+    // 不用先框选，没有选区时处理鼠标下面识别出的范围。
+    const auto runOnTarget = [this](const QAction *action, void (CaptureSession::*run)()) {
+        connect(action, &QAction::triggered, this, [this, run] {
+            if (selectTarget())
+                (this->*run)();
+        });
+    };
+    runOnTarget(createAction(saveCommand()), &CaptureSession::saveSelection);
     m_copyAction = createAction(copyCommand(), kConfirmKeys);
-    connect(m_copyAction, &QAction::triggered, this, &CaptureSession::copySelection);
+    runOnTarget(m_copyAction, &CaptureSession::copySelection);
     m_pinAction = createAction(pinCommand());
-    connect(m_pinAction, &QAction::triggered, this, &CaptureSession::pinSelection);
-    QAction *textAction = createAction(extractTextCommand());
-    connect(textAction, &QAction::triggered, this, &CaptureSession::copyText);
+    runOnTarget(m_pinAction, &CaptureSession::pinSelection);
+    runOnTarget(createAction(extractTextCommand()), &CaptureSession::copyText);
 
     // 只有快捷键，不放进工具栏。快捷键可以换成 Home 这样拖动时也收得到的键，拖到一半时不能换掉选区。
     const auto createSwitch = [this](const Command &command, const std::function<void()> &run) {
@@ -141,7 +146,7 @@ CaptureSession::CaptureSession(const QList<platform::ScreenFrame> &frames, const
     connect(m_horizontalAction, &QAction::toggled, this,
             [this](bool checked) { m_scroll->setDirection(checked ? Qt::Horizontal : Qt::Vertical); });
 
-    const QList<QAction *> sessionActions = m_selectionActions + QList{m_leaveAction};
+    const QList<QAction *> sessionActions = m_outputActions + QList{m_leaveAction};
     QList<QList<QAction *>> buttons;
     for (QAction *action : sessionActions)
         buttons.append({action});
@@ -354,6 +359,15 @@ void CaptureSession::select(CaptureOverlay *overlay, const QRectF &selection)
     overlay->activateWindow();
 }
 
+bool CaptureSession::selectTarget()
+{
+    // 接收按键的可能是另一块屏幕的窗口，所以按鼠标的位置找。
+    const auto pos = m_picker->pos();
+    if (CaptureOverlay *overlay = pos ? overlayAt(*pos) : nullptr)
+        overlay->selectTarget();
+    return selectedOverlay();
+}
+
 void CaptureSession::updateActions()
 {
     const CaptureOverlay *overlay = selectedOverlay();
@@ -365,8 +379,7 @@ void CaptureSession::updateActions()
     const bool hasLongImage = hasSelection && overlay->hasLongImage();
     m_restoreAction->setEnabled(!hasLongImage && !m_lastSelection.isEmpty());
     m_windowsOnlyAction->setEnabled(!hasSelection);
-    for (QAction *action : m_selectionActions)
-        action->setEnabled(hasSelection);
+    m_delayAction->setEnabled(hasSelection);
     // 滚动截取和录屏只能在一块屏幕里进行。
     const bool withinScreen = hasSelection && overlay->isWithinScreen();
     m_recordAction->setEnabled(withinScreen);
@@ -493,7 +506,7 @@ void CaptureSession::setScrolling(bool scrolling)
         m_scroll = std::make_unique<ScrollCapture>(
             overlay->geometry(), overlay->exactSelection(), overlay->imageScale(),
             m_horizontalAction->isChecked() ? Qt::Horizontal : Qt::Vertical, m_scrollToolbarItems,
-            m_tools->actions() + m_selectionActions + QList{m_leaveAction});
+            m_tools->actions() + m_outputActions + QList{m_leaveAction});
         connect(m_scroll.get(), &ScrollCapture::pinRequested, m_pinAction, &QAction::trigger);
         connect(m_scroll.get(), &ScrollCapture::backRequested, this, [this](const QPoint &pos) {
             // 滚动时右键点的是下面的程序，它可能在前台，还会弹出自己的菜单。
