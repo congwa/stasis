@@ -422,7 +422,8 @@ QWidget *TrimWindow::createControls()
     m_saveButton->setDefault(true);
     m_saveButton->setToolTip(tr("trim.save.hint") + u'\t' + ui::shortcutText(QKeySequence::Save));
     connect(m_saveButton, &QPushButton::clicked, this, &TrimWindow::save);
-    new QShortcut(QKeySequence::Save, this, m_saveButton, &QPushButton::click);
+    // 正在保存时按钮不显示，快捷键跟着停用。
+    new QShortcut(QKeySequence::Save, m_saveButton, m_saveButton, &QPushButton::click);
 
     auto *layout = new QHBoxLayout(controls);
     layout->setContentsMargins(0, 0, 0, 0);

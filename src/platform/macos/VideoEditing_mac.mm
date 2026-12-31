@@ -299,6 +299,9 @@ private:
             }
             length += part.end - part.start;
         }
+        // 竖拍的视频靠这个标记转正，接在一起时系统不会带过来。
+        [composition tracksWithMediaType:AVMediaTypeVideo].firstObject.preferredTransform =
+            trackOf(source, AVMediaTypeVideo).preferredTransform;
         return composition;
     }
 
@@ -310,6 +313,7 @@ private:
         [m_reader addOutput:output];
         AVAssetWriterInput *input = [AVAssetWriterInput assetWriterInputWithMediaType:track.mediaType
                                                                        outputSettings:encoded];
+        input.transform = track.preferredTransform;
         [m_writer addInput:input];
         return {output, input};
     }
@@ -417,7 +421,9 @@ QList<QImage> videoThumbnails(const QString &path, qint64 duration, int count, c
     if (!track)
         return images;
     AVAssetImageGenerator *generator = [AVAssetImageGenerator assetImageGeneratorWithAsset:asset];
-    const QSize natural(int(track.naturalSize.width), int(track.naturalSize.height));
+    generator.appliesPreferredTrackTransform = YES;
+    const CGRect turned = CGRectApplyAffineTransform({CGPointZero, track.naturalSize}, track.preferredTransform);
+    const QSize natural = QSizeF::fromCGSize(turned.size).toSize();
     generator.maximumSize = natural.scaled(size, Qt::KeepAspectRatioByExpanding).toCGSize();
     // 只要在这一段里，差一点看不出来。取关键帧附近的比每次都从头解码快得多。
     generator.requestedTimeToleranceBefore = generator.requestedTimeToleranceAfter = toTime(duration / count / 2);

@@ -47,6 +47,7 @@ private slots:
     void frameIsShownWherePicked();
     void trimmedVideoKeepsOriginal();
     void folderCanStayClosed();
+    void savingIsNotRestarted();
     void savingCanBeCanceled();
     void closingStopsReading();
     void leavingStopsSaving_data();
@@ -697,6 +698,22 @@ void TrimTest::folderCanStayClosed()
     toggleByVoiceOver(settingsOption(option));
     const QString reopened = record();
     QCOMPARE(shownInFolder, QStringList{reopened});
+}
+
+// 正在保存时再按一次保存，不会从头再来。
+void TrimTest::savingIsNotRestarted()
+{
+    openTrim();
+    dragTime(at(16000), at(23000));
+    kept();
+    const FakeVideoExport *saving = FakeVideoExport::current;
+    QVERIFY(saving);
+    saving->onProgress(40);
+    press(QKeySequence::Save);
+    QCOMPARE(FakeVideoExport::current, saving);
+    QVERIFY(text("progress").contains("40"));
+    FakeVideoExport::finish();
+    QCOMPARE(shownInFolder.size(), 1);
 }
 
 void TrimTest::savingCanBeCanceled()
