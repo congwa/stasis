@@ -28,7 +28,6 @@
 #include <QScrollBar>
 #include <QToolButton>
 #include <QVBoxLayout>
-#include <QVariantAnimation>
 #include <QWheelEvent>
 
 #include <algorithm>
@@ -122,8 +121,13 @@ public:
         , m_strip(strip)
         , m_time(entry.time)
         , m_buttons(ui::createPanelField(this))
-        , m_hoverMotion(this)
-        , m_copiedMotion(this)
+        , m_hover(this, 0.0,
+                  [this] {
+                      if (m_buttons->isVisible())
+                          placeButtons();
+                      update();
+                  })
+        , m_copied(this, 0.0)
     {
         setObjectName(QStringLiteral("historyCard"));
         setText(caption(entry));
@@ -132,25 +136,11 @@ public:
         setFocusPolicy(Qt::NoFocus);
         connect(this, &QAbstractButton::clicked, strip, [strip, this] { strip->copy(this); });
 
-        m_hoverMotion.setObjectName(QStringLiteral("stasisMotion"));
-        connect(&m_hoverMotion, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
-            m_hover = value.toReal();
-            if (m_buttons->isVisible())
-                placeButtons();
-            update();
-        });
-        connect(&m_hoverMotion, &QVariantAnimation::finished, this, [this] {
+        connect(&m_hover, &QVariantAnimation::finished, this, [this] {
             if (!m_buttons->isVisible()) {
                 m_leavingButtons = {};
                 update();
             }
-        });
-
-        m_copiedMotion.setObjectName(QStringLiteral("stasisMotion"));
-        m_copiedMotion.setEasingCurve(ui::easeOut());
-        connect(&m_copiedMotion, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
-            m_copiedOpacity = value.toReal();
-            update();
         });
 
         auto *layout = new QHBoxLayout(m_buttons);
@@ -179,15 +169,10 @@ public:
     void setCopied(bool copied)
     {
         setProperty("copied", copied);
-        m_copiedMotion.stop();
-        m_copiedMotion.setDuration(copied ? 120 : 180);
         // 点下就立刻有一点反馈，再平滑到完全显示。
-        const qreal start = copied ? std::max(m_copiedOpacity, 0.2) : m_copiedOpacity;
-        m_copiedOpacity = start;
-        m_copiedMotion.setStartValue(start);
-        m_copiedMotion.setEndValue(copied ? 1.0 : 0.0);
-        m_copiedMotion.start();
-        update();
+        if (copied)
+            m_copied.jump(std::max(m_copied.value(), 0.2));
+        m_copied.play(copied ? 1.0 : 0.0, copied ? 120 : 180, ui::easeOut());
     }
 
 protected:
@@ -197,7 +182,7 @@ protected:
         m_buttons->adjustSize();
         placeButtons();
         ui::fadeIn(m_buttons, 140);
-        animateHover(1.0);
+        m_hover.play(1.0, ui::kFadeInDuration, ui::easeOut());
     }
 
     void leaveEvent(QEvent *) override
@@ -205,7 +190,7 @@ protected:
         // 先抓取操作栏快照再立即隐藏真实按钮，既保持无延迟状态切换，又让视觉平滑下沉淡出。
         m_leavingButtons = ui::captureSnapshot(m_buttons).pixmap;
         m_buttons->hide();
-        animateHover(0.0);
+        m_hover.play(0.0, ui::kFadeOutDuration, ui::easeExit());
     }
 
     void paintEvent(QPaintEvent *) override
@@ -227,21 +212,21 @@ protected:
         // 图片圆角裁剪路径在 loadThumbnail() 里算好一次，悬停 120Hz 重绘时不再每帧求交。
         painter.fillPath(m_imageArea, brush);
 
-        painter.setPen(ui::withOpacity(text, 0.15 + 0.25 * m_hover));
-        painter.setBrush(m_copiedOpacity > 0.01 ? ui::withOpacity(Qt::black, 0.55 * m_copiedOpacity) : Qt::transparent);
+        painter.setPen(ui::withOpacity(text, 0.15 + 0.25 * m_hover.value()));
+        painter.setBrush(ui::withOpacity(Qt::black, 0.55 * m_copied.value()));
         painter.drawRoundedRect(QRectF(picture).adjusted(0.5, 0.5, -0.5, -0.5), kPictureRadius, kPictureRadius);
         if (!m_leavingButtons.isNull()) {
             painter.save();
-            painter.setOpacity(m_hover);
+            painter.setOpacity(m_hover.value());
             painter.drawPixmap(
                 QPointF((width() - m_buttons->width()) / 2.0,
-                        kPictureSize.height() - m_buttons->height() - 6 + kButtonsSlide * (1.0 - m_hover)),
+                        kPictureSize.height() - m_buttons->height() - 6 + kButtonsSlide * (1.0 - m_hover.value())),
                 m_leavingButtons);
             painter.restore();
         }
-        if (m_copiedOpacity > 0.01) {
+        if (m_copied.value() > 0) {
             painter.save();
-            painter.setOpacity(m_copiedOpacity);
+            painter.setOpacity(m_copied.value());
             painter.setPen(Qt::white);
             painter.setFont(fontOfSize(font(), kTitleFontSize, QFont::Bold));
             painter.drawText(picture, Qt::AlignCenter, tr("history.copied"));
@@ -257,17 +242,8 @@ private:
     void placeButtons()
     {
         m_buttons->move((width() - m_buttons->width()) / 2,
-                        kPictureSize.height() - m_buttons->height() - 6 + qRound(kButtonsSlide * (1.0 - m_hover)));
-    }
-
-    void animateHover(qreal target)
-    {
-        m_hoverMotion.stop();
-        m_hoverMotion.setDuration(target > 0 ? 160 : 120);
-        m_hoverMotion.setEasingCurve(target > 0 ? ui::easeOut() : ui::easeExit());
-        m_hoverMotion.setStartValue(m_hover);
-        m_hoverMotion.setEndValue(target);
-        m_hoverMotion.start();
+                        kPictureSize.height() - m_buttons->height() - 6
+                            + qRound(kButtonsSlide * (1.0 - m_hover.value())));
     }
 
     void loadThumbnail()
@@ -294,11 +270,12 @@ private:
     HistoryStrip *const m_strip;
     const qint64 m_time;
     QWidget *const m_buttons;
-    qreal m_hover = 0.0;
-    qreal m_copiedOpacity = 0.0;
+    // 鼠标在上面时是 1。
+    ui::Motion m_hover;
+    // “已复制”的不透明度。
+    ui::Motion m_copied;
+    // 鼠标离开后还在淡出的三个按钮。
     QPixmap m_leavingButtons;
-    QVariantAnimation m_hoverMotion;
-    QVariantAnimation m_copiedMotion;
     // 没有读过时为空。
     std::optional<ui::ScaledImage> m_thumbnail;
     QSize m_shownSize;
@@ -345,7 +322,7 @@ HistoryStrip::HistoryStrip(ScreenshotArchive &archive, const QRect &available)
     , m_close(ui::createPanelButton(this))
     , m_list(new CardList(this))
     , m_empty(new QLabel(this))
-    , m_motion(this)
+    , m_motion(this, 0.0, [this] { place(); })
 {
     makeFloating(this, Qt::Tool | Qt::WindowDoesNotAcceptFocus);
     setObjectName(QStringLiteral("historyStrip"));
@@ -355,27 +332,8 @@ HistoryStrip::HistoryStrip(ScreenshotArchive &archive, const QRect &available)
     setAttribute(Qt::WA_AlwaysShowToolTips);
     ui::applyPanelControlStyle(this);
 
-    m_motion.setObjectName(QStringLiteral("stasisMotion"));
-    m_motion.setEasingCurve(QEasingCurve::Linear);
-    connect(&m_motion, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
-        m_progress = value.toReal();
-        qreal offset = 0.0;
-        qreal opacity = 1.0;
-        if (m_closing) {
-            const qreal exitE = ui::easeExit().valueForProgress(1.0 - m_progress);
-            offset = kCloseSlide * exitE;
-            opacity = 1.0 - exitE;
-        } else {
-            offset = kOpenSlide * (1.0 - ui::easeOutSoft().valueForProgress(m_progress));
-            opacity = ui::easeOut().valueForProgress(std::min(1.0, m_progress / kOpenFadeSpan));
-        }
-        m_slideOffset = qRound(offset);
-        platform::setWindowTop(this, restTop() - offset);
-        if (fadesOpacity())
-            setWindowOpacity(opacity);
-    });
     connect(&m_motion, &QVariantAnimation::finished, this, [this] {
-        if (m_closing)
+        if (m_closingFrom)
             close();
         else
             move(x(), restTop());
@@ -462,7 +420,7 @@ void HistoryStrip::refresh()
     const int width = contentWidth + margins.left() + margins.right();
     const int height = kHeight + margins.top() + margins.bottom();
     // Windows 上的 move() 按带边框的窗口计算，位置和大小要一起设置。
-    setGeometry(m_available.x() + (m_available.width() - width) / 2, restTop() - m_slideOffset, width, height);
+    setGeometry(m_available.x() + (m_available.width() - width) / 2, restTop() - qRound(m_place.offset), width, height);
     // 可能正在处理旧的一张上面的点击，不能马上销毁它。
     if (QWidget *old = m_list->takeWidget())
         old->deleteLater();
@@ -489,36 +447,42 @@ bool HistoryStrip::fadesOpacity() const
 
 void HistoryStrip::openAnimated()
 {
-    m_closing = false;
     m_awaitingFirstPaint = true;
-    m_progress = 0.0;
-    m_slideOffset = kOpenSlide;
-    move(x(), restTop() - m_slideOffset);
-    if (fadesOpacity())
-        setWindowOpacity(0.0);
+    playOpening();
     show();
-    m_motion.stop();
-    m_motion.setDuration(kOpenDuration);
-    m_motion.setStartValue(0.0);
-    m_motion.setEndValue(1.0);
-    m_motion.start();
+}
+
+void HistoryStrip::playOpening()
+{
+    m_motion.jump(0.0);
+    m_motion.play(1.0, kOpenDuration, QEasingCurve::Linear);
 }
 
 void HistoryStrip::closeAnimated()
 {
     if (current == this)
         current = nullptr;
-    m_closing = true;
     // 马上交还按键并停止接收点击和更新，淡出期间不挡用户操作。
     disconnect(&m_archive, nullptr, this, nullptr);
     setPinned(true);
     setEnabled(false);
     setAttribute(Qt::WA_TransparentForMouseEvents);
-    m_motion.stop();
-    m_motion.setDuration(kCloseDuration);
-    m_motion.setStartValue(m_progress);
-    m_motion.setEndValue(0.0);
-    m_motion.start();
+    m_closingFrom = m_place;
+    m_motion.jump(0.0);
+    m_motion.play(1.0, kCloseDuration, ui::easeExit());
+}
+
+void HistoryStrip::place()
+{
+    const qreal progress = m_motion.value();
+    if (m_closingFrom)
+        m_place = {m_closingFrom->offset + kCloseSlide * progress, m_closingFrom->opacity * (1.0 - progress)};
+    else
+        m_place = {kOpenSlide * (1.0 - ui::easeOutSoft().valueForProgress(progress)),
+                   ui::easeOut().valueForProgress(std::min(1.0, progress / kOpenFadeSpan))};
+    platform::setWindowTop(this, restTop() - m_place.offset);
+    if (fadesOpacity())
+        setWindowOpacity(m_place.opacity);
 }
 
 void HistoryStrip::setPinned(bool pinned)
@@ -605,10 +569,8 @@ void HistoryStrip::paintEvent(QPaintEvent *)
         QMetaObject::invokeMethod(
             this,
             [this] {
-                if (!m_closing && m_motion.state() == QAbstractAnimation::Running) {
-                    m_motion.stop();
-                    m_motion.start();
-                }
+                if (!m_closingFrom && m_motion.state() == QAbstractAnimation::Running)
+                    playOpening();
             },
             Qt::QueuedConnection);
     }

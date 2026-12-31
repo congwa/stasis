@@ -1,7 +1,9 @@
 #include "support/Fixture.h"
 
 #include "capture/HistoryStrip.h"
+#include "capture/QrCodes.h"
 #include "trim/Timeline.h"
+#include "ui/Motion.h"
 
 #include <QApplication>
 #include <QGraphicsOpacityEffect>
@@ -9,6 +11,7 @@
 #include <QMimeData>
 #include <QPushButton>
 #include <QScreen>
+#include <QSignalSpy>
 #include <QStackedWidget>
 #include <QTabBar>
 #include <QVariantAnimation>
@@ -16,15 +19,6 @@
 #include <qpa/qplatformdrag.h>
 
 namespace {
-
-QVariantAnimation *runningAnimation(const QObject *root, const QString &name)
-{
-    for (auto *animation : root->findChildren<QVariantAnimation *>()) {
-        if (animation->objectName() == name && animation->state() == QAbstractAnimation::Running)
-            return animation;
-    }
-    return nullptr;
-}
 
 QWidget *anyHistoryStrip()
 {
@@ -43,7 +37,10 @@ class AnimationTest : public Fixture {
 
 private slots:
     void historyStripAnimatesOpenAndClose();
+    void interruptedHistoryStripDoesNotJump();
     void historyCardHoverAndCopiedAnimate();
+    void interruptedHoverDoesNotJump();
+    void toolbarFadesInOnce();
     void capturePanelsFadeIn();
     void toolTipFadesInAndOut();
     void settingsSidebarGlidesAndPagesFade();
@@ -118,6 +115,34 @@ void AnimationTest::historyStripAnimatesOpenAndClose()
     QVERIFY(!anyHistoryStrip());
 }
 
+// 横条还没有完全打开就收起，从现在的位置和不透明度接着走。
+void AnimationTest::interruptedHistoryStripDoesNotJump()
+{
+    m_archive->add(plainFrame().image);
+    QThreadPool::globalInstance()->waitForDone();
+    m_session.reset();
+    glassSupported = false;
+    for (const int percent : {15, 30, 60}) {
+        HistoryStrip::toggle(*m_archive);
+        QWidget *strip = historyStrip();
+        QCoreApplication::processEvents();
+        auto *opening = runningAnimation(strip, "stasisMotion");
+        QVERIFY(opening);
+        opening->setCurrentTime(opening->duration() * percent / 100);
+        const qreal opacity = strip->windowOpacity();
+        const int y = strip->y();
+        HistoryStrip::toggle(*m_archive);
+        auto *closing = runningAnimation(strip, "stasisMotion");
+        QVERIFY(closing);
+        closing->setCurrentTime(1);
+        QVERIFY2(std::abs(strip->windowOpacity() - opacity) < 0.05,
+                 qPrintable(QString("%1 → %2").arg(opacity).arg(strip->windowOpacity())));
+        QVERIFY2(std::abs(strip->y() - y) <= 1, qPrintable(QString("%1 → %2").arg(y).arg(strip->y())));
+        finishFades(strip);
+        QTRY_VERIFY(!anyHistoryStrip());
+    }
+}
+
 // 悬停历史卡片时操作栏微幅上浮淡入、离开时下沉淡出；定住后点图，“已复制”遮罩淡入再淡出。
 void AnimationTest::historyCardHoverAndCopiedAnimate()
 {
@@ -170,6 +195,60 @@ void AnimationTest::historyCardHoverAndCopiedAnimate()
     QTRY_VERIFY_WITH_TIMEOUT(!runningAnimation(card, "stasisMotion"), 500);
 }
 
+// 鼠标快速离开又回到卡片上，边框从现在的亮度接着变。
+void AnimationTest::interruptedHoverDoesNotJump()
+{
+    m_archive->add(plainFrame().image);
+    QThreadPool::globalInstance()->waitForDone();
+    m_session.reset();
+    HistoryStrip::toggle(*m_archive);
+    QWidget *strip = historyStrip();
+    QCoreApplication::processEvents();
+    finishFades(strip);
+    auto *card = strip->findChild<QAbstractButton *>("historyCard");
+    const auto border = [card] { return card->grab().toImage().pixelColor(card->width() / 2, 0).lightness(); };
+    const QPointF center = card->rect().center();
+    const auto enter = [&] {
+        QEnterEvent event(center, center, card->mapToGlobal(center));
+        QApplication::sendEvent(card, &event);
+    };
+    const int idle = border();
+    enter();
+    finishFades(card);
+    const int hovered = border();
+    QVERIFY(std::abs(hovered - idle) > 10);
+    QEvent leave(QEvent::Leave);
+    QApplication::sendEvent(card, &leave);
+    auto *leaving = runningAnimation(card, "stasisMotion");
+    QVERIFY(leaving);
+    leaving->setCurrentTime(leaving->duration() / 2);
+    const int halfway = border();
+    QVERIFY(halfway != idle && halfway != hovered);
+    enter();
+    QVERIFY2(std::abs(border() - halfway) <= 1, qPrintable(QString("%1 → %2").arg(halfway).arg(border())));
+}
+
+// 工具栏正在淡入时，后台找完了二维码，要重新摆放面板。工具栏接着淡入，不会从头再来。
+void AnimationTest::toolbarFadesInOnce()
+{
+    open({plainFrame()});
+    QSignalSpy found(m_overlay->findChild<QrCodes *>(), &QrCodes::found);
+    drag(m_overlay, kSelection.topLeft(), kSelection.topLeft() + QPoint(kSelection.width(), kSelection.height()));
+    auto *fade = runningAnimation(toolbar(), "stasisFade");
+    QVERIFY(fade);
+    // 放慢，找完的时候还没有播完。
+    fade->setDuration(60'000);
+    fade->setCurrentTime(30'000);
+    const auto opacity = [this] {
+        const auto *effect = qobject_cast<QGraphicsOpacityEffect *>(toolbar()->graphicsEffect());
+        return effect ? effect->opacity() : 1.0;
+    };
+    const qreal before = opacity();
+    QVERIFY(before > 0.5);
+    QVERIFY(found.count() == 1 || found.wait());
+    QVERIFY2(opacity() >= before, qPrintable(QString("%1 → %2").arg(before).arg(opacity())));
+}
+
 // 截图界面的工具栏淡入，二级菜单和三级菜单按向左退场再向左入场的顺序切换，选色面板窗口淡入。
 void AnimationTest::capturePanelsFadeIn()
 {
@@ -184,20 +263,20 @@ void AnimationTest::capturePanelsFadeIn()
     dragBy(toolbar()->findChild<QWidget *>("dragHandle"), {20, 10});
     QVERIFY(!runningAnimation(toolbar(), "stasisFade"));
 
-    const auto slideOverlay = [this](const QString &channel) {
-        return m_overlay->findChild<QWidget *>("stasisSlide:" + channel, Qt::FindDirectChildrenOnly);
+    const auto slideOverlay = [this](ui::PanelLayer layer) {
+        return m_overlay->findChild<QWidget *>(QString("stasisSlide%1").arg(int(layer)), Qt::FindDirectChildrenOnly);
     };
 
     // 二维码卡片：打开向左滑入，切到另一个二维码先向左淡出再向左淡入，移开向左淡出。
     QVERIFY(openQrCard(firstQr));
-    QWidget *qrSlide = slideOverlay("qrCard");
+    QWidget *qrSlide = slideOverlay(ui::PanelLayer::QrCard);
     QVERIFY(qrSlide && qrSlide->isVisible());
     auto *qrOpen = runningAnimation(qrSlide, "stasisMotion");
     QVERIFY(qrOpen);
     qrOpen->setCurrentTime(qrOpen->duration());
     QVERIFY(!qrCard()->graphicsEffect());
     hover(m_overlay, secondQr);
-    qrSlide = slideOverlay("qrCard");
+    qrSlide = slideOverlay(ui::PanelLayer::QrCard);
     QVERIFY(qrSlide && qrSlide->isVisible());
     auto *qrSwitch = runningAnimation(qrSlide, "stasisMotion");
     QVERIFY(qrSwitch && qrSwitch->duration() >= 180);
@@ -210,7 +289,7 @@ void AnimationTest::capturePanelsFadeIn()
     QVERIFY(!qrCard()->graphicsEffect());
     hover(m_overlay, {400, 330});
     QVERIFY(!qrCard());
-    qrSlide = slideOverlay("qrCard");
+    qrSlide = slideOverlay(ui::PanelLayer::QrCard);
     QVERIFY(qrSlide && qrSlide->isVisible());
     auto *qrClose = runningAnimation(qrSlide, "stasisMotion");
     QVERIFY(qrClose);
@@ -218,7 +297,7 @@ void AnimationTest::capturePanelsFadeIn()
 
     // 二级属性栏打开时从右向左淡入，位置马上就位。
     QVERIFY(openTool(toolSpec(Tool::Rectangle)));
-    QWidget *secondary = slideOverlay("secondary");
+    QWidget *secondary = slideOverlay(ui::PanelLayer::Secondary);
     QVERIFY(secondary && secondary->isVisible());
     QVERIFY(qobject_cast<QGraphicsOpacityEffect *>(propertyBar()->graphicsEffect()));
     auto *barOpen = runningAnimation(secondary, "stasisMotion");
@@ -233,7 +312,7 @@ void AnimationTest::capturePanelsFadeIn()
     const QRect rectBarGeo = propertyBar()->geometry();
     QVERIFY(openTool(toolSpec(Tool::Arrow)));
     const QRect arrowBarGeo = propertyBar()->geometry();
-    secondary = slideOverlay("secondary");
+    secondary = slideOverlay(ui::PanelLayer::Secondary);
     QVERIFY(secondary && secondary->isVisible());
     // 切换形变严格限制在新旧菜单并集范围内，不再向外甩出。
     QCOMPARE(secondary->geometry(), rectBarGeo | arrowBarGeo);
@@ -273,20 +352,20 @@ void AnimationTest::capturePanelsFadeIn()
     // 动画中途连续切工具，不会卡住或留下透明效果。
     QVERIFY(openTool(toolSpec(Tool::Mosaic)));
     QVERIFY(openTool(toolSpec(Tool::Text)));
-    secondary = slideOverlay("secondary");
+    secondary = slideOverlay(ui::PanelLayer::Secondary);
     QVERIFY(secondary && secondary->isVisible());
     finishFades(m_overlay);
     QVERIFY(!propertyBar()->graphicsEffect());
 
     // 同一个工具下拖动工具栏或切换样式不重新触发换菜单滑动。
     dragBy(toolbar()->findChild<QWidget *>("dragHandle"), {-15, 0});
-    QVERIFY(!slideOverlay("secondary"));
+    QVERIFY(!slideOverlay(ui::PanelLayer::Secondary));
 
     // 工具二级菜单 ↔ 延时截图二级菜单：两段式向左切换，收起时向左淡出。
     QTest::keyClick(m_overlay, Qt::Key_T);
     auto *delayMenu = m_overlay->findChild<CaptureToolbar *>("delayMenu");
     QVERIFY(delayMenu && delayMenu->isVisible());
-    secondary = slideOverlay("secondary");
+    secondary = slideOverlay(ui::PanelLayer::Secondary);
     QVERIFY(secondary && secondary->isVisible());
     QVERIFY(runningAnimation(secondary, "stasisMotion")->duration() >= 180);
     finishFades(m_overlay);
@@ -294,7 +373,7 @@ void AnimationTest::capturePanelsFadeIn()
 
     QVERIFY(openTool(toolSpec(Tool::Text)));
     QVERIFY(!delayMenu->isVisible());
-    secondary = slideOverlay("secondary");
+    secondary = slideOverlay(ui::PanelLayer::Secondary);
     QVERIFY(secondary && secondary->isVisible());
     QVERIFY(runningAnimation(secondary, "stasisMotion")->duration() >= 180);
     finishFades(m_overlay);
@@ -303,7 +382,7 @@ void AnimationTest::capturePanelsFadeIn()
     pointAt(toolbar());
     pointAt(variantButtons()[0]);
     QVERIFY(outlineMenu());
-    QWidget *tertiary = slideOverlay("tertiary");
+    QWidget *tertiary = slideOverlay(ui::PanelLayer::Tertiary);
     QVERIFY(tertiary && tertiary->isVisible());
     finishFades(m_overlay);
     QVERIFY(!outlineMenu()->graphicsEffect());
@@ -315,7 +394,7 @@ void AnimationTest::capturePanelsFadeIn()
     QTest::mouseClick(fontBox(), Qt::LeftButton);
     QVERIFY(!outlineMenu());
     QVERIFY(fontList());
-    tertiary = slideOverlay("tertiary");
+    tertiary = slideOverlay(ui::PanelLayer::Tertiary);
     QVERIFY(tertiary && tertiary->isVisible());
     auto *tertiarySwitch = runningAnimation(tertiary, "stasisMotion");
     QVERIFY(tertiarySwitch && tertiarySwitch->duration() >= 180);
@@ -325,7 +404,7 @@ void AnimationTest::capturePanelsFadeIn()
     // 收起字体列表：向左淡出。
     QTest::keyClick(m_overlay->windowHandle(), Qt::Key_Escape);
     QVERIFY(!fontList());
-    tertiary = slideOverlay("tertiary");
+    tertiary = slideOverlay(ui::PanelLayer::Tertiary);
     QVERIFY(tertiary && tertiary->isVisible());
     QVERIFY(runningAnimation(tertiary, "stasisMotion"));
     finishFades(m_overlay);
@@ -337,8 +416,8 @@ void AnimationTest::capturePanelsFadeIn()
     closeTool();
     QVERIFY(!propertyBar()->isVisible());
     QVERIFY(!outlineMenu());
-    QVERIFY(slideOverlay("secondary") && slideOverlay("secondary")->isVisible());
-    QVERIFY(slideOverlay("tertiary") && slideOverlay("tertiary")->isVisible());
+    QVERIFY(slideOverlay(ui::PanelLayer::Secondary) && slideOverlay(ui::PanelLayer::Secondary)->isVisible());
+    QVERIFY(slideOverlay(ui::PanelLayer::Tertiary) && slideOverlay(ui::PanelLayer::Tertiary)->isVisible());
     finishFades(m_overlay);
 
     // 选色面板作为弹出窗口淡入。

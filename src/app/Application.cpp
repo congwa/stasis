@@ -19,6 +19,7 @@
 #include "ui/Alerts.h"
 #include "ui/Appearance.h"
 #include "ui/Language.h"
+#include "ui/Motion.h"
 #include "ui/ShortcutField.h"
 #include "update/Updater.h"
 
@@ -51,6 +52,7 @@ Application::Application(QObject *parent)
     , m_updater(new update::Updater(this))
     , m_archive(archiveDirectory())
 {
+    ui::installSmoothAnimations();
     ui::applySavedLanguage();
     ui::applySavedColorScheme();
     const auto startRegion = [this] { startCapture(&CaptureSession::start); };

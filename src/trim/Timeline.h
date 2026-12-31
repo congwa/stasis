@@ -1,10 +1,10 @@
 #pragma once
 
 #include "trim/Cuts.h"
+#include "ui/Motion.h"
 
 #include <QImage>
 #include <QList>
-#include <QVariantAnimation>
 #include <QWidget>
 
 #include <optional>
@@ -109,8 +109,7 @@ private:
     // 正在中间拖过的一段，松手时剪掉。
     std::optional<TimeRange> m_selection;
     bool m_hadTip = false;
-    qreal m_tipOpacity = 0.0;
-    QVariantAnimation m_tipMotion;
+    ui::Motion m_tipOpacity;
 };
 
 } // namespace stasis::trim

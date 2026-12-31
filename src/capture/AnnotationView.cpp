@@ -456,8 +456,8 @@ void AnnotationView::hidePanels()
     if (QWidget *shown = std::exchange(m_shownMenu, nullptr))
         shown->hide();
     m_propertyBar->takePreviousSnapshot();
-    ui::stopSlidePanel(this, QStringLiteral("secondary"));
-    ui::stopSlidePanel(this, QStringLiteral("tertiary"));
+    ui::stopSlidePanel(this, ui::PanelLayer::Secondary);
+    ui::stopSlidePanel(this, ui::PanelLayer::Tertiary);
 }
 
 void AnnotationView::showMenu(QWidget *menu)
@@ -466,9 +466,9 @@ void AnnotationView::showMenu(QWidget *menu)
     std::optional<ui::Snapshot> outgoing = m_propertyBar->takePreviousSnapshot();
     if (shown == menu) {
         if (outgoing)
-            ui::slidePanel(this, QStringLiteral("secondary"), *outgoing, menu);
+            ui::slidePanel(this, ui::PanelLayer::Secondary, *outgoing, menu);
         else if (m_draggingToolbar)
-            ui::stopSlidePanel(this, QStringLiteral("secondary"));
+            ui::stopSlidePanel(this, ui::PanelLayer::Secondary);
         return;
     }
     if (shown) {
@@ -477,7 +477,7 @@ void AnnotationView::showMenu(QWidget *menu)
     }
     if (menu)
         menu->show();
-    ui::slidePanel(this, QStringLiteral("secondary"), outgoing.value_or(ui::Snapshot{}), menu);
+    ui::slidePanel(this, ui::PanelLayer::Secondary, outgoing.value_or(ui::Snapshot{}), menu);
 }
 
 void AnnotationView::startEditing()

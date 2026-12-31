@@ -113,7 +113,7 @@ FontBox::FontBox(QWidget *parent)
             open();
     });
     connect(this, &QLineEdit::textEdited, this, [this](const QString &query) {
-        stopSlidePanel(window(), QStringLiteral("tertiary"));
+        stopSlidePanel(window(), PanelLayer::Tertiary);
         showMatches(query);
     });
 
@@ -165,7 +165,7 @@ void FontBox::open()
     showMatches({});
     m_list->setCurrentRow(int(std::ranges::find(m_fonts, m_family, &Font::family) - m_fonts.begin()));
     m_list->scrollToItem(m_list->currentItem(), QAbstractItemView::PositionAtCenter);
-    slidePanel(window(), QStringLiteral("tertiary"), {}, m_list);
+    slidePanel(window(), PanelLayer::Tertiary, {}, m_list);
     setFocus();
     selectAll();
     // 色块、按钮这些控件点了不拿走焦点，只能从鼠标事件得知点了别处。
@@ -177,9 +177,7 @@ void FontBox::close()
     if (m_list->isHidden())
         return;
     qApp->removeEventFilter(this);
-    const Snapshot outgoing = captureSnapshot(m_list);
-    m_list->hide();
-    slidePanel(window(), QStringLiteral("tertiary"), outgoing, nullptr);
+    slidePanelOut(m_list, PanelLayer::Tertiary);
     setFamily(m_family);
     if (m_previousFocus)
         m_previousFocus->setFocus();

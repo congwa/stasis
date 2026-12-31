@@ -8,15 +8,18 @@
 #include <QElapsedTimer>
 #include <QEvent>
 #include <QGraphicsOpacityEffect>
+#include <QGuiApplication>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPen>
 #include <QPointer>
+#include <QScreen>
+#include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QTimer>
-#include <QVariantAnimation>
 #include <QWidget>
 
+#include <algorithm>
 #include <utility>
 
 namespace stasis::ui {
@@ -27,9 +30,6 @@ const QString kFadeName = QStringLiteral("stasisFade");
 const QString kWindowFadeName = QStringLiteral("stasisWindowFade");
 const QString kMotionName = QStringLiteral("stasisMotion");
 const QString kCrossfadeName = QStringLiteral("stasisCrossfade");
-
-// 贴近 120Hz 高刷屏幕的刷新间隔，避开 Qt 默认 16ms 粗糙定时器在 macOS 上抖动跳帧。
-constexpr int kDriverIntervalMs = 8;
 
 constexpr qreal kCrossfadeOffset = 16.0;
 constexpr qreal kCrossfadeOutEnd = 0.45;
@@ -50,7 +50,6 @@ public:
         : QAnimationDriver(parent)
     {
         m_timer.setTimerType(Qt::PreciseTimer);
-        m_timer.setInterval(kDriverIntervalMs);
         connect(&m_timer, &QTimer::timeout, this, &SmoothAnimationDriver::advance);
     }
 
@@ -61,8 +60,12 @@ public:
 protected:
     void start() override
     {
+        // 几块屏幕的刷新率不同时按最高的。显示器可能中途换过，每次重新看。
+        qreal rate = 0;
+        for (const QScreen *screen : QGuiApplication::screens())
+            rate = std::max(rate, screen->refreshRate());
         m_clock.start();
-        m_timer.start();
+        m_timer.start(int(1000 / rate));
         QAnimationDriver::start();
     }
 
@@ -77,26 +80,28 @@ private:
     QElapsedTimer m_clock;
 };
 
-void ensureSmoothDriver()
-{
-    static QPointer<SmoothAnimationDriver> driver;
-    if (driver)
-        return;
-    driver = new SmoothAnimationDriver(QCoreApplication::instance());
-    driver->install();
-}
-
 QEasingCurve cubicBezier(qreal x1, qreal y1, qreal x2, qreal y2)
 {
-    ensureSmoothDriver();
     QEasingCurve curve(QEasingCurve::BezierSpline);
     curve.addCubicBezierSegment(QPointF(x1, y1), QPointF(x2, y2), QPointF(1.0, 1.0));
     return curve;
 }
 
-QString slideOverlayName(const QString &channel)
+// 交叠切换进行到 progress 时，旧画面退出了多少，在 end 时完全退出。
+qreal exited(qreal progress, qreal end)
 {
-    return QStringLiteral("stasisSlide:") + channel;
+    return easeExit().valueForProgress(std::min(progress / end, 1.0));
+}
+
+// 交叠切换进行到 progress 时，新画面进入了多少。
+qreal entered(qreal progress)
+{
+    return easeOut().valueForProgress(std::max(progress - kInStart, 0.0) / (1.0 - kInStart));
+}
+
+QString slideOverlayName(PanelLayer layer)
+{
+    return QStringLiteral("stasisSlide%1").arg(int(layer));
 }
 
 QVariantAnimation *findAnimation(QWidget *widget, const QString &name)
@@ -117,38 +122,11 @@ QVariantAnimation *createAnimation(QWidget *widget, const QString &name, qreal f
     return animation;
 }
 
-// 盖在 QStackedWidget 上层的整页快照交叉淡入淡出层：绕过子滚动区与嵌套透明效果无法整体淡入的限制。
-class CrossfadeOverlay : public QWidget {
+// 盖在最上面用快照画过渡的一层，不接收鼠标，播完自己销毁。
+class SnapshotOverlay : public QWidget {
 public:
-    CrossfadeOverlay(QStackedWidget *stack, QPixmap before, QPixmap after, int duration)
-        : QWidget(stack)
-        , m_before(std::move(before))
-        , m_after(std::move(after))
-        , m_motion(this)
-    {
-        setObjectName(kCrossfadeName);
-        setAttribute(Qt::WA_TransparentForMouseEvents);
-        // 整页过渡层自己画满不透明背景，避免每帧重绘时把底下滚动页里的几十个控件全部重画一遍。
-        setAttribute(Qt::WA_OpaquePaintEvent);
-        setGeometry(stack->rect());
-
-        ensureSmoothDriver();
-        m_motion.setObjectName(kMotionName);
-        m_motion.setDuration(duration);
-        m_motion.setEasingCurve(QEasingCurve::Linear);
-        m_motion.setStartValue(0.0);
-        m_motion.setEndValue(1.0);
-        connect(&m_motion, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
-            m_progress = value.toReal();
-            update();
-        });
-        connect(&m_motion, &QVariantAnimation::finished, this, &CrossfadeOverlay::finish);
-        show();
-        raise();
-        m_motion.start();
-    }
-
-    void finish()
+    // 马上结束，露出下面真实的控件。
+    virtual void finish()
     {
         setObjectName({});
         m_motion.stop();
@@ -157,44 +135,79 @@ public:
     }
 
 protected:
+    SnapshotOverlay(QWidget *parent, const QString &name)
+        : QWidget(parent)
+        , m_motion(this, 0.0)
+    {
+        setObjectName(name);
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        connect(&m_motion, &QVariantAnimation::finished, this, [this] { finish(); });
+    }
+
+    qreal progress() const { return m_motion.value(); }
+
+    void start(int duration, const QEasingCurve &curve)
+    {
+        show();
+        raise();
+        m_motion.play(1.0, duration, curve);
+    }
+
+private:
+    Motion m_motion;
+};
+
+// 盖在 QStackedWidget 上层的整页快照交叉淡入淡出层：绕过子滚动区与嵌套透明效果无法整体淡入的限制。
+class CrossfadeOverlay : public SnapshotOverlay {
+public:
+    CrossfadeOverlay(QStackedWidget *stack, QPixmap before, QPixmap after, int duration)
+        : SnapshotOverlay(stack, kCrossfadeName)
+        , m_before(std::move(before))
+        , m_after(std::move(after))
+    {
+        // 整页过渡层自己画满不透明背景，避免每帧重绘时把底下滚动页里的几十个控件全部重画一遍。
+        setAttribute(Qt::WA_OpaquePaintEvent);
+        setGeometry(stack->rect());
+        stack->installEventFilter(this);
+        start(duration, QEasingCurve::Linear);
+    }
+
+protected:
+    // 快照是按原来的大小抓的，大小变了就对不上下面的页面，马上结束。
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::Resize)
+            finish();
+        return QWidget::eventFilter(watched, event);
+    }
+
     void paintEvent(QPaintEvent *) override
     {
         QPainter painter(this);
         painter.fillRect(rect(), palette().color(QPalette::Window));
         // 和截图工具栏一致的左右交叠衔接：旧页先向左轻退，新页从右向左平滑滑入。
-        if (m_progress < kCrossfadeOutEnd) {
-            const qreal outE = easeExit().valueForProgress(m_progress / kCrossfadeOutEnd);
-            painter.setOpacity(1.0 - outE);
-            painter.drawPixmap(QPointF(-kCrossfadeOffset * outE, 0), m_before);
-        }
-        if (m_progress > kInStart) {
-            const qreal inE = easeOut().valueForProgress((m_progress - kInStart) / (1.0 - kInStart));
-            painter.setOpacity(inE);
-            painter.drawPixmap(QPointF(kCrossfadeOffset * (1.0 - inE), 0), m_after);
-        }
+        const qreal out = exited(progress(), kCrossfadeOutEnd);
+        painter.setOpacity(1.0 - out);
+        painter.drawPixmap(QPointF(-kCrossfadeOffset * out, 0), m_before);
+        const qreal in = entered(progress());
+        painter.setOpacity(in);
+        painter.drawPixmap(QPointF(kCrossfadeOffset * (1.0 - in), 0), m_after);
     }
 
 private:
     QPixmap m_before;
     QPixmap m_after;
-    qreal m_progress = 0.0;
-    QVariantAnimation m_motion;
 };
 
 // 用快照绘制二级、三级面板的向左滑入、滑出和交叠切换；真实的面板始终停在最终位置，可立即响应操作。
-class SlideOverlay : public QWidget {
+class SlideOverlay : public SnapshotOverlay {
 public:
-    SlideOverlay(QWidget *container, const QString &channel, Snapshot outgoing, QWidget *incoming,
-                 Snapshot incomingShot)
-        : QWidget(container)
+    SlideOverlay(QWidget *container, PanelLayer layer, Snapshot outgoing, QWidget *incoming, Snapshot incomingShot)
+        : SnapshotOverlay(container, slideOverlayName(layer))
         , m_outgoing(std::move(outgoing))
         , m_incoming(incoming)
         , m_incomingShot(std::move(incomingShot))
-        , m_motion(this)
     {
-        setObjectName(slideOverlayName(channel));
-        setAttribute(Qt::WA_TransparentForMouseEvents);
-
         if (m_outgoing.isValid())
             m_outRect = localRect(container, m_outgoing.globalRect);
         if (m_incomingShot.isValid())
@@ -219,23 +232,12 @@ public:
             m_incoming->installEventFilter(this);
         }
 
-        ensureSmoothDriver();
-        const bool both = m_outgoing.isValid() && m_incomingShot.isValid();
-        m_motion.setObjectName(kMotionName);
-        m_motion.setDuration(both ? kSlideSwitchDuration
-                                  : (m_incomingShot.isValid() ? kSlideInDuration : kSlideOutDuration));
-        m_motion.setEasingCurve(both ? QEasingCurve(QEasingCurve::Linear)
-                                     : (m_incomingShot.isValid() ? easeOut() : easeExit()));
-        m_motion.setStartValue(0.0);
-        m_motion.setEndValue(1.0);
-        connect(&m_motion, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
-            m_progress = value.toReal();
-            update();
-        });
-        connect(&m_motion, &QVariantAnimation::finished, this, &SlideOverlay::finish);
-        show();
-        raise();
-        m_motion.start();
+        if (m_outgoing.isValid() && m_incomingShot.isValid())
+            start(kSlideSwitchDuration, QEasingCurve::Linear);
+        else if (m_incomingShot.isValid())
+            start(kSlideInDuration, easeOut());
+        else
+            start(kSlideOutDuration, easeExit());
     }
 
     ~SlideOverlay() override { restoreIncoming(); }
@@ -243,14 +245,10 @@ public:
     // 只在退场动画时把旧快照交出去，让紧随其后的入场衔接为交叠切换。
     Snapshot takeOutgoingIfClosing() { return m_incoming ? Snapshot{} : std::exchange(m_outgoing, {}); }
 
-    void finish()
+    void finish() override
     {
-        setObjectName({});
-        m_motion.stop();
-        m_outgoing = {};
         restoreIncoming();
-        hide();
-        deleteLater();
+        SnapshotOverlay::finish();
     }
 
 protected:
@@ -271,16 +269,14 @@ protected:
         const bool hasOut = m_outgoing.isValid();
         const bool hasIn = m_incomingShot.isValid();
         if (hasOut && hasIn) {
-            if (m_progress < kOutEnd)
-                paintOutgoing(painter, easeExit().valueForProgress(m_progress / kOutEnd));
-            if (m_progress > kInStart)
-                paintIncoming(painter, easeOut().valueForProgress((m_progress - kInStart) / (1.0 - kInStart)));
+            paintOutgoing(painter, exited(progress(), kOutEnd));
+            paintIncoming(painter, entered(progress()));
             return;
         }
         if (hasOut)
-            paintOutgoing(painter, m_progress);
+            paintOutgoing(painter, progress());
         else
-            paintIncoming(painter, m_progress);
+            paintIncoming(painter, progress());
     }
 
 private:
@@ -302,7 +298,7 @@ private:
 
     void paintMorph(QPainter &painter) const
     {
-        const qreal shellE = easeInOut().valueForProgress(m_progress);
+        const qreal shellE = easeInOut().valueForProgress(progress());
         const QRectF from(m_outRect.topLeft() - pos(), m_outRect.size());
         const QRectF to(m_inRect.topLeft() - pos(), m_inRect.size());
         const QRectF shell(from.x() + (to.x() - from.x()) * shellE, from.y() + (to.y() - from.y()) * shellE,
@@ -321,14 +317,10 @@ private:
 
         painter.save();
         painter.setClipPath(clipPath);
-        if (m_progress < kOutEnd) {
-            const qreal outE = easeExit().valueForProgress(m_progress / kOutEnd);
-            drawCropped(painter, m_outgoing.pixmap, from.topLeft() + QPointF(-kSlideOffset * outE, 0), 1.0 - outE);
-        }
-        if (m_progress > kInStart) {
-            const qreal inE = easeOut().valueForProgress((m_progress - kInStart) / (1.0 - kInStart));
-            drawCropped(painter, m_incomingShot.pixmap, to.topLeft() + QPointF(kSlideOffset * (1.0 - inE), 0), inE);
-        }
+        const qreal out = exited(progress(), kOutEnd);
+        drawCropped(painter, m_outgoing.pixmap, from.topLeft() + QPointF(-kSlideOffset * out, 0), 1.0 - out);
+        const qreal in = entered(progress());
+        drawCropped(painter, m_incomingShot.pixmap, to.topLeft() + QPointF(kSlideOffset * (1.0 - in), 0), in);
         painter.restore();
 
         painter.setPen(QPen(withOpacity(colors.text, 0.18), 1.0));
@@ -365,11 +357,20 @@ private:
     QRect m_outRect;
     QRect m_inRect;
     bool m_morph = false;
-    qreal m_progress = 0.0;
-    QVariantAnimation m_motion;
 };
 
+SlideOverlay *findSlideOverlay(const QWidget *container, PanelLayer layer)
+{
+    return static_cast<SlideOverlay *>(
+        container->findChild<QWidget *>(slideOverlayName(layer), Qt::FindDirectChildrenOnly));
+}
+
 } // namespace
+
+void installSmoothAnimations()
+{
+    (new SmoothAnimationDriver(qApp))->install();
+}
 
 QEasingCurve easeOut()
 {
@@ -389,6 +390,51 @@ QEasingCurve easeInOut()
 QEasingCurve easeExit()
 {
     return cubicBezier(0.4, 0.0, 0.2, 1.0);
+}
+
+QEasingCurve ease()
+{
+    return cubicBezier(0.25, 0.1, 0.35, 1.0);
+}
+
+QEasingCurve backOut()
+{
+    return cubicBezier(0.33, 1.53, 0.69, 0.99);
+}
+
+Motion::Motion(QWidget *widget, const QVariant &value, std::function<void()> onChanged)
+    : QVariantAnimation(widget)
+    , m_value(value)
+    , m_onChanged(onChanged ? std::move(onChanged) : [widget] { widget->update(); })
+{
+    setObjectName(kMotionName);
+    connect(this, &QVariantAnimation::valueChanged, widget, [this](const QVariant &now) { change(now); });
+}
+
+void Motion::play(const QVariant &target, int duration, const QEasingCurve &curve)
+{
+    stop();
+    {
+        // 改时长和曲线时，QVariantAnimation 会按上一次播到的地方重算现在的值。
+        const QSignalBlocker blocker(this);
+        setDuration(duration);
+        setEasingCurve(curve);
+        setStartValue(m_value);
+        setEndValue(target);
+    }
+    start();
+}
+
+void Motion::jump(const QVariant &value)
+{
+    stop();
+    change(value);
+}
+
+void Motion::change(const QVariant &value)
+{
+    m_value = value;
+    m_onChanged();
 }
 
 Snapshot captureSnapshot(QWidget *widget)
@@ -422,10 +468,9 @@ void crossfadeSwitch(QStackedWidget *stack, int index, int duration)
     new CrossfadeOverlay(stack, before, after, duration);
 }
 
-void slidePanel(QWidget *container, const QString &channel, Snapshot outgoing, QWidget *incoming)
+void slidePanel(QWidget *container, PanelLayer layer, Snapshot outgoing, QWidget *incoming)
 {
-    if (auto *existing = static_cast<SlideOverlay *>(
-            container->findChild<QWidget *>(slideOverlayName(channel), Qt::FindDirectChildrenOnly))) {
+    if (SlideOverlay *existing = findSlideOverlay(container, layer)) {
         if (!outgoing.isValid() && incoming)
             outgoing = existing->takeOutgoingIfClosing();
         existing->finish();
@@ -437,20 +482,25 @@ void slidePanel(QWidget *container, const QString &channel, Snapshot outgoing, Q
         QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
         incomingShot = captureSnapshot(incoming);
     }
-    new SlideOverlay(container, channel, std::move(outgoing), incoming, std::move(incomingShot));
+    new SlideOverlay(container, layer, std::move(outgoing), incoming, std::move(incomingShot));
 }
 
-void stopSlidePanel(QWidget *container, const QString &channel)
+void slidePanelOut(QWidget *panel, PanelLayer layer)
 {
-    if (auto *existing = static_cast<SlideOverlay *>(
-            container->findChild<QWidget *>(slideOverlayName(channel), Qt::FindDirectChildrenOnly)))
+    const Snapshot outgoing = captureSnapshot(panel);
+    panel->hide();
+    slidePanel(panel->parentWidget(), layer, outgoing, nullptr);
+}
+
+void stopSlidePanel(QWidget *container, PanelLayer layer)
+{
+    if (SlideOverlay *existing = findSlideOverlay(container, layer))
         existing->finish();
 }
 
 void fadeIn(QWidget *widget, int duration)
 {
-    QVariantAnimation *existing = findAnimation(widget, kFadeName);
-    if (widget->isVisible() && (!existing || existing->state() != QAbstractAnimation::Running))
+    if (widget->isVisible())
         return;
     auto *effect = new QGraphicsOpacityEffect(widget);
     effect->setOpacity(0.0);

@@ -3,14 +3,17 @@
 #include <QEasingCurve>
 #include <QPixmap>
 #include <QRect>
+#include <QVariantAnimation>
 
 #include <functional>
 
 class QStackedWidget;
-class QString;
 class QWidget;
 
 namespace stasis::ui {
+
+// 按屏幕的刷新率播放动画。Qt 自带的定时器固定每 16 毫秒走一步，高刷新率的屏幕上看得出跳帧。程序启动时调用一次。
+void installSmoothAnimations();
 
 // 面板、弹窗和页面切换的轻量过渡动画。
 inline constexpr int kFadeInDuration = 160;
@@ -21,11 +24,35 @@ inline constexpr int kSwitchDuration = 220;
 // - easeOut()：快速响应、柔和落停，用于面板滑入、淡入和页内展开；
 // - easeOutSoft()：比 easeOut() 稍缓的减速尾巴，用于顶部抽屉类窗口上下滑入；
 // - easeInOut()：自然起步、顺滑减速，用于导航条与标签选中底色块的滑动；
-// - easeExit()：轻快离场，用于收起与退场。
+// - easeExit()：轻快离场，用于收起与退场；
+// - ease()：Motion 的默认曲线，用于鼠标停留时的底色；
+// - backOut()：Motion 的同名曲线，稍微冲过终点再回来，用于开关的圆钮。
 QEasingCurve easeOut();
 QEasingCurve easeOutSoft();
 QEasingCurve easeInOut();
 QEasingCurve easeExit();
+QEasingCurve ease();
+QEasingCurve backOut();
+
+// 控件自己画的过渡：从现在的值平滑变到新的值，中途改变目标时接着现在的值走。值可以是数或矩形。
+class Motion : public QVariantAnimation {
+public:
+    // 每变一次调用一次 onChanged，不写时重画 widget。
+    Motion(QWidget *widget, const QVariant &value, std::function<void()> onChanged = {});
+
+    qreal value() const { return m_value.toReal(); }
+    QRectF rect() const { return m_value.toRectF(); }
+
+    void play(const QVariant &target, int duration, const QEasingCurve &curve);
+    // 停下来，直接变成 value。
+    void jump(const QVariant &value);
+
+private:
+    void change(const QVariant &value);
+
+    QVariant m_value;
+    std::function<void()> m_onChanged;
+};
 
 // 控件在切换或收起前的画面快照和屏幕位置，用于平滑过渡。
 struct Snapshot {
@@ -41,17 +68,23 @@ Snapshot captureSnapshot(QWidget *widget);
 // 切换 QStackedWidget 的当前页，把整页（包含滚动区和卡片）一起做交叉淡入淡出。
 void crossfadeSwitch(QStackedWidget *stack, int index, int duration = kSwitchDuration);
 
-// 在 container 里沿向左方向切换二级或三级面板：
+// 截图窗口里的面板分成几层，每一层同时只显示一块，各自滑入滑出。
+enum class PanelLayer { Secondary, Tertiary, QrCard };
+
+// 在 container 里沿向左方向切换 layer 这一层的面板：
 // - 只有 incoming：向右偏移一点再向左淡入到原位；
 // - 只有 outgoing：向左偏移并淡出；
 // - 两者都有：旧面板先向左退场，不等淡到完全透明就衔接新面板从右向左平滑滑入。
-// 同一 channel 上若正在播退场动画且随后传入 incoming，会自动衔接为两段交叠切换。
-void slidePanel(QWidget *container, const QString &channel, Snapshot outgoing, QWidget *incoming);
+// 同一层若正在播退场动画且随后传入 incoming，会自动衔接为两段交叠切换。
+void slidePanel(QWidget *container, PanelLayer layer, Snapshot outgoing, QWidget *incoming);
 
-// 立即停止 container 上 channel 正在播的面板滑动，并恢复被遮住面板的显示。
-void stopSlidePanel(QWidget *container, const QString &channel);
+// 立即隐藏 panel，画面留在原处向左淡出。
+void slidePanelOut(QWidget *panel, PanelLayer layer);
 
-// 让子控件淡入显示。已经完全显示着时不重复播动画，播完后移除透明效果，不留额外开销。
+// 立即停止 container 里 layer 这一层正在播的滑动，并恢复被遮住面板的显示。
+void stopSlidePanel(QWidget *container, PanelLayer layer);
+
+// 让子控件淡入显示。已经显示着或正在淡入时什么都不做，播完后移除透明效果，不留额外开销。
 void fadeIn(QWidget *widget, int duration = kFadeInDuration);
 
 // 让顶层窗口从透明淡入到完全不透明。已经完全显示着时不重复播动画。

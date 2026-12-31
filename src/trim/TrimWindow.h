@@ -58,7 +58,7 @@ private:
     void showOpened(qint64 duration);
     // 剪掉的部分变了。
     void refresh();
-    void setPlaying(bool playing, bool animate = true);
+    void setPlaying(bool playing);
     // 播放时跟着更新播放头，跳过剪掉的部分。
     void followPlayer();
     // 停下来，显示 time 时的画面。

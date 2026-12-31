@@ -120,7 +120,11 @@ void CaptureOverlay::setDelayMenu(QAction *action, const QList<QList<QAction *>>
     m_delayMenu = new CaptureToolbar(items, this);
     m_delayMenu->setObjectName(QStringLiteral("delayMenu"));
     m_delayMenu->hide();
-    connect(action, &QAction::toggled, this, &CaptureOverlay::updatePanels);
+    // 选了工具时菜单由工具决定，等它换好按钮再一起切换。
+    connect(action, &QAction::toggled, this, [this] {
+        if (!m_tools->tool())
+            updatePanels();
+    });
 }
 
 void CaptureOverlay::setRatios(const QActionGroup *ratios)
@@ -741,7 +745,8 @@ void CaptureOverlay::placeSizeBar()
 
 QWidget *CaptureOverlay::openMenu() const
 {
-    return m_delayAction->isChecked() ? m_delayMenu : AnnotationView::openMenu();
+    // 换到工具时，延时的按钮要等通知到了才弹起，这时已经该显示工具的菜单。
+    return m_tools->tool() || !m_delayAction->isChecked() ? AnnotationView::openMenu() : m_delayMenu;
 }
 
 QRect CaptureOverlay::onScreen(const QRect &rect) const

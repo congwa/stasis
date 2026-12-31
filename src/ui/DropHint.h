@@ -1,7 +1,8 @@
 #pragma once
 
+#include "ui/Motion.h"
+
 #include <QString>
-#include <QVariantAnimation>
 #include <QWidget>
 
 namespace stasis::ui {
@@ -21,8 +22,7 @@ protected:
 
 private:
     QString m_text;
-    qreal m_opacity = 0.0;
-    QVariantAnimation m_motion;
+    Motion m_opacity;
 };
 
 } // namespace stasis::ui

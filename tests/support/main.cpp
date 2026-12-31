@@ -1,6 +1,7 @@
 #include "support/Fixture.h"
 
 #include "ocr/TextRecognizer.h"
+#include "ui/Motion.h"
 
 #include <QApplication>
 
@@ -29,6 +30,7 @@ int main(int argc, char **argv)
     SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &throttling, sizeof(throttling));
 #endif
     QApplication app(argc, argv);
+    ui::installSmoothAnimations();
     const FakeAppearance appearance;
     QCoreApplication::setOrganizationName("StasisE2E");
     QCoreApplication::setApplicationName("StasisE2E");

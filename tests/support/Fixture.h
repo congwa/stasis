@@ -407,6 +407,8 @@ protected:
     void skipMotion(int time = INT_MAX) const;
     // 把 root（为空时为全部顶层窗口）里正在播的界面过渡动画推进到结束，不动预览框。
     static void finishFades(QObject *root = nullptr);
+    // root 里正在播的名叫 name 的动画，没有时为空。
+    static QVariantAnimation *runningAnimation(const QObject *root, const QString &name);
     // 截图窗口里现在没有压暗的范围，也就是预览框框住的内容，单位是逻辑像素。只用于白色画面。
     QRect shownArea() const;
     // 同上，过渡动画播完以后的。

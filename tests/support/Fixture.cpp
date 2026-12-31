@@ -414,6 +414,15 @@ void Fixture::finishFades(QObject *root)
         advance(window);
 }
 
+QVariantAnimation *Fixture::runningAnimation(const QObject *root, const QString &name)
+{
+    for (auto *animation : root->findChildren<QVariantAnimation *>()) {
+        if (animation->objectName() == name && animation->state() == QAbstractAnimation::Running)
+            return animation;
+    }
+    return nullptr;
+}
+
 // 预览框的边框画在范围的内侧，这里从边框里面的亮处往外算回去。
 QRect Fixture::shownArea() const
 {

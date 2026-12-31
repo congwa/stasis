@@ -145,17 +145,14 @@ public:
             y = bar->y() - kOutlineMenuGap - height();
         move(bar->x(), y);
         show();
-        ui::slidePanel(parentWidget(), QStringLiteral("tertiary"), {}, this);
+        ui::slidePanel(parentWidget(), ui::PanelLayer::Tertiary, {}, this);
     }
 
     // 向左淡出收起；随后若马上打开其他三级菜单（如字体列表），会自动衔接成两段式切换。
     void closeAnimated()
     {
-        if (!isVisible())
-            return;
-        const ui::Snapshot outgoing = ui::captureSnapshot(this);
-        hide();
-        ui::slidePanel(parentWidget(), QStringLiteral("tertiary"), outgoing, nullptr);
+        if (isVisible())
+            ui::slidePanelOut(this, ui::PanelLayer::Tertiary);
     }
 
     // 鼠标离开了按钮或菜单，过一会儿再看要不要收起。已经收起时不看，按钮可能马上要删掉。

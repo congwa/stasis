@@ -32,7 +32,6 @@
 #include <QStackedWidget>
 #include <QUrl>
 #include <QVBoxLayout>
-#include <QVariantAnimation>
 #include <QtConcurrentRun>
 
 #include <algorithm>
@@ -52,6 +51,7 @@ constexpr int kScreenMargin = 60;
 constexpr int kMargin = 36;
 constexpr int kBottomHeight = 34;
 constexpr int kSaveWidth = 90;
+constexpr int kHoverDuration = 150;
 // 画面四周的底色比窗口深一些，看得出画面到哪里为止。
 constexpr int kBackdropDarkness = 112;
 constexpr auto kFollowInterval = 16ms;
@@ -133,56 +133,30 @@ class PlayButton : public QAbstractButton {
 public:
     explicit PlayButton(QWidget *parent)
         : QAbstractButton(parent)
-        , m_hoverMotion(this)
-        , m_stateMotion(this)
+        , m_hover(this, 0.0)
+        , m_playing(this, 0.0)
     {
         setObjectName(QStringLiteral("playButton"));
         setFixedSize(kBottomHeight, kBottomHeight);
         setCursor(Qt::PointingHandCursor);
         setFocusPolicy(Qt::NoFocus);
-
-        m_hoverMotion.setObjectName(QStringLiteral("stasisMotion"));
-        m_hoverMotion.setDuration(150);
-        m_hoverMotion.setEasingCurve(ui::easeOut());
-        connect(&m_hoverMotion, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
-            m_hover = value.toReal();
-            update();
-        });
-
-        m_stateMotion.setObjectName(QStringLiteral("stasisMotion"));
-        m_stateMotion.setDuration(180);
-        m_stateMotion.setEasingCurve(ui::easeOut());
-        connect(&m_stateMotion, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
-            m_playProgress = value.toReal();
-            update();
-        });
     }
 
-    void setPlaying(bool playing, bool animate)
-    {
-        const qreal target = playing ? 1.0 : 0.0;
-        m_stateMotion.stop();
-        if (!animate || qFuzzyCompare(m_playProgress, target)) {
-            m_playProgress = target;
-            update();
-            return;
-        }
-        m_stateMotion.setStartValue(m_playProgress);
-        m_stateMotion.setEndValue(target);
-        m_stateMotion.start();
-    }
+    void setPlaying(bool playing) { m_playing.play(playing ? 1.0 : 0.0, 180, ui::easeOut()); }
+    // 马上变成没有播放的样子。
+    void reset() { m_playing.jump(0.0); }
 
 protected:
     void enterEvent(QEnterEvent *event) override
     {
         QAbstractButton::enterEvent(event);
-        animateHover(1.0);
+        m_hover.play(1.0, kHoverDuration, ui::easeOut());
     }
 
     void leaveEvent(QEvent *event) override
     {
         QAbstractButton::leaveEvent(event);
-        animateHover(0.0);
+        m_hover.play(0.0, kHoverDuration, ui::easeOut());
     }
 
     void paintEvent(QPaintEvent *) override
@@ -197,15 +171,16 @@ protected:
             painter.scale(0.93, 0.93);
 
         const qreal radius = width() / 2.0 - 1.0;
-        const qreal fillAlpha = 0.09 + 0.08 * m_hover + (isDown() ? 0.07 : 0.0);
-        const qreal ringAlpha = 0.16 + 0.12 * m_hover;
+        const qreal fillAlpha = 0.09 + 0.08 * m_hover.value() + (isDown() ? 0.07 : 0.0);
+        const qreal ringAlpha = 0.16 + 0.12 * m_hover.value();
         painter.setBrush(ui::withOpacity(text, fillAlpha));
         painter.setPen(QPen(ui::withOpacity(text, ringAlpha), 1.0));
         painter.drawEllipse(QPointF(0, 0), radius, radius);
 
+        const qreal playing = m_playing.value();
         // 播放三角形：视觉重心略偏右，向左缩小并淡出。
-        if (m_playProgress < 0.99) {
-            const qreal alpha = 1.0 - m_playProgress;
+        if (playing < 0.99) {
+            const qreal alpha = 1.0 - playing;
             const qreal scale = 0.72 + 0.28 * alpha;
             painter.save();
             painter.setOpacity(painter.opacity() * alpha);
@@ -222,10 +197,10 @@ protected:
         }
 
         // 暂停双竖条：从小放大并淡入。
-        if (m_playProgress > 0.01) {
-            const qreal scale = 0.72 + 0.28 * m_playProgress;
+        if (playing > 0.01) {
+            const qreal scale = 0.72 + 0.28 * playing;
             painter.save();
-            painter.setOpacity(painter.opacity() * m_playProgress);
+            painter.setOpacity(painter.opacity() * playing);
             painter.scale(scale, scale);
             painter.setPen(Qt::NoPen);
             painter.setBrush(text);
@@ -236,18 +211,9 @@ protected:
     }
 
 private:
-    void animateHover(qreal target)
-    {
-        m_hoverMotion.stop();
-        m_hoverMotion.setStartValue(m_hover);
-        m_hoverMotion.setEndValue(target);
-        m_hoverMotion.start();
-    }
-
-    qreal m_hover = 0.0;
-    qreal m_playProgress = 0.0;
-    QVariantAnimation m_hoverMotion;
-    QVariantAnimation m_stateMotion;
+    ui::Motion m_hover;
+    // 播放时是 1，暂停时是 0。
+    ui::Motion m_playing;
 };
 
 void showTrim(const QString &path)
@@ -510,7 +476,8 @@ void TrimWindow::openFile(const QString &path)
     m_timeline->setEnabled(false);
     m_bottom->setEnabled(false);
     m_bottom->setCurrentIndex(0);
-    setPlaying(false, false);
+    setPlaying(false);
+    m_playButton->reset();
     const bool switchingPage = m_pages->currentWidget() != m_editorPage;
     m_pages->setCurrentWidget(m_editorPage);
     if (switchingPage) {
@@ -596,10 +563,10 @@ void TrimWindow::refresh()
     }
 }
 
-void TrimWindow::setPlaying(bool playing, bool animate)
+void TrimWindow::setPlaying(bool playing)
 {
     m_isPlaying = playing;
-    m_playButton->setPlaying(playing, animate);
+    m_playButton->setPlaying(playing);
     if (!playing) {
         m_followTimer.stop();
         if (m_player)

@@ -2,14 +2,15 @@
 
 #include "platform/GlobalHotkey.h"
 #include "platform/OutsideClicks.h"
+#include "ui/Motion.h"
 
 #include <QPointer>
 #include <QRect>
 #include <QTimer>
-#include <QVariantAnimation>
 #include <QWidget>
 
 #include <memory>
+#include <optional>
 
 class QLabel;
 class QScrollArea;
@@ -52,8 +53,11 @@ private:
     void refresh();
     // 打开时从屏幕顶部滑入并淡入。
     void openAnimated();
+    void playOpening();
     // 收起时马上停止交互、还回按键，再向上滑出并淡出。
     void closeAnimated();
+    // 按动画的进度移动窗口，改变不透明度。
+    void place();
     // 窗口是否可以同时做透明渐变。Windows 带 DWM 毛玻璃的窗口设透明会变灰，只做滑动。
     bool fadesOpacity() const;
     // 没有定住时，按 Esc 和点别处都收起。
@@ -71,10 +75,14 @@ private:
     const QRect m_available;
     // 窗口底下有没有系统的玻璃，没有时自己画底色。
     bool m_hasGlass = false;
-    // 展开和收起时偏离最终纵坐标的像素数，和当前动画进度。
-    int m_slideOffset = 0;
-    qreal m_progress = 0.0;
-    bool m_closing = false;
+    // 离最终位置还有多远，现在有多不透明。
+    struct Place {
+        qreal offset = 0.0;
+        qreal opacity = 1.0;
+    };
+    Place m_place;
+    // 开始收起时的位置，没有在收起时为空。
+    std::optional<Place> m_closingFrom;
     bool m_awaitingFirstPaint = false;
     QLabel *m_title = nullptr;
     QLabel *m_hint = nullptr;
@@ -88,7 +96,7 @@ private:
     // 正显示着“已复制”的一张，没有时为空。
     QPointer<Card> m_copied;
     QTimer m_copiedTimer;
-    QVariantAnimation m_motion;
+    ui::Motion m_motion;
     platform::GlobalHotkey m_escape;
     std::unique_ptr<platform::OutsideClickWatcher> m_outsideClicks;
 };

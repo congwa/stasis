@@ -158,16 +158,13 @@ public:
         move(panelPosition(size(), anchor, parentWidget()->size()));
         raise();
         show();
-        ui::slidePanel(parentWidget(), QStringLiteral("qrCard"), outgoing, this);
+        ui::slidePanel(parentWidget(), ui::PanelLayer::QrCard, outgoing, this);
     }
 
     void closeAnimated()
     {
-        if (!isVisible())
-            return;
-        const ui::Snapshot outgoing = ui::captureSnapshot(this);
-        hide();
-        ui::slidePanel(parentWidget(), QStringLiteral("qrCard"), outgoing, nullptr);
+        if (isVisible())
+            ui::slidePanelOut(this, ui::PanelLayer::QrCard);
     }
 
 protected:
@@ -216,7 +213,7 @@ void QrCodes::find(const QImage &image, const QRect &pixels)
 void QrCodes::place(const QPoint &offset, const QRect &visible)
 {
     m_card->hide();
-    ui::stopSlidePanel(m_overlay, QStringLiteral("qrCard"));
+    ui::stopSlidePanel(m_overlay, ui::PanelLayer::QrCard);
     for (Marker *marker : m_markers) {
         const QPoint center = marker->center() + offset;
         marker->move(center - QPoint(kMarkerSize, kMarkerSize) / 2);

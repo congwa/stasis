@@ -1,7 +1,6 @@
 #include "ui/DropHint.h"
 
 #include "ui/Colors.h"
-#include "ui/Motion.h"
 
 #include <QPainter>
 
@@ -21,7 +20,7 @@ constexpr int kFadeDuration = 140;
 DropHint::DropHint(const QString &text, QWidget *parent)
     : QWidget(parent)
     , m_text(text)
-    , m_motion(this)
+    , m_opacity(this, kInitialOpacity)
 {
     setObjectName(QStringLiteral("dropHint"));
     setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -29,13 +28,6 @@ DropHint::DropHint(const QString &text, QWidget *parent)
     font.setPointSizeF(font.pointSizeF() * kDropTextScale);
     font.setBold(true);
     setFont(font);
-    m_motion.setObjectName(QStringLiteral("stasisMotion"));
-    m_motion.setDuration(kFadeDuration);
-    m_motion.setEasingCurve(easeOut());
-    connect(&m_motion, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
-        m_opacity = value.toReal();
-        update();
-    });
     hide();
 }
 
@@ -43,17 +35,14 @@ void DropHint::showOver()
 {
     setGeometry(parentWidget()->rect());
     raise();
-    m_motion.stop();
-    m_opacity = kInitialOpacity;
-    m_motion.setStartValue(kInitialOpacity);
-    m_motion.setEndValue(1.0);
     show();
-    m_motion.start();
+    m_opacity.jump(kInitialOpacity);
+    m_opacity.play(1.0, kFadeDuration, easeOut());
 }
 
 void DropHint::hideHint()
 {
-    m_motion.stop();
+    m_opacity.stop();
     hide();
 }
 
@@ -61,7 +50,7 @@ void DropHint::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
-    painter.setOpacity(m_opacity);
+    painter.setOpacity(m_opacity.value());
     painter.setPen(QPen(kBlue, kDropBorder, Qt::SolidLine, Qt::SquareCap, Qt::MiterJoin));
     painter.setBrush(withOpacity(kBlue, kDropOpacity));
     const qreal half = kDropBorder / 2.0;

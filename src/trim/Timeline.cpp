@@ -1,7 +1,6 @@
 #include "trim/Timeline.h"
 
 #include "ui/Colors.h"
-#include "ui/Motion.h"
 #include "ui/Panel.h"
 #include "ui/TimeText.h"
 
@@ -58,17 +57,10 @@ QString secondsText(qint64 time)
 Timeline::Timeline(Cuts *cuts, QWidget *parent)
     : QWidget(parent)
     , m_cuts(cuts)
-    , m_tipMotion(this)
+    , m_tipOpacity(this, 0.0)
 {
     setMouseTracking(true);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    m_tipMotion.setObjectName(QStringLiteral("stasisMotion"));
-    m_tipMotion.setDuration(kTipFadeDuration);
-    m_tipMotion.setEasingCurve(ui::easeOut());
-    connect(&m_tipMotion, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
-        m_tipOpacity = value.toReal();
-        update();
-    });
     connect(cuts, &Cuts::changed, this, qOverload<>(&Timeline::update));
 }
 
@@ -80,8 +72,7 @@ void Timeline::reset()
     m_drag.reset();
     m_selection.reset();
     m_hadTip = false;
-    m_tipMotion.stop();
-    m_tipOpacity = 0.0;
+    m_tipOpacity.stop();
     updateGeometry();
     update();
 }
@@ -112,8 +103,17 @@ void Timeline::setSoundLevels(const QList<float> &levels)
 
 void Timeline::setPosition(qint64 position)
 {
+    const auto headArea = [this] {
+        const qreal x = xOf(m_position);
+        return QRectF(x - kHeadRadius - 2, 0, 2 * (kHeadRadius + 2), height()).toAlignedRect();
+    };
+    const QRect before = headArea();
     m_position = position;
-    update();
+    // 播放时每一帧都到这里，只重画播放头经过的地方。拖动时说明跟着它移动，整个重画。
+    if (m_drag)
+        update();
+    else
+        update(before | headArea());
 }
 
 QRectF Timeline::track() const
@@ -251,7 +251,7 @@ void Timeline::mouseReleaseEvent(QMouseEvent *event)
     const Drag drag = *std::exchange(m_drag, std::nullopt);
     const auto selection = std::exchange(m_selection, std::nullopt);
     m_hadTip = false;
-    m_tipMotion.stop();
+    m_tipOpacity.stop();
     if (drag.kind == Drag::Edge) {
         m_cuts->finishAdjusting();
     } else if (selection) {
@@ -286,11 +286,8 @@ void Timeline::updateTipMotion()
 {
     const bool hasTip = !tip().isEmpty();
     if (hasTip && !m_hadTip) {
-        m_tipOpacity = 0.2;
-        m_tipMotion.stop();
-        m_tipMotion.setStartValue(0.2);
-        m_tipMotion.setEndValue(1.0);
-        m_tipMotion.start();
+        m_tipOpacity.jump(0.2);
+        m_tipOpacity.play(1.0, kTipFadeDuration, ui::easeOut());
     }
     m_hadTip = hasTip;
 }
@@ -324,7 +321,7 @@ void Timeline::paintTip(QPainter &painter) const
     QRectF box(0, 2, painter.fontMetrics().horizontalAdvance(shown) + 22, kTipHeight - 8);
     box.moveCenter({std::clamp(x, box.width() / 2 + 1, width() - box.width() / 2 - 1), box.center().y()});
     painter.save();
-    painter.setOpacity(m_tipOpacity);
+    painter.setOpacity(m_tipOpacity.value());
     painter.setPen(ui::withOpacity(text, 0.18));
     painter.setBrush(ui::panelColors().background);
     painter.drawRoundedRect(box, 6, 6);
