@@ -31,6 +31,9 @@ inline const QList<QColor> kPresetColorsWithBlackAndWhite =
 // 半透明的 color。用文字的颜色画底色和边框时，浅色和深色外观下都看得清。
 QColor withOpacity(QColor color, qreal opacity);
 
+// a 和 b 之间的颜色，part 从 0 到 1，越大越接近 b。
+QColor mixed(const QColor &a, const QColor &b, qreal part);
+
 // 表示透明的灰白方格，每格边长 cell。
 QBrush checkerboard(int cell);
 

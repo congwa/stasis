@@ -162,6 +162,29 @@ private:
     id<NSObject> m_observer;
 };
 
+// 按住 window 顶上高 height 的空白处可以拖动它。控件不处理的点击才会传到窗口。
+class TitleBarDragger : public QObject {
+public:
+    TitleBarDragger(QWidget *window, int height)
+        : QObject(window)
+        , m_height(height)
+    {
+    }
+
+    bool eventFilter(QObject *window, QEvent *event) override
+    {
+        if (event->type() != QEvent::MouseButtonPress)
+            return false;
+        const auto *press = static_cast<QMouseEvent *>(event);
+        if (press->button() == Qt::LeftButton && press->position().y() < m_height)
+            static_cast<QWidget *>(window)->windowHandle()->startSystemMove();
+        return false;
+    }
+
+private:
+    int m_height;
+};
+
 } // namespace
 
 void prepareOverlayWindow(QWidget *window)
@@ -270,6 +293,23 @@ void restorePreviousApp()
             return;
         }
     }
+}
+
+int blendTitleBar(QWidget *window)
+{
+    window->setWindowFlags(window->windowFlags() | Qt::ExpandedClientAreaHint | Qt::NoTitleBarBackgroundHint);
+    window->setAttribute(Qt::WA_ContentsMarginsRespectsSafeArea, false);
+    NSWindow *native = nativeWindow(window);
+    native.titleVisibility = NSWindowTitleHidden;
+    // 有工具栏的窗口，三个按钮离窗口的边远一些，和下面的菜单对得齐。
+    native.toolbar = [NSToolbar new];
+    native.titlebarSeparatorStyle = NSTitlebarSeparatorStyleNone;
+    // 三个按钮的上下留一样多。
+    NSButton *close = [native standardWindowButton:NSWindowCloseButton];
+    const NSRect area = [close convertRect:close.bounds toView:nil];
+    const int height = qRound(2 * (native.frame.size.height - NSMidY(area)));
+    window->installEventFilter(new TitleBarDragger(window, height));
+    return height;
 }
 
 void showInFront(QWidget *window)

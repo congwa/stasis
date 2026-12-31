@@ -7,9 +7,7 @@
 
 #include <QCheckBox>
 #include <QComboBox>
-#include <QGridLayout>
 #include <QGuiApplication>
-#include <QLabel>
 #include <QSignalBlocker>
 #include <QVBoxLayout>
 
@@ -45,27 +43,18 @@ GeneralPage::GeneralPage()
     createHeader(this, tr("settings.general.title"), nullptr);
     auto *content = new ScrollingContent;
     layout()->addWidget(content);
-    auto *card = new Card(content->widget());
-    content->contentLayout()->addWidget(card);
+    Card *card = addCard(content->contentLayout());
     content->contentLayout()->addStretch();
 
-    auto *row = new QWidget(card);
-    auto *language = new QComboBox(row);
+    auto *language = new QComboBox(card);
     language->addItem(tr("settings.general.language.system"));
     for (const ui::Language &each : ui::languages())
         language->addItem(each.name, each.tag);
     language->setCurrentIndex(std::max(language->findData(ui::savedLanguage()), 0));
     connect(language, &QComboBox::activated, this, [language] { ui::setLanguage(language->currentData().toString()); });
-    QGridLayout *rowLayout = createRowLayout(row);
-    rowLayout->setColumnStretch(0, 1);
-    rowLayout->addWidget(new QLabel(tr("settings.general.language"), row), 0, 0);
-    rowLayout->addWidget(language, 0, 1);
-    card->layout()->addWidget(row);
+    addRow(card, tr("settings.general.language"), nullptr, language);
 
-    auto *button = new QCheckBox(tr("settings.general.launchAtLogin"));
-    QLabel *hint = createDetail(startupHint(), card);
-    hint->setWordWrap(true);
-    addOption(card, button)->addWidget(hint);
+    QCheckBox *button = addOption(card, tr("settings.general.launchAtLogin"), startupHint());
 
     const auto refresh = [button] {
         // 只是显示现在的状态，不算用户切换。

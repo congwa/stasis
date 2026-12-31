@@ -155,7 +155,7 @@ QLayout *CollageWindow::createLeftSide()
     m_list = new ImageList(m_document, this);
     m_list->setFixedWidth(kLeftWidth - 2 * kMargin);
     connect(m_list, &ImageList::joinClicked, this, &CollageWindow::joinAt);
-    QPushButton *addButton = ui::createAlignedButton<QPushButton>(tr("collage.add"), this);
+    QPushButton *addButton = new QPushButton(tr("collage.add"), this);
     connect(addButton, &QPushButton::clicked, this, &CollageWindow::chooseFiles);
 
     auto *layout = new QVBoxLayout;
@@ -173,9 +173,9 @@ QLayout *CollageWindow::createMiddle()
     m_suggestion->setObjectName(QStringLiteral("suggestion"));
     ui::applyPanelStyle(m_suggestion);
     m_suggestionText = new QLabel(m_suggestion);
-    auto *joinButton = ui::createAlignedButton<QPushButton>(tr("collage.join"), m_suggestion);
+    auto *joinButton = new QPushButton(tr("collage.join"), m_suggestion);
     connect(joinButton, &QPushButton::clicked, this, [this] { joinAt(m_suggested); });
-    auto *laterButton = ui::createAlignedButton<QPushButton>(tr("collage.join.later"), m_suggestion);
+    auto *laterButton = new QPushButton(tr("collage.join.later"), m_suggestion);
     laterButton->setToolTip(tr("collage.join.later.hint"));
     connect(laterButton, &QPushButton::clicked, this, &CollageWindow::dismissSuggestion);
     auto *suggestionLayout = new QHBoxLayout(m_suggestion);
@@ -263,7 +263,7 @@ QLayout *CollageWindow::createRightSide()
     scrollArea->setFixedWidth(m_rightWidth - kRightMargin);
 
     const auto createButton = [this](const QString &name, QKeySequence::StandardKey key, auto run) {
-        QPushButton *button = ui::createAlignedButton<QPushButton>({}, this);
+        QPushButton *button = new QPushButton({}, this);
         button->setToolTip(withShortcut(name, key));
         connect(button, &QPushButton::clicked, this, run);
         // 按钮不能用时快捷键也没有作用。改按钮的文字会清掉它自己的快捷键，所以不用 setShortcut()。

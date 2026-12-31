@@ -14,6 +14,7 @@
 #include "settings/UpdatePage.h"
 #include "ui/Colors.h"
 #include "ui/Motion.h"
+#include "ui/Style.h"
 
 #include <QComboBox>
 #include <QHBoxLayout>
@@ -24,37 +25,52 @@
 #include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QStyledItemDelegate>
-#include <QVariantAnimation>
 
 #include <algorithm>
+#include <cmath>
 
 namespace stasis::settings {
 
 namespace {
 
-constexpr int kMenuWidth = 160;
-constexpr int kMinHeight = 320;
+constexpr int kMenuWidth = 188;
+constexpr int kMinHeight = 360;
 // 刚打开时的高度，放不下的页面可以滚动，用户也可以拉高。
-constexpr int kDefaultHeight = 640;
+constexpr int kDefaultHeight = 660;
 constexpr int kMenuMargin = 10;
 constexpr int kMenuItemHeight = 32;
-constexpr int kMenuItemPadding = 8;
-constexpr qreal kMenuItemRadius = 8;
+// 上下两项的底色之间的空隙。
+constexpr int kMenuItemGap = 2;
+constexpr int kMenuItemPadding = 10;
+constexpr qreal kMenuItemRadius = 7;
+constexpr qreal kMenuHoverOpacity = 0.06;
 constexpr int kSlideDuration = 240;
 // 窗口的标题栏，和窗口与屏幕边缘之间至少留的空隙。
 constexpr int kScreenMargin = 60;
 
-// 画左边菜单里的一项：图标和名称。选中的底色条由 SidebarMenu 平滑滑动绘制。
+// 画左边菜单里的一项：图标和名称。选中的底色条由 SidebarMenu 平滑滑动绘制，文字的颜色跟着它变。
 class MenuItemDelegate : public QStyledItemDelegate {
 public:
-    using QStyledItemDelegate::QStyledItemDelegate;
+    MenuItemDelegate(const ui::Motion &indicator, QObject *parent)
+        : QStyledItemDelegate(parent)
+        , m_indicator(indicator)
+    {
+    }
 
     void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override
     {
-        const QColor color = option.palette.color(QPalette::WindowText);
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing);
-        const QRect content = option.rect.adjusted(kMenuItemPadding, 0, -kMenuItemPadding, 0);
+        const QRect cell = option.rect.adjusted(0, 0, 0, -kMenuItemGap);
+        const QColor text = option.palette.color(QPalette::WindowText);
+        const qreal distance = std::abs(m_indicator.rect().y() - cell.y()) / kMenuItemHeight;
+        if (option.state.testFlag(QStyle::State_MouseOver)) {
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(ui::withOpacity(text, kMenuHoverOpacity * std::min(distance, 1.0)));
+            painter->drawRoundedRect(cell, kMenuItemRadius, kMenuItemRadius);
+        }
+        const QColor color = ui::mixed(ui::accentTextColor(option.palette), text, std::min(distance, 1.0));
+        const QRect content = cell.adjusted(kMenuItemPadding, 0, -kMenuItemPadding, 0);
         drawIcon(painter, {content.left(), content.center().y() - kIconSize.height() / 2 + 1},
                  index.data(Qt::DecorationRole).value<QIcon>(), color);
         painter->setPen(color);
@@ -64,47 +80,35 @@ public:
     }
 
     QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override { return {0, kMenuItemHeight}; }
+
+private:
+    const ui::Motion &m_indicator;
 };
 
-// 左侧导航菜单：选中项的圆角底色在切换时平滑滑动，不再瞬间跳变。
+// 左侧导航菜单，选中项的底色在切换时平滑滑动。
 class SidebarMenu : public QListWidget {
 public:
     explicit SidebarMenu(QWidget *parent)
         : QListWidget(parent)
-        , m_slide(this)
+        , m_indicator(this, rowRect(0), [this] { viewport()->update(); })
     {
         setFixedWidth(kMenuWidth - 2 * kMenuMargin);
         setFrameShape(QFrame::NoFrame);
         viewport()->setAutoFillBackground(false);
-        setItemDelegate(new MenuItemDelegate(this));
-
-        m_slide.setObjectName(QStringLiteral("stasisMotion"));
-        m_slide.setDuration(kSlideDuration);
-        m_slide.setEasingCurve(ui::easeInOut());
-        connect(&m_slide, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
-            m_indicator = value.toRectF();
-            viewport()->update();
-        });
+        viewport()->setAttribute(Qt::WA_Hover);
+        setItemDelegate(new MenuItemDelegate(m_indicator, this));
     }
 
     // 直接停到 row，不播滑动动画。用于刚打开和换语言重建。
     void jumpToRow(int row)
     {
-        m_slide.stop();
         const QSignalBlocker blocker(this);
         setCurrentRow(row);
-        m_indicator = rowRect(row);
-        viewport()->update();
+        m_indicator.jump(rowRect(row));
     }
 
     // 在右侧页面快照抓完之后再启动滑动，避免第一帧被抓图卡顿吃掉。
-    void slideTo(int row)
-    {
-        m_slide.stop();
-        m_slide.setStartValue(m_indicator);
-        m_slide.setEndValue(rowRect(row));
-        m_slide.start();
-    }
+    void slideTo(int row) { m_indicator.play(rowRect(row), kSlideDuration, ui::easeInOut()); }
 
 protected:
     void paintEvent(QPaintEvent *event) override
@@ -112,8 +116,8 @@ protected:
         QPainter painter(viewport());
         painter.setRenderHint(QPainter::Antialiasing);
         painter.setPen(Qt::NoPen);
-        painter.setBrush(ui::withOpacity(palette().color(QPalette::WindowText), 0.1));
-        painter.drawRoundedRect(m_indicator, kMenuItemRadius, kMenuItemRadius);
+        painter.setBrush(palette().color(QPalette::Accent));
+        painter.drawRoundedRect(m_indicator.rect(), kMenuItemRadius, kMenuItemRadius);
         painter.end();
         QListWidget::paintEvent(event);
     }
@@ -121,11 +125,10 @@ protected:
 private:
     static QRectF rowRect(int row)
     {
-        return QRectF(0, qreal(row) * kMenuItemHeight, kMenuWidth - 2 * kMenuMargin, kMenuItemHeight);
+        return QRectF(0, qreal(row) * kMenuItemHeight, kMenuWidth - 2 * kMenuMargin, kMenuItemHeight - kMenuItemGap);
     }
 
-    QRectF m_indicator;
-    QVariantAnimation m_slide;
+    ui::Motion m_indicator;
 };
 
 } // namespace
@@ -138,12 +141,17 @@ SettingsWindow::SettingsWindow(GlobalShortcuts *globalShortcuts, CaptureHistory 
     , m_updater(updater)
 {
     setAttribute(Qt::WA_DeleteOnClose);
+    m_titleBarHeight = platform::blendTitleBar(this);
+    QFont font = this->font();
+    font.setPixelSize(kTextSize);
+    setFont(font);
     // 点空白处时接收焦点，正在等用户按键的框就会取消。
     setFocusPolicy(Qt::ClickFocus);
     new QShortcut(QKeySequence::Close, this, this, &QWidget::close);
     createContent();
     setMinimumHeight(kMinHeight);
-    resize(sizeHint().width(), std::min(kDefaultHeight, screen()->availableGeometry().height() - kScreenMargin));
+    // 有的语言里一行文字较长，sizeHint() 会比 kPageWidth 要求的更宽。
+    resize(minimumSizeHint().width(), std::min(kDefaultHeight, screen()->availableGeometry().height() - kScreenMargin));
 }
 
 void SettingsWindow::createContent()
@@ -151,7 +159,7 @@ void SettingsWindow::createContent()
     setWindowTitle(tr("settings.title"));
     auto *menu = new SidebarMenu(this);
     auto *pages = new QStackedWidget(this);
-    pages->setFixedWidth(kPageWidth);
+    pages->setMinimumWidth(kPageWidth);
 
     new QListWidgetItem(QIcon(QStringLiteral(":/icons/keyboard.svg")), tr("settings.shortcuts.title"), menu);
     pages->addWidget(new ShortcutsPage(m_globalShortcuts));
@@ -182,7 +190,7 @@ void SettingsWindow::createContent()
     layout->setContentsMargins(kMenuMargin, 0, 0, 0);
     layout->setSpacing(kMenuMargin);
     auto *menuLayout = new QVBoxLayout;
-    menuLayout->setContentsMargins(0, kMenuMargin, 0, kMenuMargin);
+    menuLayout->setContentsMargins(0, std::max(m_titleBarHeight, kMenuMargin), 0, kMenuMargin);
     menuLayout->addWidget(menu);
     layout->addLayout(menuLayout);
     layout->addWidget(pages);
@@ -220,10 +228,7 @@ void SettingsWindow::closeEvent(QCloseEvent *event)
 
 void SettingsWindow::paintEvent(QPaintEvent *)
 {
-    QPainter painter(this);
-    const QColor color = palette().color(QPalette::WindowText);
-    painter.fillRect(0, 0, kMenuWidth, height(), ui::withOpacity(color, 0.04));
-    painter.fillRect(kMenuWidth - 1, 0, 1, height(), ui::withOpacity(color, 0.1));
+    QPainter(this).fillRect(0, 0, kMenuWidth, height(), palette().color(QPalette::AlternateBase));
 }
 
 } // namespace stasis::settings

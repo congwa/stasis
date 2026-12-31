@@ -44,6 +44,7 @@ private slots:
     void capturePanelsFadeIn();
     void toolTipFadesInAndOut();
     void settingsSidebarGlidesAndPagesFade();
+    void resizingFinishesPageSwitch();
     void collageDropHintAndSuggestionFade();
     void trimTransitionsAreSmooth();
 };
@@ -480,7 +481,7 @@ void AnimationTest::settingsSidebarGlidesAndPagesFade()
     auto *menu = m_settings->findChild<QListWidget *>();
     auto *pages = m_settings->findChild<QStackedWidget *>(Qt::FindDirectChildrenOnly);
     QVERIFY(menu && pages);
-    const QRect bodyArea(0, 140, pages->width(), std::min(220, pages->height() - 140));
+    const QRect bodyArea(0, 96, pages->width(), 220);
     const QImage beforeBody = pages->grab(bodyArea).toImage();
 
     const QImage atFirst = menu->viewport()->grab().toImage();
@@ -567,6 +568,40 @@ void AnimationTest::settingsSidebarGlidesAndPagesFade()
     QVERIFY(tabCrossfade && tabCrossfade->isVisible());
     finishFades(m_settings.get());
     QVERIFY(!tabCrossfade->isVisible());
+}
+
+// 切换页面或标签的中途改变窗口大小，马上看到新大小下的样子，按原来大小抓下的画面不会留在上面。
+void AnimationTest::resizingFinishesPageSwitch()
+{
+    openSettings();
+    const auto *menu = m_settings->findChild<QListWidget *>();
+    auto *pages = m_settings->findChild<QStackedWidget *>(Qt::FindDirectChildrenOnly);
+    auto *tabs = m_settings->findChild<QTabBar *>();
+    const auto resizeHalfway = [&](const QObject *switched, int width, int height) {
+        auto *motion = runningAnimation(switched, "stasisMotion");
+        QVERIFY(motion);
+        motion->setCurrentTime(motion->duration() / 2);
+        m_settings->windowHandle()->resize(width, height);
+        // 里层调整好以后外层才调整。
+        for (int i = 0; i < 3; ++i)
+            QCoreApplication::processEvents();
+        const QImage resized = pages->grab().toImage();
+        finishFades(m_settings.get());
+        QCoreApplication::processEvents();
+        QCOMPARE(difference(resized, pages->grab().toImage()), "");
+    };
+    const auto choosePage = [&](const QString &name) {
+        const QListWidgetItem *item = menu->findItems(name, Qt::MatchExactly).first();
+        QTest::mouseClick(menu->viewport(), Qt::LeftButton, {}, menu->visualItemRect(item).center());
+        return pages->findChild<QWidget *>("stasisCrossfade", Qt::FindDirectChildrenOnly);
+    };
+    resizeHalfway(choosePage("截图"), 1000, 640);
+    resizeHalfway(choosePage("工具栏"), 700, 500);
+    resizeHalfway(choosePage("快捷键"), 1200, 700);
+    for (const int width : {700, 1100}) {
+        QTest::mouseClick(tabs, Qt::LeftButton, {}, tabs->tabRect(1 - tabs->currentIndex()).center());
+        resizeHalfway(tabs, width, 640);
+    }
 }
 
 // 拼图窗口的拖放遮罩和“合成一张”顶部提示条都有淡入过渡。

@@ -306,11 +306,11 @@ QWidget *TrimWindow::createEmptyPage()
     hint->setForegroundRole(QPalette::PlaceholderText);
     hint->setAlignment(Qt::AlignCenter);
 
-    auto *chooseButton = ui::createAlignedButton<QPushButton>(tr("trim.choose"), card);
+    auto *chooseButton = new QPushButton(tr("trim.choose"), card);
     chooseButton->setDefault(true);
     connect(chooseButton, &QPushButton::clicked, this, &TrimWindow::chooseFile);
 
-    m_openLastButton = ui::createAlignedButton<QPushButton>(tr("trim.openLast"), card);
+    m_openLastButton = new QPushButton(tr("trim.openLast"), card);
     connect(m_openLastButton, &QPushButton::clicked, this, [this] { openFile(output::lastRecording()); });
 
     auto *buttons = new QHBoxLayout;
@@ -380,10 +380,10 @@ QWidget *TrimWindow::createControls()
     m_original = new QLabel(controls);
     m_original->setObjectName(QStringLiteral("original"));
     m_original->setForegroundRole(QPalette::PlaceholderText);
-    auto *openButton = ui::createAlignedButton<QPushButton>(tr("trim.open"), controls);
+    auto *openButton = new QPushButton(tr("trim.open"), controls);
     openButton->setToolTip(tr("trim.open.hint") + u'\t' + ui::shortcutText(QKeySequence::Open));
     connect(openButton, &QPushButton::clicked, this, &TrimWindow::chooseFile);
-    m_saveButton = ui::createAlignedButton<QPushButton>(tr("trim.save"), controls);
+    m_saveButton = new QPushButton(tr("trim.save"), controls);
     m_saveButton->setMinimumWidth(kSaveWidth);
     m_saveButton->setDefault(true);
     m_saveButton->setToolTip(tr("trim.save.hint") + u'\t' + ui::shortcutText(QKeySequence::Save));
@@ -410,7 +410,7 @@ QWidget *TrimWindow::createProgress()
     m_progressText->setObjectName(QStringLiteral("progress"));
     m_progress = new QProgressBar(page);
     m_progress->setTextVisible(false);
-    auto *cancelButton = ui::createAlignedButton<QPushButton>(tr("alert.cancel"), page);
+    auto *cancelButton = new QPushButton(tr("alert.cancel"), page);
     cancelButton->setMinimumWidth(kSaveWidth);
     connect(cancelButton, &QPushButton::clicked, this, [this] {
         m_export.reset();

@@ -16,6 +16,13 @@ QColor withOpacity(QColor color, qreal opacity)
     return color;
 }
 
+QColor mixed(const QColor &a, const QColor &b, qreal part)
+{
+    const auto between = [part](float from, float to) { return float(from + (to - from) * part); };
+    return QColor::fromRgbF(between(a.redF(), b.redF()), between(a.greenF(), b.greenF()), between(a.blueF(), b.blueF()),
+                            between(a.alphaF(), b.alphaF()));
+}
+
 QBrush checkerboard(int cell)
 {
     QPixmap pattern(2 * cell, 2 * cell);

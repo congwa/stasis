@@ -4,9 +4,9 @@
 #include "capture/Shortcuts.h"
 #include "platform/GlobalHotkey.h"
 #include "settings/PageLayout.h"
+#include "settings/Segments.h"
 #include "settings/ShortcutRow.h"
 #include "ui/Alerts.h"
-#include "ui/Colors.h"
 #include "ui/Motion.h"
 #include "ui/ShortcutField.h"
 
@@ -16,76 +16,50 @@
 #include <QStackedWidget>
 #include <QTabBar>
 #include <QVBoxLayout>
-#include <QVariantAnimation>
 
 #include <algorithm>
-#include <cmath>
 
 namespace stasis::settings {
 
 namespace {
-
-constexpr int kTabHeight = 28;
-constexpr qreal kTabRadius = 8;
-constexpr int kTabSlideDuration = 240;
 
 // 切换标签页的按钮。系统画的标签在窗口不在前台时看不出选中了哪个，所以自己画，切换时底色条平滑滑动。
 class TabBar : public QTabBar {
 public:
     explicit TabBar(QWidget *parent)
         : QTabBar(parent)
-        , m_slide(this)
+        , m_indicator(this, QRectF())
     {
-        m_slide.setObjectName(QStringLiteral("stasisMotion"));
-        m_slide.setDuration(kTabSlideDuration);
-        m_slide.setEasingCurve(ui::easeInOut());
-        connect(&m_slide, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
-            m_indicator = value.toRectF();
-            update();
-        });
+        QFont font = this->font();
+        font.setWeight(QFont::Medium);
+        setFont(font);
     }
 
     // 在下方列表抓完快照之后再启动滑动，避免第一帧被抓图阻塞导致跳帧。
-    void slideTo(int index)
-    {
-        m_slide.stop();
-        m_slide.setStartValue(m_indicator);
-        m_slide.setEndValue(QRectF(tabRect(index)));
-        m_slide.start();
-    }
+    void slideTo(int index) { m_indicator.play(QRectF(tabRect(index)), kSegmentSlideDuration, ui::easeInOut()); }
 
 protected:
-    QSize tabSizeHint(int index) const override { return {QTabBar::tabSizeHint(index).width(), kTabHeight}; }
+    QSize tabSizeHint(int index) const override { return {QTabBar::tabSizeHint(index).width(), kSegmentHeight}; }
 
     void resizeEvent(QResizeEvent *event) override
     {
         QTabBar::resizeEvent(event);
-        m_slide.stop();
-        m_indicator = tabRect(currentIndex());
+        m_indicator.jump(QRectF(tabRect(currentIndex())));
     }
 
     void paintEvent(QPaintEvent *) override
     {
-        const QColor text = palette().color(QPalette::WindowText);
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(ui::withOpacity(text, 0.05));
-        painter.drawRoundedRect(rect(), kTabRadius, kTabRadius);
-        painter.setBrush(ui::withOpacity(text, 0.12));
-        painter.drawRoundedRect(m_indicator.adjusted(2, 2, -2, -2), kTabRadius - 2, kTabRadius - 2);
+        drawSegments(&painter, rect(), m_indicator.rect(), palette());
         for (int i = 0; i < count(); ++i) {
-            const QRect tab = tabRect(i);
-            const qreal focus = std::clamp(
-                1.0 - std::abs(m_indicator.center().x() - tab.center().x()) / std::max(tab.width(), 1), 0.0, 1.0);
-            painter.setPen(ui::withOpacity(text, kDetailOpacity + (1.0 - kDetailOpacity) * focus));
-            painter.drawText(tab, Qt::AlignCenter, tabText(i));
+            painter.setPen(segmentTextColor(tabRect(i), m_indicator.rect(), palette()));
+            painter.drawText(tabRect(i), Qt::AlignCenter, tabText(i));
         }
     }
 
 private:
-    QRectF m_indicator;
-    QVariantAnimation m_slide;
+    ui::Motion m_indicator;
 };
 
 QString takenProblem(const QKeySequence &shortcut)
@@ -114,17 +88,16 @@ ShortcutsPage::ShortcutsPage(GlobalShortcuts *globalShortcuts)
         return content->contentLayout();
     };
     QVBoxLayout *capture = addTab(tr("settings.shortcuts.capture"));
-    capture->addWidget(createHeading(tr("settings.shortcuts.global"), 1, this));
-    addGroup(capture, tr("settings.shortcuts.global.hint"), globalCommands());
-    capture->addSpacing(kGroupSpacing);
-    capture->addWidget(createHeading(tr("settings.shortcuts.beforeSelection"), 1, this));
-    addGroup(capture, tr("settings.shortcuts.beforeSelection.hint"), beforeSelectionCommands());
-    capture->addSpacing(kGroupSpacing);
-    capture->addWidget(createHeading(tr("settings.shortcuts.afterSelection"), 1, this));
-    addGroup(capture, tr("settings.shortcuts.afterSelection.hint"), outputCommands());
+    addGroup(capture, tr("settings.shortcuts.global"), tr("settings.shortcuts.global.hint"));
+    addShortcuts(capture, globalCommands());
+    addGroup(capture, tr("settings.shortcuts.beforeSelection"), tr("settings.shortcuts.beforeSelection.hint"));
+    addShortcuts(capture, beforeSelectionCommands());
+    addGroup(capture, tr("settings.shortcuts.afterSelection"), tr("settings.shortcuts.afterSelection.hint"));
+    addShortcuts(capture, outputCommands());
     capture->addStretch();
     QVBoxLayout *tools = addTab(tr("settings.shortcuts.annotation"));
-    addGroup(tools, tr("settings.shortcuts.annotation.hint"), toolCommands());
+    tools->addWidget(createDetail(tr("settings.shortcuts.annotation.hint"), tools->parentWidget()));
+    addShortcuts(tools, toolCommands());
     tools->addStretch();
     // 点标签时接收焦点，正在等用户按键的框就会取消。
     m_tabs->setFocusPolicy(Qt::StrongFocus);
@@ -144,11 +117,9 @@ ShortcutsPage::ShortcutsPage(GlobalShortcuts *globalShortcuts)
     connect(restoreButton, &QPushButton::clicked, this, &ShortcutsPage::restoreDefaults);
 }
 
-void ShortcutsPage::addGroup(QVBoxLayout *layout, const QString &detail, const QList<Command> &commands)
+void ShortcutsPage::addShortcuts(QVBoxLayout *layout, const QList<Command> &commands)
 {
-    QWidget *content = layout->parentWidget();
-    layout->addWidget(createDetail(detail, content));
-    auto *card = new Card(content);
+    Card *card = addCard(layout);
     for (const Command &command : commands) {
         auto *row = new ShortcutRow(command, card);
         card->layout()->addWidget(row);
@@ -162,7 +133,6 @@ void ShortcutsPage::addGroup(QVBoxLayout *layout, const QString &detail, const Q
         });
         connect(row, &ShortcutRow::entered, this, [this, row](const QKeySequence &shortcut) { change(row, shortcut); });
     }
-    layout->addWidget(card);
 }
 
 void ShortcutsPage::change(ShortcutRow *row, const QKeySequence &shortcut)

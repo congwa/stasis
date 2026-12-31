@@ -14,16 +14,14 @@ RecordingPage::RecordingPage()
     createHeader(this, tr("settings.recordings.title"), nullptr, tr("settings.recordings.hint"));
     auto *content = new ScrollingContent;
     layout()->addWidget(content);
-    auto *card = new Card(content->widget());
-    content->contentLayout()->addWidget(card);
+    Card *card = addCard(content->contentLayout());
     content->contentLayout()->addStretch();
 
     addDirectory(card, tr("settings.recordings.directory"), output::recordingDirectory, output::setRecordingDirectory)
         ->setObjectName("recordingDirectory");
-    auto *opensFolder = new QCheckBox(tr("settings.recordings.showInFolder"));
+    QCheckBox *opensFolder = addOption(card, tr("settings.recordings.showInFolder"));
     opensFolder->setChecked(output::opensRecordingFolder());
     connect(opensFolder, &QCheckBox::toggled, this, output::setOpensRecordingFolder);
-    addOption(card, opensFolder);
 }
 
 } // namespace stasis::settings

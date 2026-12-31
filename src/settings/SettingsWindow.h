@@ -42,6 +42,8 @@ private:
     CaptureHistory &m_history;
     ScreenshotArchive &m_archive;
     update::Updater *m_updater = nullptr;
+    // 菜单顶上要给标题栏的按钮留多高。
+    int m_titleBarHeight = 0;
     QListWidget *m_menu = nullptr;
     // 左边菜单里的“更新”。
     QListWidgetItem *m_updates = nullptr;

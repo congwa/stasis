@@ -1,0 +1,331 @@
+#include "support/Fixture.h"
+
+#include "trim/TrimWindow.h"
+
+#include <QApplication>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QCursor>
+#include <QDir>
+#include <QLabel>
+#include <QPushButton>
+#include <QRadioButton>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QSettings>
+#include <QSpinBox>
+#include <QTemporaryDir>
+
+// 设置、拼图和剪辑窗口里的控件：样子、鼠标和键盘的操作。
+class ControlsTest : public Fixture {
+    Q_OBJECT
+
+private slots:
+    void optionsAreSwitches_data();
+    void optionsAreSwitches();
+    void switchSlides();
+    void choicesShareOneRow();
+    void choicesFollowArrowKeys();
+    void numbersStepAtBothSides();
+    void pageScrollsWithBar();
+    void folderUsesFreeWidth();
+    void buttonsReactToMouse();
+    void focusIsShown();
+    void mainButtonStandsOut();
+    void checkBoxesAreFilled();
+
+private:
+    // widget 里 pos 处现在的颜色。
+    static QColor colorAt(QWidget *widget, const QPoint &pos)
+    {
+        finishFades(widget->window());
+        return widget->grab().toImage().pixelColor(pos * widget->devicePixelRatio());
+    }
+    static QColor accent() { return QApplication::palette().color(QPalette::Accent); }
+    // 选中的格式下面的说明。
+    QString formatDetail() const { return m_settings->findChild<QLabel *>("formatDetail")->text(); }
+    QRadioButton *choice(const QString &name) const;
+};
+
+QRadioButton *ControlsTest::choice(const QString &name) const
+{
+    const auto choices = m_settings->findChildren<QRadioButton *>();
+    return *std::ranges::find(choices, name, &QRadioButton::text);
+}
+
+void ControlsTest::optionsAreSwitches_data()
+{
+    QTest::addColumn<bool>("isDark");
+    QTest::newRow("浅色") << false;
+    QTest::newRow("深色") << true;
+}
+
+// 选项右边是开关，点一行里的任何地方都能切换。打开时是强调色。
+void ControlsTest::optionsAreSwitches()
+{
+    QFETCH(bool, isDark);
+    FakeAppearance::current->changeSystem(isDark ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
+    openSettingsPage("截图");
+    QCheckBox *option = settingsOption("复制时也保存一份");
+    // 圆钮在右边时露出来的一段。
+    const QPoint track(option->width() - 44, option->height() / 2);
+    QVERIFY(!option->isChecked());
+    QVERIFY(colorAt(option, track) != accent());
+    bool isOn = false;
+    for (const int x : {10, option->width() / 2, option->width() - 20}) {
+        QTest::mouseClick(option, Qt::LeftButton, {}, QPoint(x, option->height() / 2));
+        isOn = !isOn;
+        QCOMPARE(option->isChecked(), isOn);
+        QCOMPARE(colorAt(option, track) == accent(), isOn);
+    }
+    FakeAppearance::current->changeSystem(Qt::ColorScheme::Light);
+}
+
+// 开关的圆钮滑过去，中途再点一下就从现在的位置往回滑。
+void ControlsTest::switchSlides()
+{
+    openSettingsPage("截图");
+    QCheckBox *option = settingsOption("复制时也保存一份");
+    const QImage off = option->grab().toImage();
+    QTest::mouseClick(option, Qt::LeftButton, {}, QPoint(10, 10));
+    auto *slide = runningAnimation(option, "stasisMotion");
+    QVERIFY(slide);
+    slide->setCurrentTime(slide->duration() / 4);
+    const QImage early = option->grab().toImage();
+    QVERIFY(early != off);
+    QTest::mouseClick(option, Qt::LeftButton, {}, QPoint(10, 10));
+    slide->setCurrentTime(0);
+    QCOMPARE(option->grab().toImage(), early);
+    finishFades(m_settings.get());
+    QCOMPARE(option->grab().toImage(), off);
+}
+
+// 格式和外观各排成一行，选中的底色不同，下面写着选中的格式有什么特点。
+void ControlsTest::choicesShareOneRow()
+{
+    openSettingsPage("截图");
+    QCOMPARE(formatDetail(), "画面没有损失，哪里都能打开");
+    const int y = choice("PNG")->mapTo(m_settings.get(), QPoint()).y();
+    int right = 0;
+    for (const QString &name : {"PNG", "WebP", "JPG", "AVIF"}) {
+        const QPoint place = choice(name)->mapTo(m_settings.get(), QPoint());
+        QCOMPARE(place.y(), y);
+        QVERIFY(place.x() >= right);
+        right = place.x() + choice(name)->width();
+    }
+    QWidget *row = choice("PNG")->parentWidget();
+    const auto colorOf = [&](const QString &name) {
+        return colorAt(row, choice(name)->geometry().topLeft() + QPoint(8, 8));
+    };
+    const QColor chosen = colorOf("PNG");
+    const QColor other = colorOf("AVIF");
+    QVERIFY(chosen != other);
+    const QImage before = row->grab().toImage();
+    QTest::mouseClick(choice("AVIF"), Qt::LeftButton);
+    auto *slide = runningAnimation(row, "stasisMotion");
+    QVERIFY(slide);
+    slide->setCurrentTime(slide->duration() / 2);
+    const QImage halfway = row->grab().toImage();
+    QCOMPARE(colorOf("AVIF"), chosen);
+    QVERIFY(halfway != before && halfway != row->grab().toImage());
+    QCOMPARE(colorOf("PNG"), other);
+    QCOMPARE(formatDetail(), "画面稍有损失，照片多时文件最小");
+    // 再打开时停在选好的一项上。
+    openSettingsPage("截图");
+    QCOMPARE(formatDetail(), "画面稍有损失，照片多时文件最小");
+    row = choice("PNG")->parentWidget();
+    QCOMPARE(colorOf("AVIF"), chosen);
+}
+
+// 用方向键也能换，看得出焦点在哪里。
+void ControlsTest::choicesFollowArrowKeys()
+{
+    openSettingsPage("外观");
+    choice("跟随系统")->setFocus(Qt::TabFocusReason);
+    QTest::keyClick(QApplication::focusWidget(), Qt::Key_Right);
+    QCOMPARE(chosenOption(), "浅色");
+    QCOMPARE(QApplication::focusWidget(), choice("浅色"));
+    QTest::keyClick(QApplication::focusWidget(), Qt::Key_Left);
+    QCOMPARE(chosenOption(), "跟随系统");
+}
+
+// 数量的左边是减，右边是加，减到最小以后减号变淡。
+void ControlsTest::numbersStepAtBothSides()
+{
+    openSettingsPage("截图");
+    auto *days = m_settings->findChild<QSpinBox *>("archiveDays");
+    QCOMPARE(days->value(), 7);
+    const QPoint less(12, days->height() / 2);
+    const QPoint more(days->width() - 12, days->height() / 2);
+    QCursor::setPos(days->mapToGlobal(more));
+    const QImage hovered = days->grab().toImage();
+    QTest::mousePress(days, Qt::LeftButton, {}, more);
+    QVERIFY(days->grab(QRect(more - QPoint(8, 8), QSize(16, 16))).toImage()
+            != hovered.copy(
+                QRect((more - QPoint(8, 8)) * hovered.devicePixelRatio(), QSize(16, 16) * hovered.devicePixelRatio())));
+    QTest::mouseRelease(days, Qt::LeftButton, {}, more);
+    QCOMPARE(days->value(), 8);
+    const QImage usual = days->grab(QRect(0, 0, 26, days->height())).toImage();
+    for (int i = 0; i < 9; ++i)
+        QTest::mouseClick(days, Qt::LeftButton, {}, less);
+    QCOMPARE(days->value(), 1);
+    QCursor::setPos(m_settings->mapToGlobal(QPoint(1, 1)));
+    QTRY_VERIFY(days->grab(QRect(0, 0, 26, days->height())).toImage() != usual);
+}
+
+// 滚动条浮在右边：可以拖，点它上下的空处翻页，鼠标在上面时颜色变深。
+void ControlsTest::pageScrollsWithBar()
+{
+    openSettingsPage("截图");
+    m_settings->resize(m_settings->width(), 400);
+    const auto areas = m_settings->findChildren<QScrollArea *>();
+    QScrollBar *bar =
+        (*std::ranges::find_if(areas, [](const QScrollArea *each) { return each->isVisible(); }))->verticalScrollBar();
+    QTRY_VERIFY(bar->isVisible() && bar->maximum() > 0);
+    const int middle = bar->width() / 2;
+    QCursor::setPos(m_settings->mapToGlobal(QPoint(1, 1)));
+    const int usual = qGray(colorAt(bar, {middle, 14}).rgb());
+    QCursor::setPos(bar->mapToGlobal(QPoint(middle, 14)));
+    QTRY_VERIFY(qGray(colorAt(bar, {middle, 14}).rgb()) < usual);
+
+    drag(bar, {middle, 14}, {middle, 54});
+    const int dragged = bar->value();
+    QVERIFY(dragged > 0 && dragged < bar->maximum());
+    QTest::mouseClick(bar, Qt::LeftButton, {}, {middle, bar->height() - 3});
+    QVERIFY(bar->value() > dragged);
+    while (bar->value() > 0) {
+        const int before = bar->value();
+        QTest::mouseClick(bar, Qt::LeftButton, {}, {middle, 1});
+        QVERIFY(bar->value() < before);
+    }
+}
+
+// 保存的位置放不下时省略中间，窗口变宽以后显示得更多。
+void ControlsTest::folderUsesFreeWidth()
+{
+    QTemporaryDir directory;
+    const QString path =
+        directory.filePath("放在很深的文件夹里面/每个文件夹的名字都写得很长/这样窗口窄的时候一行放不下");
+    QVERIFY(QDir().mkpath(path));
+    QSettings().setValue("recording/directory", path);
+    openSettingsPage("录屏");
+    const auto *label = m_settings->findChild<QLabel *>("recordingDirectory");
+    QCOMPARE(label->toolTip(), QDir::toNativeSeparators(path));
+    QVERIFY(label->text().contains(u'…'));
+    QVERIFY(label->fontMetrics().horizontalAdvance(label->text()) <= label->width());
+    m_settings->windowHandle()->resize(1600, m_settings->height());
+    QTRY_COMPARE(label->text(), QDir::toNativeSeparators(path));
+    m_settings->windowHandle()->resize(m_settings->minimumSizeHint().width(), m_settings->height());
+    QTRY_VERIFY(label->text().contains(u'…'));
+}
+
+// 鼠标停在按钮上时底色加深，按下时更深，停用时不变。
+void ControlsTest::buttonsReactToMouse()
+{
+    QCursor::setPos(0, 0);
+    openSettingsPage("录屏");
+    const auto buttons = m_settings->findChildren<QPushButton *>();
+    QPushButton *button = *std::ranges::find_if(
+        buttons, [](const QPushButton *each) { return each->isVisible() && each->text() == "更改…"; });
+    const QPoint inside(8, 5);
+    const int usual = qGray(colorAt(button, inside).rgb());
+    QCursor::setPos(button->mapToGlobal(button->rect().center()));
+    QTRY_VERIFY(qGray(colorAt(button, inside).rgb()) < usual);
+    const int hovered = qGray(colorAt(button, inside).rgb());
+    QTest::mousePress(button, Qt::LeftButton);
+    QVERIFY(qGray(colorAt(button, inside).rgb()) < hovered);
+    QTest::mouseMove(button, QPoint(-40, -40));
+    QTest::mouseRelease(button, Qt::LeftButton, {}, QPoint(-40, -40));
+    QCursor::setPos(0, 0);
+    QTRY_COMPARE(qGray(colorAt(button, inside).rgb()), usual);
+}
+
+// 用 Tab 键移动时，控件四周画出强调色的框。用鼠标点的时候不画。
+void ControlsTest::focusIsShown()
+{
+    openSettingsPage("截图");
+    const auto hasRing = [](QWidget *widget) {
+        finishFades(widget->window());
+        const QImage shown = widget->grab().toImage();
+        for (int x = 0; x < shown.width() / 2; ++x) {
+            for (int y = 0; y < 4; ++y) {
+                if (shown.pixelColor(x, y) == accent())
+                    return true;
+            }
+        }
+        return false;
+    };
+    QTest::mouseClick(m_settings.get(), Qt::LeftButton, {}, m_settings->rect().bottomLeft() + QPoint(3, -3));
+    QSet<QByteArray> seen;
+    for (int i = 0; i < 20; ++i) {
+        QTest::keyClick(m_settings.get(), Qt::Key_Tab);
+        QWidget *focused = QApplication::focusWidget();
+        const QByteArray kind = qobject_cast<QPushButton *>(focused) ? "按钮"
+            : qobject_cast<QCheckBox *>(focused)                     ? "开关"
+            : qobject_cast<QRadioButton *>(focused)                  ? "选项"
+            : qobject_cast<QSpinBox *>(focused)                      ? "数量"
+                                                                     : "";
+        if (kind.isEmpty())
+            continue;
+        seen.insert(kind);
+        QVERIFY2(hasRing(focused), kind);
+    }
+    QCOMPARE(seen.size(), 4);
+
+    openSettingsPage("通用");
+    auto *language = m_settings->findChild<QComboBox *>();
+    QVERIFY(!hasRing(language));
+    for (int i = 0; i < 5 && !language->hasFocus(); ++i)
+        QTest::keyClick(m_settings.get(), Qt::Key_Tab);
+    QVERIFY(language->hasFocus());
+    QVERIFY(hasRing(language));
+}
+
+// 主要的按钮是强调色，上面的文字看得清。
+void ControlsTest::mainButtonStandsOut()
+{
+    m_session.reset();
+    trim::showTrim({});
+    const auto windows = QApplication::topLevelWidgets();
+    QWidget *window = *std::ranges::find_if(
+        windows, [](QWidget *each) { return each->isVisible() && qobject_cast<trim::TrimWindow *>(each); });
+    const auto buttons = window->findChildren<QPushButton *>();
+    QPushButton *button =
+        *std::ranges::find_if(buttons, [](const QPushButton *each) { return each->isVisible() && each->isDefault(); });
+    // 系统的强调色可能很深，也可能很浅。
+    QPalette palette = QApplication::palette();
+    for (const QColor &color : {QColor(0, 103, 192), QColor(76, 194, 255)}) {
+        palette.setColor(QPalette::Accent, color);
+        window->setPalette(palette);
+        QCOMPARE(colorAt(button, {8, 5}), color);
+        const QImage shown = button->grab().toImage();
+        int contrast = 0;
+        for (int x = 0; x < shown.width(); ++x)
+            contrast = std::max(contrast, std::abs(qGray(shown.pixel(x, shown.height() / 2)) - qGray(color.rgb())));
+        QVERIFY(contrast > 120);
+    }
+    window->close();
+}
+
+// 拼图窗口的设置很窄，选项用勾选框，勾上时填满强调色。
+void ControlsTest::checkBoxesAreFilled()
+{
+    openCollage();
+    const auto options = collage::collageWindow()->findChildren<QCheckBox *>();
+    QCheckBox *option = *std::ranges::find_if(options, [](const QCheckBox *each) { return each->isChecked(); });
+    const QPoint inside(4, option->height() / 2 - 5);
+    QCOMPARE(colorAt(option, inside), accent());
+    QTest::mouseClick(option, Qt::LeftButton, {}, QPoint(10, option->height() / 2));
+    QVERIFY(!option->isChecked());
+    QVERIFY(colorAt(option, inside) != accent());
+    // 用键盘移到勾选框上时有强调色的框。
+    const QImage before = option->grab().toImage();
+    QTest::keyClick(collage::collageWindow(), Qt::Key_Tab);
+    QTest::keyClick(collage::collageWindow(), Qt::Key_Backtab);
+    QCOMPARE(QApplication::focusWidget(), option);
+    QVERIFY(option->grab().toImage() != before);
+}
+
+static const bool registered = registerTest<ControlsTest>();
+
+#include "ControlsTest.moc"

@@ -2,6 +2,7 @@
 
 #include "ocr/TextRecognizer.h"
 #include "ui/Motion.h"
+#include "ui/Style.h"
 
 #include <QApplication>
 
@@ -32,6 +33,7 @@ int main(int argc, char **argv)
     QApplication app(argc, argv);
     ui::installSmoothAnimations();
     const FakeAppearance appearance;
+    ui::installStyle();
     QCoreApplication::setOrganizationName("StasisE2E");
     QCoreApplication::setApplicationName("StasisE2E");
     // 第一个参数是测试类的名字，后面的交给 Qt Test，例如只运行其中一个用例。

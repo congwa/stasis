@@ -8,7 +8,6 @@
 class QButtonGroup;
 class QCheckBox;
 class QColorSpace;
-class QGridLayout;
 class QKeyEvent;
 class QLabel;
 class QMargins;
@@ -33,7 +32,7 @@ public:
     // space 是图片的色彩空间。
     SettingsPanel(Document *document, const QColorSpace &space, QWidget *parent);
 
-    // 至少要多宽，四周留白的名称和数字框才放得下。
+    // 至少要多宽，每一行才放得下。
     int neededWidth() const;
 
 signals:
@@ -73,7 +72,6 @@ private:
     QCheckBox *m_fixesHeight = nullptr;
     ui::NumberField *m_width = nullptr;
     ui::NumberField *m_height = nullptr;
-    QGridLayout *m_margins = nullptr;
     ui::NumberField *m_top = nullptr;
     ui::NumberField *m_bottom = nullptr;
     ui::NumberField *m_left = nullptr;

@@ -1,45 +1,34 @@
 #include "settings/AppearancePage.h"
 
 #include "settings/PageLayout.h"
+#include "settings/Segments.h"
 #include "ui/Appearance.h"
 
-#include <QButtonGroup>
-#include <QGridLayout>
-#include <QRadioButton>
-
-#include <utility>
+#include <QVBoxLayout>
 
 namespace stasis::settings {
+
+namespace {
+
+// 和选项的顺序一样。
+constexpr Qt::ColorScheme kSchemes[]{Qt::ColorScheme::Unknown, Qt::ColorScheme::Light, Qt::ColorScheme::Dark};
+
+} // namespace
 
 AppearancePage::AppearancePage()
 {
     createHeader(this, tr("settings.appearance.title"), nullptr, tr("settings.appearance.hint"));
     auto *content = new ScrollingContent;
     layout()->addWidget(content);
-    auto *card = new Card(content->widget());
-    content->contentLayout()->addWidget(card);
+    Card *card = addCard(content->contentLayout());
     content->contentLayout()->addStretch();
 
-    auto *schemes = new QButtonGroup(this);
-    for (const auto &[scheme, name] : {
-             std::pair(Qt::ColorScheme::Unknown, tr("settings.appearance.system")),
-             std::pair(Qt::ColorScheme::Light, tr("settings.appearance.light")),
-             std::pair(Qt::ColorScheme::Dark, tr("settings.appearance.dark")),
-         }) {
-        auto *row = new QWidget(card);
-        auto *button = new QRadioButton(name, row);
-        button->setChecked(scheme == ui::savedColorScheme());
-        // macOS 的样式会让布局把按钮四周的空白算在外面，和别的页面相比行太矮。
-        button->setAttribute(Qt::WA_LayoutUsesWidgetRect);
-        schemes->addButton(button, int(scheme));
-        createRowLayout(row)->addWidget(button);
-        card->layout()->addWidget(row);
-    }
-    // 旁白切换单选按钮时没有 idClicked()。
-    connect(schemes, &QButtonGroup::idToggled, this, [](int id, bool on) {
-        if (on)
-            ui::setColorScheme(Qt::ColorScheme(id));
-    });
+    const auto saved = std::ranges::find(kSchemes, ui::savedColorScheme());
+    auto *choices = new Segments(
+        {tr("settings.appearance.system"), tr("settings.appearance.light"), tr("settings.appearance.dark")},
+        int(saved - std::begin(kSchemes)), card);
+    connect(choices, &Segments::chosen, this, [](int index) { ui::setColorScheme(kSchemes[index]); });
+    addRow(card, tr("settings.appearance.scheme"), nullptr, choices);
 }
 
 } // namespace stasis::settings

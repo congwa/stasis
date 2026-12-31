@@ -17,6 +17,7 @@ private slots:
     void buttonsCanBeDragged();
     void separatorsCanBeAdded();
     void defaultsCanBeRestored();
+    void buttonsWrapWithWindow();
     void copyAndLeaveStay();
     void hiddenButtonsKeepShortcuts();
     void longCaptureFollowsToolbar();
@@ -268,6 +269,52 @@ void ToolbarTest::defaultsCanBeRestored()
     openWithSelection();
     QVERIFY(buttonIn(toolbar(), "保存"));
     QVERIFY(!buttonIn(toolbar(), "延时截图"));
+}
+
+// 拖动窗口的边缘时，一行放得下的按钮变多或变少，下面的内容同时移动，中途画出来的画面也不重叠、不多出空白。
+void ToolbarTest::buttonsWrapWithWindow()
+{
+    openSettingsPage("工具栏");
+    struct PaintWatcher : QObject {
+        const QWidget *upper = nullptr;
+        const QWidget *lower = nullptr;
+        QSet<int> heights;
+        QSet<int> gaps;
+        bool eventFilter(QObject *, QEvent *event) override
+        {
+            if (event->type() == QEvent::Paint) {
+                heights.insert(upper->height());
+                gaps.insert(lower->y() - upper->geometry().bottom());
+            }
+            return false;
+        }
+    } watcher;
+    auto *upper = m_settings->findChild<QWidget *>(kButtons);
+    watcher.upper = upper;
+    watcher.lower = m_settings->findChild<QWidget *>(kAvailable);
+    upper->installEventFilter(&watcher);
+    const QString before = arranged();
+    const auto rows = [this] {
+        QSet<int> tops;
+        for (const QAbstractButton *each : cellsIn(kButtons))
+            tops.insert(each->y());
+        return tops.size();
+    };
+    QCOMPARE(rows(), 2);
+    const int height = m_settings->height();
+    for (int width = 620; width <= 900; width += 10) {
+        m_settings->windowHandle()->resize(width, height);
+        QCoreApplication::processEvents();
+    }
+    QCOMPARE(rows(), 1);
+    for (int width = 900; width >= 620; width -= 10) {
+        m_settings->windowHandle()->resize(width, height);
+        QCoreApplication::processEvents();
+    }
+    QCOMPARE(rows(), 2);
+    QCOMPARE(arranged(), before);
+    QCOMPARE(watcher.heights.size(), 2);
+    QCOMPARE(watcher.gaps.size(), 1);
 }
 
 // 复制和退出不能移除，只能换位置。其他的都可以移除。

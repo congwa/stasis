@@ -151,13 +151,16 @@ void TextFitTest::settingsFit()
     useLanguage();
     openSettings();
     // 每种语言打开时都这么大，放不下先换短一点的说法，内容多了就滚动。
-    QCOMPARE(m_settings->size(), QSize(620, 640));
+    QCOMPARE(m_settings->size(), QSize(760, 660));
     auto *menu = m_settings->findChild<QListWidget *>();
     for (int i = 0; i < menu->count(); ++i) {
         menu->setCurrentRow(i);
         const QString page = "设置 " + menu->item(i)->text();
         check(page, m_settings.get());
         checkToolTips(page, m_settings->findChild<QStackedWidget *>());
+        m_settings->resize(1300, 640);
+        check("拉宽以后的" + page, m_settings.get());
+        m_settings->resize(620, 640);
     }
 
     // 列表项需要的宽度，控件自己不会算。
@@ -175,7 +178,7 @@ void TextFitTest::settingsFit()
     openSettingsPage(tr("settings.screenshots.title"));
     check("没有接着改上一张截图的快捷键", m_settings.get());
     checkMessage("清空历史截图", tr("alert.cancel"),
-                 [this] { clickPushButton(m_settings.get(), tr("settings.archive.clear")); });
+                 [this] { clickPushButton(m_settings.get(), tr("settings.archive.clear.button")); });
 
     openSettingsPage(tr("settings.toolbar.title"));
     const auto *toolbarPage = m_settings->findChild<QStackedWidget *>()->currentWidget();

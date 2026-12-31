@@ -126,6 +126,11 @@ QKeySequence GlobalHotkey::shortcutOf(const QKeyEvent *event)
     return QKeyCombination(event->modifiers() & ~Qt::KeypadModifier, Qt::Key(key));
 }
 
+int blendTitleBar(QWidget *)
+{
+    return 52;
+}
+
 void showInFront(QWidget *window)
 {
     preparedWindows.insert(window);

@@ -16,6 +16,8 @@ namespace stasis::settings {
 
 namespace {
 
+constexpr int kIconSpacing = 10;
+
 class Icon : public QWidget {
 public:
     Icon(const QString &path, QWidget *parent)
@@ -52,14 +54,16 @@ ShortcutRow::ShortcutRow(Command command, QWidget *parent)
     m_clearButton->hide();
 
     QGridLayout *layout = createRowLayout(this);
+    layout->setHorizontalSpacing(kIconSpacing);
     layout->setColumnStretch(1, 1);
-    layout->addWidget(new Icon(m_command.icon, this), 0, 0);
+    // 名称下面有说明时，两边的内容对齐到这两行的中间。
+    const int lines = m_command.availability.isEmpty() ? 1 : 2;
+    layout->addWidget(new Icon(m_command.icon, this), 0, 0, lines, 1);
     layout->addWidget(new QLabel(m_command.name, this), 0, 1);
-    // macOS 的按钮画得比布局给的位置低一点，靠上放才和右边的框对齐。
-    layout->addWidget(m_clearButton, 0, 2, Qt::AlignTop);
-    layout->addWidget(m_field, 0, 3);
+    layout->addWidget(m_clearButton, 0, 2, lines, 1);
+    layout->addWidget(m_field, 0, 3, lines, 1);
     if (!m_command.availability.isEmpty())
-        layout->addWidget(createDetail(m_command.availability, this), 1, 1, 1, 3);
+        layout->addWidget(createNote(m_command.availability, this), 1, 1);
     layout->addWidget(m_problem, 2, 1, 1, 3);
 
     const auto showShortcut = [this] {

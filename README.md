@@ -171,7 +171,7 @@ Copied, saved, and pinned screenshots (including scrolling captures) are archive
 | Save as a file | Saves via dialog, or straight to disk when “Save directly, without a dialog” is enabled. |
 | Delete from history | Deletes immediately without confirmation. |
 
-- **Retention & storage**: Defaults to 7 days / 100 items (configurable to 1–365 days and 1–500 items under “Settings… → Screenshots”; lowering deletes excess immediately). Disabling “Keep screenshots you copy, save, or pin” hides “Screenshot history…” from the menu while keeping existing items until expiry; click “Clear screenshot history…” to purge immediately. Stored unencrypted at `~/Library/Application Support/Stasis/History` — clear history before uninstalling Stasis if desired.
+- **Retention & storage**: Defaults to 7 days / 100 items (configurable to 1–365 days and 1–500 items under “Settings… → Screenshots”; lowering deletes excess immediately). Disabling “Keep screenshots you copy, save, or pin” hides “Screenshot history…” from the menu while keeping existing items until expiry; click “Clear…” next to “Clear screenshot history” to purge immediately. Stored unencrypted at `~/Library/Application Support/Stasis/History` — clear history before uninstalling Stasis if desired.
 
 ### Re-editing Past Screenshots
 

@@ -499,7 +499,7 @@ void HistoryTest::historyLimitCanBeChanged()
         return m_settings->findChild<QSpinBox *>("historyLimit");
     };
     const auto type = [](QSpinBox *field, const QString &text) {
-        QTest::mouseClick(field, Qt::LeftButton, {}, QPoint(10, field->height() / 2));
+        QTest::mouseClick(field, Qt::LeftButton, {}, field->rect().center());
         QTest::keySequence(field, QKeySequence::SelectAll);
         QTest::keyClick(field, Qt::Key_Backspace);
         QTest::keyClicks(field, text);

@@ -2,6 +2,7 @@
 
 #include "platform/GlobalHotkey.h"
 #include "ui/Colors.h"
+#include "ui/Style.h"
 
 #include <QKeyEvent>
 #include <QPainter>
@@ -12,8 +13,8 @@ namespace stasis::ui {
 
 namespace {
 
-constexpr QSize kSize(128, 26);
-constexpr qreal kRadius = 6;
+constexpr QSize kSize(128, 28);
+constexpr qreal kRadius = 7;
 constexpr int kPadding = 6;
 
 } // namespace
@@ -113,12 +114,11 @@ void ShortcutField::paintEvent(QPaintEvent *)
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
     const QColor text = palette().color(QPalette::WindowText);
-    const bool active = m_recording || hasFocus();
-    const qreal border = m_recording ? 2 : 1;
-    painter.setPen(QPen(active ? kBlue : withOpacity(text, 0.2), border));
-    painter.setBrush(withOpacity(text, underMouse() ? 0.12 : 0.05));
-    const qreal inset = border / 2;
-    painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), kRadius, kRadius);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(underMouse() ? withOpacity(text, 0.12) : controlColor(palette()));
+    painter.drawRoundedRect(rect(), kRadius, kRadius);
+    if (m_recording || hasFocus())
+        drawFocus(&painter, rect(), kRadius, palette());
     painter.setPen(withOpacity(text, m_recording || m_shown.isEmpty() ? 0.6 : 1));
     // 按着三四个修饰键的快捷键太长，缩小到放得下。字号越小字距越宽，只改字号仍然可能超出，所以整个缩小。
     const qreal textWidth = QFontMetricsF(font()).horizontalAdvance(this->text());

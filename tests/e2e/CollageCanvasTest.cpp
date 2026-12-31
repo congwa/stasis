@@ -258,6 +258,13 @@ void CollageCanvasTest::longCollageStaysReadable()
     QVERIFY(window.areaOf(kGreen).isEmpty());
     QScrollBar *bar = wide ? window.canvas.horizontalScrollBar() : window.canvas.verticalScrollBar();
     QVERIFY(bar->isVisible());
+    // 可以拖滚动条，也可以点它后面的空处翻页。
+    const auto onBar = [wide](int along) { return wide ? QPoint(along, 6) : QPoint(6, along); };
+    drag(bar, onBar(14), onBar(34));
+    const int dragged = bar->value();
+    QVERIFY(dragged > 0 && dragged < bar->maximum());
+    QTest::mouseClick(bar, Qt::LeftButton, {}, onBar(std::max(bar->width(), bar->height()) - 3));
+    QVERIFY(bar->value() > dragged);
     bar->setValue(bar->maximum());
     const int length = wide ? window.view->width() : window.view->height();
     QCOMPARE(turned(window.areaOf(kGreen)).bottom() + 1, length - 24);

@@ -21,6 +21,7 @@
 #include "ui/Language.h"
 #include "ui/Motion.h"
 #include "ui/ShortcutField.h"
+#include "ui/Style.h"
 #include "update/Updater.h"
 
 #include <QAction>
@@ -55,6 +56,7 @@ Application::Application(QObject *parent)
     ui::installSmoothAnimations();
     ui::applySavedLanguage();
     ui::applySavedColorScheme();
+    ui::installStyle();
     const auto startRegion = [this] { startCapture(&CaptureSession::start); };
     connect(m_globalShortcuts->hotkey(captureCommand()), &platform::GlobalHotkey::activated, this, startRegion);
     connect(m_globalShortcuts->hotkey(fullScreenCommand()), &platform::GlobalHotkey::activated, this,

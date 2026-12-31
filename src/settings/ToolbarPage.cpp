@@ -4,6 +4,7 @@
 #include "settings/Icon.h"
 #include "settings/PageLayout.h"
 #include "ui/Colors.h"
+#include "ui/Style.h"
 
 #include <QAbstractButton>
 #include <QApplication>
@@ -30,7 +31,6 @@ constexpr int kCellPadding = 6;
 constexpr int kSeparatorWidth = 14;
 constexpr int kSeparatorHeight = 18;
 constexpr int kAreaPadding = 8;
-constexpr qreal kAreaRadius = 10;
 // 标出松开以后放在哪里的竖线。
 constexpr int kMarkerWidth = 2;
 
@@ -134,8 +134,6 @@ public:
         : QWidget(parent)
     {
         setObjectName(name);
-        // 设置窗口按这时的大小决定自己多高，所以先按页面的宽度排列。
-        resize(kPageWidth - 2 * kMargin, 0);
     }
 
     void setCells(const QList<Cell *> &cells)
@@ -147,8 +145,13 @@ public:
         }
         for (Cell *cell : m_cells)
             cell->show();
-        arrange();
+        arrange(width(), true);
+        updateGeometry();
     }
+
+    // 布局先按宽度算好高度，窗口变宽或变窄时，下面的内容才会和底板同时移动。
+    bool hasHeightForWidth() const override { return true; }
+    int heightForWidth(int width) const override { return arrange(width, false); }
 
     // pos 是屏幕上的位置，不在这块底板上时为空。
     std::optional<Gap> gapAt(const QPoint &pos) const
@@ -184,25 +187,25 @@ protected:
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(ui::withOpacity(palette().color(QPalette::WindowText), 0.05));
-        painter.drawRoundedRect(rect(), kAreaRadius, kAreaRadius);
-        painter.fillRect(m_marker, ui::kBlue);
+        ui::drawCard(&painter, rect(), palette());
+        painter.fillRect(m_marker, palette().color(QPalette::Accent));
     }
 
-    void resizeEvent(QResizeEvent *) override { arrange(); }
+    void resizeEvent(QResizeEvent *) override { arrange(width(), true); }
 
 private:
-    void arrange()
+    // 返回底板宽 width 时要多高，moves 为 true 时把按钮放到各自的位置。
+    int arrange(int width, bool moves) const
     {
         QPoint pos(kAreaPadding, kAreaPadding);
-        for (Cell *cell : std::as_const(m_cells)) {
-            if (pos.x() + cell->width() > width() - kAreaPadding)
+        for (Cell *cell : m_cells) {
+            if (pos.x() + cell->width() > width - kAreaPadding)
                 pos = {kAreaPadding, pos.y() + kCellHeight + kCellSpacing};
-            cell->move(pos);
+            if (moves)
+                cell->move(pos);
             pos.rx() += cell->width() + kCellSpacing;
         }
-        setFixedHeight(pos.y() + kCellHeight + kAreaPadding);
+        return pos.y() + kCellHeight + kAreaPadding;
     }
 
     QList<Cell *> m_cells;
@@ -224,13 +227,10 @@ ToolbarPage::ToolbarPage()
     m_problem->setText(tr("settings.toolbar.required"));
     m_available = new Area(QStringLiteral("availableButtons"), content->widget());
     QVBoxLayout *layout = content->contentLayout();
-    layout->addWidget(createHeading(tr("settings.toolbar.shown"), 1, content->widget()));
-    layout->addWidget(createDetail(tr("settings.toolbar.shown.hint"), content->widget()));
+    addGroup(layout, tr("settings.toolbar.shown"), tr("settings.toolbar.shown.hint"));
     layout->addWidget(m_toolbar);
     layout->addWidget(m_problem);
-    layout->addSpacing(kGroupSpacing);
-    layout->addWidget(createHeading(tr("settings.toolbar.available"), 1, content->widget()));
-    layout->addWidget(createDetail(tr("settings.toolbar.available.hint"), content->widget()));
+    addGroup(layout, tr("settings.toolbar.available"), tr("settings.toolbar.available.hint"));
     layout->addWidget(m_available);
     layout->addStretch();
 

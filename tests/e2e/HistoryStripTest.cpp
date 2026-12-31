@@ -493,12 +493,12 @@ void HistoryStripTest::historyCanBeCleared()
     openSettingsPage("截图");
     QString asked;
     answerDialogs({answerMessage("取消", &asked)});
-    clickPushButton(m_settings.get(), "清空历史截图…");
+    clickPushButton(m_settings.get(), "清空…");
     QCOMPARE(asked, "清空历史截图？\n存着的截图会全部删除，不能恢复。");
     QCOMPARE(files().size(), 2);
 
     answerDialogs({answerMessage("清空", &asked)});
-    clickPushButton(m_settings.get(), "清空历史截图…");
+    clickPushButton(m_settings.get(), "清空…");
     QCOMPARE(files(), QStringList());
     QCOMPARE(files("thumbnails"), QStringList());
     // 开着的横条也马上变空。

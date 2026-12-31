@@ -2,10 +2,12 @@
 #include "support/TextCheck.h"
 #include "support/VoiceOver.h"
 
+#include "settings/PageLayout.h"
 #include "ui/Appearance.h"
 #include "ui/ShortcutField.h"
 
 #include <QApplication>
+#include <QComboBox>
 #include <QCursor>
 #include <QLabel>
 #include <QLineEdit>
@@ -15,6 +17,7 @@
 #include <QRegularExpression>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QStackedWidget>
 #include <QStyleHints>
 #include <QTabBar>
 #include <QTextLayout>
@@ -36,6 +39,8 @@ private slots:
     void switchingTabCancelsChange();
     void everyGroupIsExplained();
     void settingsFitOnScreen();
+    void pagesFillTheWindow();
+    void pagesFillTheWindowInNewLanguage();
     void historyHintFollowsShortcut();
     void appearanceCanBeChosen();
     void voiceOverCanChooseAppearance();
@@ -53,6 +58,12 @@ private:
     QScrollArea *shownContent() const;
     // 同上，里面的文字，从上到下，不包括按钮。
     QStringList shownTexts() const;
+    // 像拖动窗口的边缘那样改变大小。
+    void resizeWindow(int width, int height) const;
+    // 点左边菜单里的第 row 项。
+    void clickMenu(int row) const;
+    // 打开着的一页里，没有从侧栏右边一直排到窗口右边的标题、说明、标签和底板。
+    QStringList misplacedParts() const;
     // 打开设置窗口里的“智能打码”。
     void openMosaicSettings() { openSettingsPage("智能打码"); }
     // 打开设置窗口里的“通用”，返回开机时自动启动的勾选框。
@@ -83,6 +94,61 @@ QStringList SettingsTest::shownTexts() const
     for (const QLabel *label : std::as_const(labels))
         texts.append(label->text());
     return texts;
+}
+
+void SettingsTest::resizeWindow(int width, int height) const
+{
+    m_settings->windowHandle()->resize(width, height);
+    // 里层调整好以后外层才调整。
+    for (int i = 0; i < 3; ++i)
+        QCoreApplication::processEvents();
+}
+
+void SettingsTest::clickMenu(int row) const
+{
+    const auto *menu = m_settings->findChild<QListWidget *>();
+    QTest::mouseClick(menu->viewport(), Qt::LeftButton, {}, menu->visualItemRect(menu->item(row)).center());
+    finishFades(m_settings.get());
+    QCoreApplication::processEvents();
+}
+
+QStringList SettingsTest::misplacedParts() const
+{
+    constexpr int left = 188 + settings::kMargin;
+    QStringList misplaced;
+    const auto check = [&](const QWidget *parent, int right) {
+        const auto parts = parent->findChildren<QWidget *>(Qt::FindDirectChildrenOnly);
+        const bool hasButton = std::ranges::any_of(
+            parts, [](const QWidget *part) { return part->isVisible() && qobject_cast<const QPushButton *>(part); });
+        const QWidget *title = parent->findChild<QLabel *>(Qt::FindDirectChildrenOnly);
+        for (const QWidget *part : parts) {
+            // 可以滚动的部分占满整页，检查的是它里面的内容。
+            const bool isContainer =
+                qobject_cast<const QScrollArea *>(part) || qobject_cast<const QStackedWidget *>(part);
+            if (!part->isVisible() || isContainer)
+                continue;
+            const int start = part->mapTo(m_settings.get(), QPoint()).x();
+            // 标题右边有按钮时，两个合起来排满一行。
+            const bool starts = start == left || qobject_cast<const QPushButton *>(part);
+            const bool ends = start + part->width() == right || (hasButton && part == title);
+            if (!starts || !ends)
+                misplaced.append(QString("%1 从 %2 到 %3，应该从 %4 到 %5")
+                                     .arg(part->metaObject()->className())
+                                     .arg(start)
+                                     .arg(start + part->width())
+                                     .arg(left)
+                                     .arg(right));
+        }
+    };
+    const int right = m_settings->width() - settings::kMargin;
+    const QWidget *page = m_settings->findChild<QStackedWidget *>(Qt::FindDirectChildrenOnly)->currentWidget();
+    check(page, right);
+    // 滚动条在右边的空隙里，出现时里面的内容不变窄。
+    for (const QScrollArea *area : page->findChildren<QScrollArea *>()) {
+        if (area->isVisible())
+            check(area->widget(), right);
+    }
+    return misplaced;
 }
 
 QList<QLineEdit *> SettingsTest::ruleFields() const
@@ -385,11 +451,11 @@ void SettingsTest::settingsFitOnScreen()
 {
     openSettings();
     QVERIFY(m_settings->screen()->availableGeometry().contains(m_settings->frameGeometry()));
-    QCOMPARE(m_settings->height(), 640);
+    QCOMPARE(m_settings->height(), 660);
     for (const auto &[tab, last] : {std::pair("截图", "复制"), std::pair("标注", "马赛克")}) {
         openTab(tab);
         QScrollArea *area = shownContent();
-        for (const int height : {640, m_settings->minimumHeight()}) {
+        for (const int height : {660, m_settings->minimumHeight()}) {
             m_settings->resize(m_settings->width(), height);
             QCoreApplication::processEvents();
             QVERIFY(area->widget()->width() <= area->viewport()->width());
@@ -407,9 +473,57 @@ void SettingsTest::settingsFitOnScreen()
         }
     }
     openTab("截图");
-    m_settings->resize(m_settings->width(), 1200);
+    m_settings->resize(m_settings->width(), 1400);
     QCoreApplication::processEvents();
     QCOMPARE(shownContent()->verticalScrollBar()->maximum(), 0);
+}
+
+// 拉宽窗口时侧栏不动，每一页都跟着变宽。窗口不能比刚打开时更窄。
+void SettingsTest::pagesFillTheWindow()
+{
+    openSettings();
+    const int width = m_settings->width();
+    const int height = m_settings->height();
+    QCOMPARE(m_settings->windowHandle()->minimumWidth(), width);
+    const auto sidebar = [&] { return m_settings->grab(QRect(0, 0, 188, height)).toImage(); };
+    const int pages = m_settings->findChild<QListWidget *>()->count();
+    for (int row = 0; row < pages; ++row) {
+        resizeWindow(width, height);
+        clickMenu(row);
+        const QImage before = sidebar();
+        for (const QString &tab : row == 0 ? QStringList{"截图", "标注"} : QStringList{QString()}) {
+            if (!tab.isEmpty())
+                openTab(tab);
+            for (const int wide : {900, 1300, 800}) {
+                resizeWindow(wide, height);
+                QCOMPARE(misplacedParts().join('\n'), "");
+                QCOMPARE(difference(sidebar(), before), "");
+            }
+        }
+        // 窗口已经拉宽以后才打开的一页也一样。
+        clickMenu((row + 1) % pages);
+        resizeWindow(1300, height);
+        clickMenu(row);
+        QCOMPARE(misplacedParts().join('\n'), "");
+        QCOMPARE(difference(sidebar(), before), "");
+    }
+}
+
+// 拉宽窗口以后换语言，重新排好的每一页仍然占满窗口。
+void SettingsTest::pagesFillTheWindowInNewLanguage()
+{
+    openSettingsPage("通用");
+    resizeWindow(1000, 640);
+    QTest::keyClick(m_settings->findChild<QComboBox *>(), Qt::Key_Up);
+    QCoreApplication::processEvents();
+    QCOMPARE(m_settings->windowTitle(), "Stasis settings");
+    QCOMPARE(m_settings->size(), QSize(1000, 640));
+    QCOMPARE(misplacedParts().join('\n'), "");
+    for (int row = 0; row < m_settings->findChild<QListWidget *>()->count(); ++row) {
+        clickMenu(row);
+        QCOMPARE(misplacedParts().join('\n'), "");
+    }
+    QCOMPARE(m_settings->windowHandle()->minimumWidth(), 760);
 }
 
 // 说明里写的键跟着设置变。

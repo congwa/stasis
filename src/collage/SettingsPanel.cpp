@@ -12,7 +12,6 @@
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QClipboard>
-#include <QGraphicsOpacityEffect>
 #include <QGridLayout>
 #include <QKeyEvent>
 #include <QLabel>
@@ -29,7 +28,6 @@ constexpr int kMaxSide = 20000;
 constexpr int kRowSpacing = 8;
 // 两组设置之间，在 kRowSpacing 之外再空开的距离。
 constexpr int kGroupSpacing = 12;
-constexpr qreal kHintOpacity = 0.65;
 constexpr qreal kHintScale = 0.9;
 
 QLabel *createTitle(const QString &text, QWidget *parent)
@@ -49,9 +47,7 @@ QLabel *createHint(const QString &text, QWidget *parent)
     QFont font = hint->font();
     font.setPointSizeF(font.pointSizeF() * kHintScale);
     hint->setFont(font);
-    auto *effect = new QGraphicsOpacityEffect(hint);
-    effect->setOpacity(kHintOpacity);
-    hint->setGraphicsEffect(effect);
+    hint->setForegroundRole(QPalette::PlaceholderText);
     return hint;
 }
 
@@ -59,6 +55,7 @@ QLabel *createHint(const QString &text, QWidget *parent)
 QHBoxLayout *createRow(QWidget *name, ui::NumberField *field)
 {
     auto *row = new QHBoxLayout;
+    row->setSpacing(kRowSpacing);
     row->addWidget(name, 1);
     row->addWidget(field);
     row->addWidget(new QLabel(QStringLiteral("px")));
@@ -105,7 +102,7 @@ SettingsPanel::SettingsPanel(Document *document, const QColorSpace &space, QWidg
     layout->addLayout(createRow(createTitle(tr("collage.spacing"), this), m_spacing));
     m_ownGaps = new QWidget(this);
     m_ownGapsText = createHint({}, m_ownGaps);
-    m_unifyButton = ui::createAlignedButton<QPushButton>({}, m_ownGaps);
+    m_unifyButton = new QPushButton({}, m_ownGaps);
     connect(m_unifyButton, &QPushButton::clicked, this, &SettingsPanel::unifyGaps);
     auto *ownGapsLayout = new QHBoxLayout(m_ownGaps);
     ownGapsLayout->setContentsMargins(0, 0, 0, 0);
@@ -113,7 +110,7 @@ SettingsPanel::SettingsPanel(Document *document, const QColorSpace &space, QWidg
     ownGapsLayout->addWidget(m_ownGapsText, 1);
     ownGapsLayout->addWidget(m_unifyButton);
     layout->addWidget(m_ownGaps);
-    auto *snapping = ui::createAlignedButton<QCheckBox>(tr("collage.snap"), this);
+    auto *snapping = new QCheckBox(tr("collage.snap"), this);
     snapping->setChecked(true);
     connect(snapping, &QCheckBox::toggled, this, &SettingsPanel::snappingChanged);
     layout->addWidget(snapping);
@@ -127,14 +124,14 @@ SettingsPanel::SettingsPanel(Document *document, const QColorSpace &space, QWidg
     m_height = createField(QStringLiteral("height"), kMaxSide, [](Collage &collage, int value) {
         collage.setCanvas(collage.width(), std::max(1, value), collage.margins());
     });
-    m_fixesWidth = ui::createAlignedButton<QCheckBox>(tr("collage.canvas.fixedWidth"), this);
+    m_fixesWidth = new QCheckBox(tr("collage.canvas.fixedWidth"), this);
     connect(m_fixesWidth, &QCheckBox::toggled, this, [this](bool fixes) {
         m_document->change([fixes](Collage &collage) {
             const int now = collage.layOut().canvas.width();
             collage.setCanvas(fixes ? std::optional(now) : std::nullopt, collage.height(), collage.margins());
         });
     });
-    m_fixesHeight = ui::createAlignedButton<QCheckBox>(tr("collage.canvas.fixedHeight"), this);
+    m_fixesHeight = new QCheckBox(tr("collage.canvas.fixedHeight"), this);
     connect(m_fixesHeight, &QCheckBox::toggled, this, [this](bool fixes) {
         m_document->change([fixes](Collage &collage) {
             const int now = collage.layOut().canvas.height();
@@ -151,15 +148,15 @@ SettingsPanel::SettingsPanel(Document *document, const QColorSpace &space, QWidg
     m_bottom = createMargin(QStringLiteral("bottom"), &QMargins::setBottom);
     m_left = createMargin(QStringLiteral("left"), &QMargins::setLeft);
     m_right = createMargin(QStringLiteral("right"), &QMargins::setRight);
-    m_margins = new QGridLayout;
-    m_margins->setHorizontalSpacing(kGroupSpacing);
-    m_margins->setVerticalSpacing(kRowSpacing);
-    m_margins->addLayout(createRow(new QLabel(tr("collage.margins.top"), this), m_top), 0, 0);
-    m_margins->addLayout(createRow(new QLabel(tr("collage.margins.bottom"), this), m_bottom), 0, 1);
-    m_margins->addLayout(createRow(new QLabel(tr("collage.margins.left"), this), m_left), 1, 0);
-    m_margins->addLayout(createRow(new QLabel(tr("collage.margins.right"), this), m_right), 1, 1);
-    layout->addLayout(m_margins);
-    m_sameMargins = ui::createAlignedButton<QCheckBox>(tr("collage.margins.same"), this);
+    auto *margins = new QGridLayout;
+    margins->setHorizontalSpacing(kGroupSpacing);
+    margins->setVerticalSpacing(kRowSpacing);
+    margins->addLayout(createRow(new QLabel(tr("collage.margins.top"), this), m_top), 0, 0);
+    margins->addLayout(createRow(new QLabel(tr("collage.margins.bottom"), this), m_bottom), 0, 1);
+    margins->addLayout(createRow(new QLabel(tr("collage.margins.left"), this), m_left), 1, 0);
+    margins->addLayout(createRow(new QLabel(tr("collage.margins.right"), this), m_right), 1, 1);
+    layout->addLayout(margins);
+    m_sameMargins = new QCheckBox(tr("collage.margins.same"), this);
     m_sameMargins->setChecked(true);
     layout->addWidget(m_sameMargins);
     layout->addSpacing(kGroupSpacing);
@@ -185,7 +182,7 @@ SettingsPanel::SettingsPanel(Document *document, const QColorSpace &space, QWidg
 
 int SettingsPanel::neededWidth() const
 {
-    return m_margins->minimumSize().width();
+    return layout()->minimumSize().width();
 }
 
 QButtonGroup *SettingsPanel::addChoices(QVBoxLayout *layout, const QStringList &names)
@@ -194,7 +191,7 @@ QButtonGroup *SettingsPanel::addChoices(QVBoxLayout *layout, const QStringList &
     row->setSpacing(kRowSpacing);
     auto *choices = new QButtonGroup(this);
     for (const QString &name : names) {
-        auto *button = ui::createAlignedButton<QPushButton>(name, this);
+        auto *button = new QPushButton(name, this);
         button->setCheckable(true);
         choices->addButton(button, int(choices->buttons().size()));
         row->addWidget(button, 1);

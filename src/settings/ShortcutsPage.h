@@ -24,8 +24,8 @@ public:
     explicit ShortcutsPage(GlobalShortcuts *globalShortcuts);
 
 private:
-    // 在 layout 里加一组快捷键，detail 说明它们什么时候有效。
-    void addGroup(QVBoxLayout *layout, const QString &detail, const QList<Command> &commands);
+    // 在 layout 里加一块底板，列出 commands 的快捷键。
+    void addShortcuts(QVBoxLayout *layout, const QList<Command> &commands);
     // 用户给 row 按下了新的快捷键。不能用时说明原因，等用户换一个。
     void change(ShortcutRow *row, const QKeySequence &shortcut);
     // shortcut 不能用在 command 上的原因，可以用时为空。

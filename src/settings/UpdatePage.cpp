@@ -1,15 +1,12 @@
 #include "settings/UpdatePage.h"
 
 #include "settings/PageLayout.h"
-#include "ui/Colors.h"
 #include "update/Updater.h"
 
 #include <QCheckBox>
 #include <QCoreApplication>
 #include <QGridLayout>
 #include <QLabel>
-#include <QPainter>
-#include <QPainterPath>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QSignalBlocker>
@@ -24,56 +21,15 @@ using update::Updater;
 namespace {
 
 // 更新说明和底板边缘的距离，和其他底板里的文字对齐。
-constexpr qreal kNotesMargin = 12;
+constexpr qreal kNotesMargin = kRowMargin;
 // 更新说明里的每级列表比上一级靠右这么多。
 constexpr qreal kNotesIndent = 18;
-
-constexpr int kProgressHeight = 20;
-constexpr qreal kGrooveHeight = 6;
-// 长条和右边的百分比之间的距离。
-constexpr int kProgressSpacing = 12;
-
-// 下载的进度：一根细长条，右边写着百分比。系统画的在 macOS 和 Windows 上样子不同，macOS 上没有百分比，所以自己画。
-class ProgressBar : public QProgressBar {
-public:
-    explicit ProgressBar(QWidget *parent)
-        : QProgressBar(parent)
-    {
-        // macOS 的样式会让布局把上下各一部分算在外面。
-        setAttribute(Qt::WA_LayoutUsesWidgetRect);
-    }
-
-    // 宽度会拉长到整行。
-    QSize sizeHint() const override { return {0, kProgressHeight}; }
-
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        const QColor color = palette().color(QPalette::WindowText);
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing);
-        painter.setPen(ui::withOpacity(color, kDetailOpacity));
-        painter.drawText(rect(), Qt::AlignRight | Qt::AlignVCenter, text());
-
-        // 按最宽的数字留位置，数字变化时长条的长度不变。
-        const qreal length = width() - kProgressSpacing - fontMetrics().horizontalAdvance("100%");
-        QPainterPath groove;
-        groove.addRoundedRect(QRectF(0, (height() - kGrooveHeight) / 2, length, kGrooveHeight), kGrooveHeight / 2,
-                              kGrooveHeight / 2);
-        painter.fillPath(groove, ui::withOpacity(color, 0.12));
-        // 和底槽一样长的长条从左边移进来，露在底槽里的就是已完成的部分，进度很小时也不会超出底槽的圆角。
-        const qreal done = length * value() / maximum();
-        painter.fillPath(groove.intersected(groove.translated(done - length, 0)), ui::kBlue);
-    }
-};
 
 } // namespace
 
 UpdatePage::UpdatePage(Updater *updater)
     : m_updater(updater)
     , m_checkButton(new QPushButton(tr("settings.updates.check"), this))
-    , m_downloadOption(new QCheckBox(tr("settings.updates.downloadAutomatically")))
-    , m_installOption(new QCheckBox(tr("settings.updates.installAutomatically")))
 {
     m_checkButton->setObjectName("check");
     createHeader(this, tr("settings.updates.title"), m_checkButton,
@@ -83,7 +39,7 @@ UpdatePage::UpdatePage(Updater *updater)
     content->setSpacing(kSpacing);
     static_cast<QVBoxLayout *>(layout())->addLayout(content);
 
-    auto *card = new Card(this);
+    Card *card = addCard(content);
     auto *row = new QWidget(card);
     m_status = new QLabel(row);
     m_status->setObjectName("status");
@@ -92,7 +48,7 @@ UpdatePage::UpdatePage(Updater *updater)
     m_updateButton->setObjectName("update");
     m_effect = createDetail({}, row);
     m_effect->setObjectName("effect");
-    m_progress = new ProgressBar(row);
+    m_progress = new QProgressBar(row);
     m_problem = createProblem(row);
     QGridLayout *rowLayout = createRowLayout(row);
     rowLayout->setColumnStretch(0, 1);
@@ -102,20 +58,17 @@ UpdatePage::UpdatePage(Updater *updater)
     rowLayout->addWidget(m_progress, 2, 0, 1, 2);
     rowLayout->addWidget(m_problem, 3, 0, 1, 2);
     card->layout()->addWidget(row);
-    content->addWidget(card);
 
-    auto *options = new Card(this);
-    addOption(options, m_downloadOption);
-    QLabel *installHint = createDetail(tr("settings.updates.installAutomatically.hint"), options);
-    installHint->setWordWrap(true);
-    addOption(options, m_installOption)->addWidget(installHint);
-    content->addWidget(options);
+    Card *options = addCard(content);
+    m_downloadOption = addOption(options, tr("settings.updates.downloadAutomatically"));
+    m_installOption = addOption(options, tr("settings.updates.installAutomatically"),
+                                tr("settings.updates.installAutomatically.hint"));
 
     m_notesArea = new QWidget(this);
     auto *notesLayout = new QVBoxLayout(m_notesArea);
-    notesLayout->setContentsMargins(0, kGroupSpacing, 0, 0);
+    notesLayout->setContentsMargins(0, kGroupSpacing - kSpacing, 0, 0);
     notesLayout->setSpacing(kSpacing);
-    notesLayout->addWidget(createHeading(tr("settings.updates.notes"), 1, m_notesArea));
+    notesLayout->addWidget(createHeading(tr("settings.updates.notes"), kTextSize, m_notesArea));
     auto *notesCard = new Card(m_notesArea);
     m_notes = new QTextBrowser(notesCard);
     m_notes->setFrameShape(QFrame::NoFrame);

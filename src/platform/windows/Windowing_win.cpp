@@ -3,6 +3,7 @@
 #include "platform/windows/WindowMarks.h"
 
 #include <QCursor>
+#include <QEvent>
 #include <QGuiApplication>
 #include <QScreen>
 #include <QWidget>
@@ -89,6 +90,31 @@ private:
 
     HWINEVENTHOOK m_hook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, nullptr, &ShownDialogRaiser::onShow,
                                            GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
+};
+
+// 让标题栏的颜色和 window 的侧栏一样，切换浅色和深色时跟着变。
+class TitleBarColor : public QObject {
+public:
+    explicit TitleBarColor(QWidget *window)
+        : QObject(window)
+    {
+        apply(window);
+    }
+
+    bool eventFilter(QObject *window, QEvent *event) override
+    {
+        if (event->type() == QEvent::PaletteChange)
+            apply(static_cast<QWidget *>(window));
+        return false;
+    }
+
+private:
+    static void apply(const QWidget *window)
+    {
+        const QColor color = window->palette().color(QPalette::AlternateBase);
+        const COLORREF caption = RGB(color.red(), color.green(), color.blue());
+        DwmSetWindowAttribute(nativeWindow(window), DWMWA_CAPTION_COLOR, &caption, sizeof(caption));
+    }
 };
 
 } // namespace
@@ -197,6 +223,12 @@ void restorePreviousApp()
 {
     if (const HWND window = std::exchange(previousWindow, nullptr))
         SetForegroundWindow(window);
+}
+
+int blendTitleBar(QWidget *window)
+{
+    window->installEventFilter(new TitleBarColor(window));
+    return 0;
 }
 
 void showInFront(QWidget *window)

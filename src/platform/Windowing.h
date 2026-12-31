@@ -62,6 +62,11 @@ void activateApp();
 // 把前台交还给 activateApp() 之前的程序，方便用户直接粘贴截图。
 void restorePreviousApp();
 
+// 让标题栏和 window 的侧栏连成一片，返回侧栏顶上要给标题栏的按钮留多高。要在窗口显示之前调用。
+// macOS 上内容一直排到窗口的顶上，标题栏只剩下按钮，拖动顶上的空白处可以移动窗口。Windows 上标题栏还在内容上面，
+// 颜色和侧栏一样，用 QPalette::AlternateBase。
+int blendTitleBar(QWidget *window);
+
 // 显示设置这类普通窗口，把它和本程序切到最前面。这时开始截图，结束后仍然回到这个窗口。
 void showInFront(QWidget *window);
 
