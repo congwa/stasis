@@ -38,6 +38,8 @@ private slots:
     void failedCheckIsExplained();
     void updatesAreCheckedDaily();
     void updatesAreInstalledAutomatically();
+    void manualCheckDoesNotRestartByItself();
+    void updateCanBeRequestedWhileDownloading();
     void automaticInstallWaitsUntilUnused();
     void downloadedUpdateCanWaitForUser();
     void downloadedUpdateIsKept();
@@ -284,7 +286,8 @@ void UpdateTest::updatesAreInstalledAutomatically()
     QCOMPARE(FakeHttpRequest::current->url, packageUrl("0.2.0"));
     openUpdates();
     QCOMPARE(updateStatus(), "正在下载 0.2.0…");
-    QVERIFY(!updateControl<QPushButton>("update"));
+    QVERIFY(updateControl<QPushButton>("update"));
+    QCOMPARE(updateControl<QPushButton>("update")->text(), "立即更新");
     finishDownload();
     QCOMPARE(updateStatus(), "0.2.0 已准备好，重启就能用上");
     QCOMPARE(clippedUpdateTexts(), QStringList());
@@ -296,6 +299,71 @@ void UpdateTest::updatesAreInstalledAutomatically()
     FakeHttpRequest::answer(latestRelease("v0.2.0"));
     QCOMPARE(FakeInstaller::current->installs, 1);
     QCOMPARE(restart.count(), 1);
+}
+
+// 两个自动开关都开着时，手动点“检查更新”只是检查，没点更新按钮不会擅自重启。
+void UpdateTest::manualCheckDoesNotRestartByItself()
+{
+    QSignalSpy restart(m_updater.get(), &update::Updater::restartRequested);
+    openUpdates();
+    clickPushButton(m_settings.get(), "检查更新");
+    FakeHttpRequest::answer(latestRelease("v0.2.0"));
+    QCOMPARE(updateStatus(), "正在下载 0.2.0…");
+    QVERIFY(updateControl<QPushButton>("update"));
+    QCOMPARE(updateControl<QPushButton>("update")->text(), "立即更新");
+    QCOMPARE(updateEffect(), "下载完自动重启，固定在屏幕上的图片不会保留。");
+    QVERIFY(!updateControl<QPushButton>("check")->isEnabled());
+    finishDownload();
+    QCOMPARE(updateStatus(), "0.2.0 已准备好，重启就能用上");
+    QCOMPARE(FakeInstaller::current->installs, 0);
+    QCOMPARE(restart.count(), 0);
+}
+
+// 正在自动下载或准备安装时也能直接点按钮，不重下，完成后直接重启。
+void UpdateTest::updateCanBeRequestedWhileDownloading()
+{
+    // 两个自动开关都开着，手动检查后正在下载时点“立即更新”，不重下，下完直接重启。
+    QSignalSpy restart(m_updater.get(), &update::Updater::restartRequested);
+    openUpdates();
+    clickPushButton(m_settings.get(), "检查更新");
+    FakeHttpRequest::answer(latestRelease("v0.2.0"));
+    const FakeHttpRequest *download = FakeHttpRequest::current;
+    FakeHttpRequest::current->onProgress(90);
+    QCOMPARE(updateStatus(), "正在下载 0.2.0…");
+    QVERIFY(updateControl<QPushButton>("update"));
+    QCOMPARE(updateControl<QPushButton>("update")->text(), "立即更新");
+    QCOMPARE(updateEffect(), "下载完自动重启，固定在屏幕上的图片不会保留。");
+    QCOMPARE(clippedUpdateTexts(), QStringList());
+    QVERIFY(!updateControl<QPushButton>("check")->isEnabled());
+
+    clickPushButton(m_settings.get(), "立即更新");
+    QCOMPARE(FakeHttpRequest::current, download);
+    QCOMPARE(updateControl<QProgressBar>()->value(), 45);
+    QVERIFY(!updateControl<QPushButton>("update"));
+    QCOMPARE(updateEffect(), "");
+    finishDownload();
+    QCOMPARE(FakeInstaller::current->installs, 1);
+    QCOMPARE(restart.count(), 1);
+
+    // 已经下完正在准备安装时点“重启以更新”，准备好就马上重启。
+    m_updater = std::make_unique<update::Updater>();
+    QSignalSpy secondRestart(m_updater.get(), &update::Updater::restartRequested);
+    FakeHttpRequest::answer(latestRelease("v0.3.0"));
+    FakeHttpRequest::answer({.status = 200, .body = kPackage});
+    const FakeInstaller *installer = FakeInstaller::current;
+    openUpdates();
+    QCOMPARE(updateStatus(), "正在安装 0.3.0…");
+    QVERIFY(updateControl<QPushButton>("update"));
+    QCOMPARE(updateControl<QPushButton>("update")->text(), "重启以更新");
+    QCOMPARE(updateEffect(), "重启后，固定在屏幕上的图片不会保留。");
+    QCOMPARE(clippedUpdateTexts(), QStringList());
+    QVERIFY(!updateControl<QPushButton>("check")->isEnabled());
+    clickPushButton(m_settings.get(), "重启以更新");
+    QCOMPARE(FakeInstaller::current, installer);
+    QVERIFY(!updateControl<QPushButton>("update"));
+    FakeInstaller::finish();
+    QCOMPARE(installer->installs, 1);
+    QCOMPARE(secondRestart.count(), 1);
 }
 
 // 重新启动会关掉用户正在用的窗口，所以要等到都不用了。
@@ -338,9 +406,9 @@ void UpdateTest::automaticInstallWaitsUntilUnused()
 // 只自动下载时，什么时候安装由用户决定。
 void UpdateTest::downloadedUpdateCanWaitForUser()
 {
+    // 两个自动开关都开着，手动检查后正在下载时点“立即更新”，不重下，下完直接重启。
     QSignalSpy restart(m_updater.get(), &update::Updater::restartRequested);
     openUpdates();
-    clickUpdateOption("自动安装更新");
     clickPushButton(m_settings.get(), "检查更新");
     FakeHttpRequest::answer(latestRelease("v0.2.0"));
     QCOMPARE(updateStatus(), "正在下载 0.2.0…");
@@ -682,9 +750,17 @@ void UpdateTest::updateButtonFollowsStage()
 
     clickUpdateOption("自动下载更新");
     QCOMPARE(updateStatus(), "正在下载 0.2.0…");
-    QVERIFY(!updateControl<QPushButton>("update"));
-    QCOMPARE(updateEffect(), "");
-    finishDownload();
+    QVERIFY(updateControl<QPushButton>("update"));
+    QCOMPARE(updateControl<QPushButton>("update")->text(), "立即更新");
+    QCOMPARE(updateEffect(), "下载完自动重启，固定在屏幕上的图片不会保留。");
+    QCOMPARE(clippedUpdateTexts(), QStringList());
+    FakeHttpRequest::answer({.status = 200, .body = kPackage});
+    QCOMPARE(updateStatus(), "正在安装 0.2.0…");
+    QVERIFY(updateControl<QPushButton>("update"));
+    QCOMPARE(updateControl<QPushButton>("update")->text(), "重启以更新");
+    QCOMPARE(updateEffect(), "重启后，固定在屏幕上的图片不会保留。");
+    QCOMPARE(clippedUpdateTexts(), QStringList());
+    FakeInstaller::finish();
     QCOMPARE(updateStatus(), "0.2.0 已准备好，重启就能用上");
     QCOMPARE(updateControl<QPushButton>("update")->text(), "重启以更新");
     QCOMPARE(updateEffect(), "重启后，固定在屏幕上的图片不会保留。");

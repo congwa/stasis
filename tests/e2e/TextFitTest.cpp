@@ -268,6 +268,20 @@ void TextFitTest::updatesFit()
     FakeHttpRequest::answer(latestRelease("v" + version, "- 1\n- 2"));
     check("有新版本", m_settings.get());
 
+    m_updater->setInstallsAutomatically(false);
+    m_updater->setDownloadsAutomatically(true);
+    FakeHttpRequest::current->onProgress(100);
+    check("正在自动下载", m_settings.get());
+    FakeHttpRequest::answer({.status = 200, .body = kPackage});
+    check("正在自动安装", m_settings.get());
+    FakeInstaller::finish();
+    check("准备重启", m_settings.get());
+    m_updater->setDownloadsAutomatically(false);
+    checkNow();
+    FakeHttpRequest::answer(latestRelease("v10.10.10"));
+    checkNow();
+    FakeHttpRequest::answer(latestRelease("v" + version, "- 1\n- 2"));
+
     clickPushButton(m_settings.get(), tr("settings.updates.update"));
     FakeHttpRequest::answer(latestRelease("v" + version));
     FakeHttpRequest::current->onProgress(100);

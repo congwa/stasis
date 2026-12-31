@@ -217,6 +217,10 @@ void Updater::offer()
 void Updater::update()
 {
     m_isRequested = true;
+    if (m_stage == Stage::Downloading || m_stage == Stage::Installing) {
+        emit changed();
+        return;
+    }
     enter(Stage::Checking);
     requestLatest([this] { installWhenSuitable(); },
                   [this](const QString &problem) {

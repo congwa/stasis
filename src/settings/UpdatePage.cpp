@@ -87,6 +87,7 @@ UpdatePage::UpdatePage(Updater *updater)
     auto *row = new QWidget(card);
     m_status = new QLabel(row);
     m_status->setObjectName("status");
+    m_status->setWordWrap(true);
     m_updateButton = new QPushButton(row);
     m_updateButton->setObjectName("update");
     m_effect = createDetail({}, row);
@@ -167,7 +168,7 @@ void UpdatePage::refresh()
     const bool canUpdate = m_updater->canUpdate();
     m_checkButton->setEnabled(m_updater->canCheck());
     m_status->setText(statusText());
-    const bool isReady = stage == Updater::Stage::Waiting;
+    const bool isReady = stage >= Updater::Stage::Installing;
     m_updateButton->setText(isReady ? tr("settings.updates.restart") : tr("settings.updates.update"));
     m_updateButton->setVisible(canUpdate);
     m_effect->setText(isReady ? tr("settings.updates.restartEffect") : tr("settings.updates.updateEffect"));

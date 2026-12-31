@@ -345,7 +345,7 @@ If you don’t want to wait, or turned automatic updates off, click the Stasis i
 | Button | When it is shown | What it does |
 | --- | --- | --- |
 | Restart to update | The new version is already downloaded | Restarts right away with the new version |
-| Update now | The new version isn’t downloaded yet, or the last update failed | Downloads it, then restarts |
+| Update now | The new version isn’t downloaded yet, is downloading automatically, or the last update failed | Downloads it if needed, then restarts |
 
 Pinned images aren’t kept after the restart. If a collage hasn’t been saved, Stasis asks first. Click “Cancel” to keep working on it, and Stasis restarts after you close the image collage window. During a screenshot or a recording, it waits until you are done.
 

@@ -60,10 +60,11 @@ public:
 
     void check();
     // 没有在检查或更新。下载好了还没有安装时也能检查，可能又发布了更新的。
-    bool canCheck() const { return m_stage < Stage::Checking || canUpdate(); }
-    // 有新版本，并且还没有调用过 update()。正在自动下载时要等它准备好。
-    bool canUpdate() const { return m_stage == Stage::Available || (m_stage == Stage::Waiting && !m_isRequested); }
-    // 再查一次，马上下载并安装最新的版本，canUpdate() 时才能调用。完成后发出 restartRequested()。
+    bool canCheck() const { return m_stage < Stage::Checking || (m_stage == Stage::Waiting && !m_isRequested); }
+    // 有新版本，并且还没有调用过 update()。正在自动下载或准备安装时也能点，完成后直接重启。
+    bool canUpdate() const { return m_stage == Stage::Available || (m_stage >= Stage::Downloading && !m_isRequested); }
+    // 马上下载并安装最新的版本，canUpdate() 时才能调用。已经在下载或准备安装时直接等它完成。完成后发出
+    // restartRequested()。
     void update();
     // 正在截图或录屏时不替换程序，也不重新启动，等它结束。
     void setCapturing(bool capturing);
