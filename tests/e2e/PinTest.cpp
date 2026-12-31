@@ -6,7 +6,6 @@
 #include <QClipboard>
 #include <QLabel>
 #include <QSignalSpy>
-#include <QWheelEvent>
 
 // 固定在屏幕上的贴图。
 class PinTest : public Fixture {
@@ -29,7 +28,9 @@ private slots:
     void pinFollowsMouseAcrossScreens_data();
     void pinFollowsMouseAcrossScreens();
     void pinEdgeFollowsMouseAcrossScreens();
-    void wheelChangesPinOpacity();
+    void wheelZoomsPinAtPointer();
+    void modifiedWheelChangesPinOpacity();
+    void middleClickResetsPin();
     void opacityIsShownWhileScrolling();
     void annotatingCanBeLeftFromMenu();
     void pinMenuCopiesAndSaves();
@@ -341,54 +342,113 @@ void PinTest::pinEdgeFollowsMouseAcrossScreens()
     QCOMPARE(SecondScreen::place(pin).right(), mouse.x());
 }
 
-void PinTest::wheelChangesPinOpacity()
+void PinTest::wheelZoomsPinAtPointer()
+{
+    const QRect place(300, 200, 300, 180);
+    PinnedImage *pin = pinSelection(gradientFrame(), place);
+    const QImage image = copiedPin(pin);
+    const QPoint mouse(360, 320);
+    turnWheel(pin, pin->mapFromGlobal(mouse), 1);
+    QCOMPARE(pin->geometry(), QRect(288, 176, 360, 216));
+    const QImage larger = image.scaled(pin->size() * kScale, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    QCOMPARE(difference(shownPin(pin), larger), "");
+    QCOMPARE(copiedPin(pin), image);
+    turnWheel(pin, pin->mapFromGlobal(mouse), -1);
+    QCOMPARE(pin->geometry(), place);
+    QCOMPARE(difference(shownPin(pin), image), "");
+    QCOMPARE(pin->windowOpacity(), 1.0);
+
+    // 双指滑动时，手指离开触摸板后贴图就停在原处。
+    const auto swipe = [&](int pixels, Qt::KeyboardModifiers modifiers, Qt::ScrollPhase phase) {
+        QTest::wheelEvent(pin->windowHandle(), pin->mapFromGlobal(mouse), {0, pixels * 8}, {0, pixels}, modifiers,
+                          phase);
+    };
+    swipe(-30, {}, Qt::ScrollUpdate);
+    QCOMPARE(pin->geometry(), QRect(310, 220, 250, 150));
+    swipe(-30, {}, Qt::ScrollMomentum);
+    QCOMPARE(pin->geometry(), QRect(310, 220, 250, 150));
+    QCOMPARE(pin->windowOpacity(), 1.0);
+
+    // 缩放时还不够一格的滑动量不算进不透明度。
+    swipe(-20, {}, Qt::ScrollUpdate);
+    swipe(-10, Qt::ControlModifier, Qt::ScrollUpdate);
+    QCOMPARE(qRound(pin->windowOpacity() * 100), 95);
+    QCOMPARE(pin->geometry(), QRect(310, 220, 250, 150));
+
+    turnWheel(pin, pin->mapFromGlobal(mouse), -100);
+    QCOMPARE(pin->size(), QSize(40, 24));
+    const QRect smallest = pin->geometry();
+    turnWheel(pin, pin->mapFromGlobal(mouse), -1);
+    QCOMPARE(pin->geometry(), smallest);
+}
+
+void PinTest::modifiedWheelChangesPinOpacity()
 {
     PinnedImage *pin = pinSelection(plainFrame());
     const auto percent = [&] { return qRound(pin->windowOpacity() * 100); };
-    const auto wheel = [&](int pixels, int angle, Qt::ScrollPhase phase) {
-        const QPointF pos = pin->rect().center();
-        QWheelEvent event(pos, pin->mapToGlobal(pos), {0, pixels}, {0, angle}, Qt::NoButton, Qt::NoModifier, phase,
-                          false);
-        QApplication::sendEvent(pin, &event);
-    };
+    const QPoint center = pin->rect().center();
     QCOMPARE(percent(), 100);
     // 逐格往下滚，最低停在 10%，再往上滚能回到完全不透明。
     for (int expected = 95; expected >= 10; expected -= 5) {
-        wheel(0, -120, Qt::NoScrollPhase);
+        turnWheel(pin, center, -1, Qt::ControlModifier);
         QCOMPARE(percent(), expected);
     }
-    wheel(0, -1200, Qt::NoScrollPhase);
+    turnWheel(pin, center, -10, Qt::ControlModifier);
     QCOMPARE(percent(), 10);
     QVERIFY(pin->isVisible());
-    wheel(0, 120, Qt::NoScrollPhase);
+    turnWheel(pin, center, 1, Qt::ControlModifier);
     QCOMPARE(percent(), 15);
-    wheel(0, 12000, Qt::NoScrollPhase);
+    turnWheel(pin, center, 100, Qt::ControlModifier);
     QCOMPARE(percent(), 100);
     // 触摸板按滑动的距离算，松开手指后的惯性不算。
-    wheel(-40, -320, Qt::ScrollUpdate);
+    const auto swipe = [&](Qt::ScrollPhase phase) {
+        QTest::wheelEvent(pin->windowHandle(), center, {0, -320}, {0, -40}, Qt::ControlModifier, phase);
+    };
+    swipe(Qt::ScrollUpdate);
     QCOMPARE(percent(), 80);
-    wheel(-40, -320, Qt::ScrollMomentum);
+    swipe(Qt::ScrollMomentum);
     QCOMPARE(percent(), 80);
+    QCOMPARE(pin->geometry(), kSelection);
+}
+
+void PinTest::middleClickResetsPin()
+{
+    const QRect place(300, 200, 200, 100);
+    PinnedImage *pin = pinSelection(gradientFrame(), place);
+    const QImage image = copiedPin(pin);
+    dragPin(pin, {199, 99}, {100, 50});
+    turnWheel(pin, {75, 60}, -10, Qt::ControlModifier);
+    QCOMPARE(pin->size(), QSize(300, 150));
+    QCOMPARE(qRound(pin->windowOpacity() * 100), 50);
+    QTest::mouseClick(pin, Qt::MiddleButton, {}, {75, 60});
+    QCOMPARE(pin->geometry(), place.translated(25, 20));
+    QCOMPARE(pin->windowOpacity(), 1.0);
+    QVERIFY(!pin->findChild<QLabel *>("opacity")->isVisible());
+    QCOMPARE(difference(shownPin(pin), image), "");
+
+    // 重置缩放时保留按住 Shift 拉伸后的形状。
+    dragPin(pin, {199, 50}, {100, 0}, Qt::ShiftModifier);
+    const QImage stretched = copiedPin(pin);
+    turnWheel(pin, {150, 50}, 2);
+    QCOMPARE(pin->size(), QSize(432, 144));
+    QTest::mouseClick(pin, Qt::MiddleButton, {}, {216, 72});
+    QCOMPARE(pin->size(), QSize(300, 100));
+    QCOMPARE(copiedPin(pin), stretched);
 }
 
 // 调不透明度时，贴图左上角显示现在的数值，停下几秒后消失。
 void PinTest::opacityIsShownWhileScrolling()
 {
     PinnedImage *pin = pinSelection(plainFrame());
-    const auto wheel = [&](int angle) {
-        const QPointF pos = pin->rect().center();
-        QWheelEvent event(pos, pin->mapToGlobal(pos), {}, {0, angle}, Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase,
-                          false);
-        QApplication::sendEvent(pin, &event);
-    };
+    const QPoint center = pin->rect().center();
     const auto *label = pin->findChild<QLabel *>("opacity");
     QVERIFY(label);
     QVERIFY(!label->isVisible());
-    wheel(-1200);
+    turnWheel(pin, center, -10, Qt::ControlModifier);
     QVERIFY(label->isVisible());
     QCOMPARE(label->text(), "不透明度：50%");
     // 贴图很透明时，数值仍然看得清，也不挡住对贴图的操作。
-    wheel(-1200);
+    turnWheel(pin, center, -10, Qt::ControlModifier);
     QCOMPARE(label->text(), "不透明度：10%");
     QCOMPARE(qRound(pin->windowOpacity() * 100), 10);
     QCOMPARE(label->window()->windowOpacity(), 1.0);
@@ -406,7 +466,7 @@ void PinTest::opacityIsShownWhileScrolling()
     QVERIFY(inCorner({0, pin->y()}));
     QTRY_VERIFY_WITH_TIMEOUT(!label->isVisible(), 4000);
     // 标注时贴图完全不透明，不再显示之前的数值。
-    wheel(120);
+    turnWheel(pin, center, 1, Qt::ControlModifier);
     QVERIFY(label->isVisible());
     annotatePin(pin);
     QVERIFY(!label->isVisible());

@@ -18,7 +18,7 @@ class QScreen;
 
 namespace stasis {
 
-// 固定在屏幕上的一张图片，一直显示在其他窗口上面。拖动可以移动，拖边和角可以缩放，滚轮调不透明度，
+// 固定在屏幕上的一张图片，一直显示在其他窗口上面。拖动可以移动，拖边角或滚动滚轮可以缩放，
 // 右键打开菜单，双击关闭。标注时图片旁边多了工具栏，图片和工具栏以外的点击仍然交给下面的程序。
 // 标注一直单独保存，翻转、旋转或缩放以后也能修改。
 class PinnedImage : public AnnotationView {
@@ -53,6 +53,7 @@ protected:
 
     bool event(QEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseDoubleClickEvent(QMouseEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
@@ -81,6 +82,8 @@ private:
     QSizeF naturalSize() const { return QSizeF(m_pixels) / m_original.devicePixelRatio(); }
     // 放大到原来大小的 scale 倍时的大小，太大或太小时取最近的边界值。
     QSize sizeAt(qreal scale) const;
+    // 缩放后，鼠标指向的内容留在原处。
+    void zoomAt(const QPointF &pos, qreal scale);
     // 鼠标移动 offset 后图片的位置和大小。
     QRect resized(const Drag &drag, const QPoint &offset) const;
     // 图片所在的屏幕。
@@ -120,6 +123,8 @@ private:
     std::optional<Drag> m_drag;
     QAction *m_finishAction = nullptr;
     QMenu m_menu;
+    // 调不透明度和缩放各自累计还不够一格的滚动量。
+    ui::WheelSteps m_opacityWheel;
     // 显示不透明度的窗口。单独一个窗口，贴图很透明时也看得清。
     QWidget m_opacityWindow;
     QLabel m_opacityLabel;

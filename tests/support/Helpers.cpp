@@ -84,9 +84,9 @@ bool hasWidth(const ToolSpec &spec)
     return std::ranges::any_of(spec.variants, &ToolVariant::hasWidth);
 }
 
-void turnWheel(QWidget *widget, const QPoint &pos, int steps)
+void turnWheel(QWidget *widget, const QPoint &pos, int steps, Qt::KeyboardModifiers modifiers)
 {
-    QTest::wheelEvent(widget->windowHandle(), pos, {0, steps * QWheelEvent::DefaultDeltasPerStep});
+    QTest::wheelEvent(widget->windowHandle(), pos, {0, steps * QWheelEvent::DefaultDeltasPerStep}, {}, modifiers);
 }
 
 QString fileName(const QFileDialog *dialog)

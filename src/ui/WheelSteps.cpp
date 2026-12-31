@@ -2,7 +2,15 @@
 
 #include <QWheelEvent>
 
+#include <cmath>
+
 namespace stasis::ui {
+
+double wheelZoomFactor(double steps)
+{
+    constexpr double kZoomPerWheelStep = 1.2;
+    return std::pow(kZoomPerWheelStep, steps);
+}
 
 int WheelSteps::add(const QWheelEvent *event, int touchpadPixels)
 {

@@ -6,6 +6,7 @@
 #include "platform/Windowing.h"
 #include "ui/Colors.h"
 #include "ui/ShortcutField.h"
+#include "ui/WheelSteps.h"
 
 #include <QApplication>
 #include <QColorSpace>
@@ -41,8 +42,6 @@ constexpr int kReadableSide = 160;
 constexpr std::array kZoomSteps{0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 8.0, 16.0, 32.0};
 // 适合窗口的比例带小数。和相邻的常用比例相差不到这么多倍时，看不出变化，跳到再下一个。
 constexpr double kSameZoom = 1.01;
-// 滚轮每滚一格放大的倍数。
-constexpr double kZoomPerWheelStep = 1.2;
 
 // 四周比画布暗多少，100 是一样亮。
 constexpr int kBackdropDarkness = 112;
@@ -243,7 +242,7 @@ void Canvas::wheelEvent(QWheelEvent *event)
         return;
     }
     const QPointF steps = QPointF(event->angleDelta()) / QWheelEvent::DefaultDeltasPerStep;
-    zoomAt(event->position(), m_zoom * std::pow(kZoomPerWheelStep, steps.y()));
+    zoomAt(event->position(), m_zoom * ui::wheelZoomFactor(steps.y()));
 }
 
 QRectF Canvas::shown(const QRectF &area) const

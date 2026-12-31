@@ -37,8 +37,9 @@ constexpr int kMaxSide = 8192;
 constexpr int kMinOpacity = 10;
 constexpr int kMaxOpacity = 100;
 constexpr int kOpacityPerStep = 5;
-// 触摸板每滑动这么多像素，不透明度改变一格。
-constexpr int kTouchpadPixelsPerStep = 10;
+// 触摸板滑动多少像素算一格。
+constexpr int kTouchpadPixelsPerOpacityStep = 10;
+constexpr int kTouchpadPixelsPerZoomStep = 30;
 // 不透明度的数值停留多久，单位是毫秒。
 constexpr int kOpacityShownTime = 2000;
 // 不透明度的数值到贴图左上角的距离。
@@ -243,6 +244,20 @@ QSize PinnedImage::sizeAt(qreal scale) const
     return (natural * std::clamp(scale, smallest, largest)).toSize();
 }
 
+void PinnedImage::zoomAt(const QPointF &pos, qreal scale)
+{
+    const QSize size = sizeAt(scale);
+    if (m_drag || size == m_place.size())
+        return;
+    // 按取整和限制大小后的实际宽高计算鼠标在新贴图里的位置。
+    const QSize change = m_place.size() - size;
+    const QPoint offset(qRound(pos.x() * change.width() / m_place.width()),
+                        qRound(pos.y() * change.height() / m_place.height()));
+    setPlace({m_place.topLeft() + offset, size});
+    updateImage();
+    updateCursor(pos - offset);
+}
+
 QRect PinnedImage::resized(const Drag &drag, const QPoint &offset) const
 {
     const QRect &from = drag.place;
@@ -396,6 +411,19 @@ void PinnedImage::updateImage()
     m_textures->setSelection(exportedArea().toAlignedRect());
 }
 
+void PinnedImage::mousePressEvent(QMouseEvent *event)
+{
+    if (!m_opacity && event->button() == Qt::MiddleButton) {
+        zoomAt(event->position(), 1.0);
+        setWindowOpacity(1.0);
+        m_opacityWindow.hide();
+        m_wheel.reset();
+        m_opacityWheel.reset();
+        return;
+    }
+    AnnotationView::mousePressEvent(event);
+}
+
 void PinnedImage::mouseMoveEvent(QMouseEvent *event)
 {
     // 工具栏旁边透明的地方属于下面的程序，指针由它决定。
@@ -418,11 +446,22 @@ void PinnedImage::wheelEvent(QWheelEvent *event)
         AnnotationView::wheelEvent(event);
         return;
     }
-    const int steps = m_wheel.add(event, kTouchpadPixelsPerStep);
-    const int opacity = qRound(windowOpacity() * 100) + steps * kOpacityPerStep;
-    setWindowOpacity(std::clamp(opacity, kMinOpacity, kMaxOpacity) / 100.0);
-    if (steps != 0)
+    if (event->modifiers().testFlag(Qt::ControlModifier)) {
+        const int steps = m_opacityWheel.add(event, kTouchpadPixelsPerOpacityStep);
+        if (steps == 0)
+            return;
+        const int opacity = qRound(windowOpacity() * 100) + steps * kOpacityPerStep;
+        setWindowOpacity(std::clamp(opacity, kMinOpacity, kMaxOpacity) / 100.0);
         showOpacity();
+        return;
+    }
+    const int steps = m_wheel.add(event, kTouchpadPixelsPerZoomStep);
+    if (steps == 0)
+        return;
+    // 用长边计算当前比例，短边取整的误差对长截图影响很大。
+    const QSizeF natural = naturalSize();
+    const qreal scale = std::max(m_place.width(), m_place.height()) / std::max(natural.width(), natural.height());
+    zoomAt(event->position(), scale * ui::wheelZoomFactor(steps));
 }
 
 void PinnedImage::showOpacity()

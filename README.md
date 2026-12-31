@@ -221,9 +221,10 @@ Click the pushpin button, press `F`, or middle-click during capture to pin the s
 | Action | Trigger / Behavior |
 |---|---|
 | Move | Drag the image. |
-| Resize | Drag edges or corners (proportional; hold `Shift` for free aspect). |
+| Resize | Scroll the wheel or swipe with two fingers on the trackpad to zoom around the pointer. Scroll up to zoom in and down to zoom out. Drag edges or corners to resize proportionally, or hold `Shift` while dragging to stretch freely. |
 | Precision nudge / resize | Hold the image or an edge/corner and press `W`/`A`/`S`/`D` or arrow keys (1 px per press). |
-| Opacity | Scroll up/down (10%–100%; HUD at top-left fades after 2 s). |
+| Opacity | Hold `Cmd` (`Ctrl` on Windows) and scroll with the wheel or two fingers to adjust opacity from 10% to 100%. The percentage at the top left disappears 2 seconds after scrolling stops. |
+| Reset | Middle-click to restore zoom and opacity to 100% while keeping any aspect ratio set by dragging with `Shift`. |
 | Copy / Save | Right-click → “Copy image” or “Save image…” (“Save image” with [direct save](#direct-save-and-file-formats)). Includes annotations; ignores proportional scaling and opacity, preserves `Shift`-stretched aspect. |
 | Add to collage | Right-click → “Add to collage” (includes annotations; see [Image Collage](#image-collage)). |
 | Flip / Rotate | Right-click → “Flip horizontally”, “Flip vertically”, “Rotate left 90°”, or “Rotate right 90°” (repeatable). |

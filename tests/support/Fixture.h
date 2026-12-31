@@ -191,7 +191,7 @@ private:
     const QJsonObject m_before = function<QJsonObject (*)(Interface *)>("configuration")(interface());
 };
 
-void turnWheel(QWidget *widget, const QPoint &pos, int steps);
+void turnWheel(QWidget *widget, const QPoint &pos, int steps, Qt::KeyboardModifiers modifiers = {});
 
 QString fileName(const QFileDialog *dialog);
 

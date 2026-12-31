@@ -442,7 +442,7 @@ void TextFitTest::pinsFit()
     });
     QCoreApplication::sendEvent(pin, &event);
     QTRY_VERIFY(!QApplication::activePopupWidget());
-    turnWheel(pin, pin->rect().center(), -1);
+    turnWheel(pin, pin->rect().center(), -1, Qt::ControlModifier);
     check("不透明度", pin->findChild<QLabel *>("opacity")->window());
     annotatePin(pin);
     check("标注贴图", pin);

@@ -4,6 +4,9 @@ class QWheelEvent;
 
 namespace stasis::ui {
 
+// 滚动 steps 格时，图片大小乘以这个倍数。
+double wheelZoomFactor(double steps);
+
 // 把滚轮和触摸板的滚动换算成一格一格的调整。
 class WheelSteps {
 public:

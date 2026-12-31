@@ -404,14 +404,14 @@ void PinAnnotationTest::pinCanBeAdjustedWhileAnnotating()
     draw(toolSpec(Tool::Rectangle), {320, 220}, {360, 240});
     const QImage drawn = copiedPin(pin);
     // 滚轮调的是工具的粗细，和截图时一样，不改变不透明度。
-    const auto wheel = [&] {
+    const auto wheel = [&](Qt::KeyboardModifiers modifiers) {
         const QPointF pos = pin->mapFromGlobal(QPointF(400, 250));
         QWheelEvent event(pos, pin->mapToGlobal(pos), {}, {0, -QWheelEvent::DefaultDeltasPerStep}, Qt::NoButton,
-                          Qt::NoModifier, Qt::NoScrollPhase, false);
+                          modifiers, Qt::NoScrollPhase, false);
         QApplication::sendEvent(pin, &event);
     };
     variantButtons()[kOutlined]->click();
-    wheel();
+    wheel({});
     QCOMPARE(propertyBar()->findChild<QSlider *>()->value(), 3);
     variantButtons()[kFilled]->click();
     closeTool();
@@ -428,8 +428,12 @@ void PinAnnotationTest::pinCanBeAdjustedWhileAnnotating()
     dragOnScreen({438, 258}, {200, 100});
     QCOMPARE(onScreen(toolbar()), bar.translated(140, 60));
     QVERIFY(looksSame(copiedPin(pin), drawn));
-    // 没有选工具时滚轮也不改变不透明度，双击也不会关掉画了一半的贴图。
-    wheel();
+    // 标注时滚动和中键都不改变贴图大小或不透明度，双击也不会关掉画了一半的贴图。
+    const QRect window = pin->geometry();
+    wheel({});
+    wheel(Qt::ControlModifier);
+    QTest::mouseClick(pin, Qt::MiddleButton, {}, pin->mapFromGlobal(QPoint(400, 250)));
+    QCOMPARE(pin->geometry(), window);
     QCOMPARE(pin->windowOpacity(), 1.0);
     doubleClick(pin, pin->mapFromGlobal(QPoint(600, 300)));
     QVERIFY(pin->isVisible());
