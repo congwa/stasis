@@ -131,7 +131,7 @@ ToolState::ToolState(QObject *parent)
         connect(action, &QAction::toggled, this, [this, tool = spec.tool](bool checked) {
             if (checked)
                 setTool(tool);
-            else if (m_tool == tool)
+            else if (m_tool == tool && std::ranges::none_of(m_actionGroup->actions(), &QAction::isChecked))
                 setTool(std::nullopt);
         });
         m_actions[spec.tool] = action;

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QtTypes>
+
 #include <memory>
 
 class QPoint;
@@ -12,6 +14,11 @@ namespace stasis::platform {
 // 让截图覆盖窗口盖住菜单栏、程序坞和全屏应用，并在每个桌面空间都能显示。
 // 带有 Qt::WindowTransparentForInput 的窗口不接收鼠标，点击和滚动交给下面的程序。要在窗口显示之前调用。
 void prepareOverlayWindow(QWidget *window);
+
+// 把顶层窗口的上边移到全局纵坐标 top（逻辑像素）。
+// macOS 上按屏幕缩放比例对齐到物理像素（Retina 屏为 0.5 pt），避免 QWidget::move()
+// 的整点台阶感，位置没变时不发冗余消息。
+void setWindowTop(QWidget *window, qreal top);
 
 // 让录屏的工具栏和范围上能拖动的边像覆盖窗口一样显示在最上层，点击它们不会把本程序切到前台。
 // 本程序不在前台时，鼠标在上面也显示它们自己的指针。要在窗口显示之前调用。

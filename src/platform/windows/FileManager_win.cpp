@@ -1,7 +1,6 @@
 #include "platform/FileManager.h"
 
 #include <QDir>
-#include <QFile>
 
 #include <windows.h>
 
@@ -17,11 +16,6 @@ void showInFolder(const QString &path)
         SHOpenFolderAndSelectItems(item, 0, nullptr, 0);
         ILFree(item);
     }
-}
-
-bool moveToTrash(const QString &path)
-{
-    return QFile::moveToTrash(path);
 }
 
 } // namespace stasis::platform

@@ -57,11 +57,16 @@ private slots:
     void hoverFollowsNarrowedStrip();
     void stripIsReadable_data();
     void stripIsReadable();
+    void glassInsetKeepsContentAligned();
     void openStripFollowsLanguage();
 
 private:
-    // 打开横条，已经开着时收起，和菜单、快捷键一样。
-    void toggle() const { HistoryStrip::toggle(*m_archive); }
+    // 打开横条，已经开着时收起，和菜单、快捷键一样。等打开动画结束，便于检查位置和内容。
+    void toggle() const
+    {
+        HistoryStrip::toggle(*m_archive);
+        finishFades(historyStrip());
+    }
     // 等后台写完。
     static void waitForWriting();
     // 框选并复制，等它存好，返回复制的图片。
@@ -900,6 +905,31 @@ void HistoryStripTest::stripIsReadable()
         }
     }
     QVERIFY(written > 20);
+}
+
+// 玻璃窗口四周留出透明边距时，可见内容区大小、离屏幕顶部的距离和卡片排布都保持不变。
+void HistoryStripTest::glassInsetKeepsContentAligned()
+{
+    takeColors({Qt::red});
+    toggle();
+    const QRect base = historyStrip()->geometry();
+    toggle();
+
+    glassInset = 2;
+    toggle();
+    QWidget *strip = historyStrip();
+    QVERIFY(strip);
+    QCOMPARE(strip->contentsRect().size(), base.size());
+    QCOMPARE(strip->y() + 2, base.y());
+    QCOMPARE(strip->findChild<QScrollArea *>()->horizontalScrollBar()->maximum(), 0);
+
+    // 定住后再新增一张截图触发刷新，边距仍然计入窗口尺寸，不会把内容区挤小或出现多余滚动条。
+    click("keepOpen");
+    takeCapture(plainFrame());
+    QCOMPARE(strip->contentsRect().height(), base.height());
+    QVERIFY(strip->contentsRect().width() > base.width());
+    QCOMPARE(strip->y() + 2, base.y());
+    QCOMPARE(strip->findChild<QScrollArea *>()->horizontalScrollBar()->maximum(), 0);
 }
 
 void HistoryStripTest::openStripFollowsLanguage()

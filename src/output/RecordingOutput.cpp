@@ -22,7 +22,7 @@ namespace {
 constexpr auto kDirectoryKey = "recording/directory";
 constexpr auto kLastKey = "recording/last";
 constexpr auto kShowsInFolderKey = "recording/showsInFolder";
-// 系统只能打开这种格式的录屏。
+// 系统只能打开并导出这种格式的录屏。
 constexpr QLatin1StringView kTrimmableSuffix("mp4");
 
 using platform::tr;
@@ -97,23 +97,20 @@ QString lastRecording()
     return QFile::exists(path) ? path : QString();
 }
 
-QString replaceRecording(const QString &path, const QString &trimmed)
+QString saveTrimmedRecording(const QString &path, const QString &trimmed)
 {
     const QFileInfo original(path);
-    const QString name = tr("save.recording.trimmed").arg(original.completeBaseName());
+    const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"));
+    const QString name = tr("save.recording.trimmed").arg(original.completeBaseName(), stamp);
     QString target;
     for (int number = 1; target.isEmpty() || QFile::exists(target); ++number) {
         const QString suffix = number == 1 ? QString() : QStringLiteral(" %1").arg(number);
-        target = original.dir().filePath(name + suffix + u'.' + original.suffix());
+        target = original.dir().filePath(name + suffix + u'.' + kTrimmableSuffix);
     }
-    // 先放到同一个文件夹里，写不进去时原来的还在。之后只是改名，不会再因为磁盘满了而失败。
     if (!QFile::rename(trimmed, target)) {
         QFile::remove(trimmed);
         return {};
     }
-    if (platform::moveToTrash(path) && QFile::rename(target, path))
-        target = path;
-    QSettings().setValue(kLastKey, target);
     return target;
 }
 

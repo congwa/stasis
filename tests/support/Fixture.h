@@ -58,9 +58,21 @@ class WindowMonitor : public QObject {
 public:
     QStringList unprepared;
     QHash<QWidget *, QRegion> painted;
+    bool updated = false;
 
     bool eventFilter(QObject *object, QEvent *event) override
     {
+        if (event->type() == QEvent::UpdateRequest) {
+            if (qobject_cast<const AnnotationView *>(object)) {
+                updated = true;
+            } else if (qobject_cast<QWindow *>(object)) {
+                for (const QWidget *window : QApplication::topLevelWidgets()) {
+                    if (window->windowHandle() == object && qobject_cast<const AnnotationView *>(window))
+                        updated = true;
+                }
+            }
+            return false;
+        }
         auto *widget = qobject_cast<QWidget *>(object);
         if (!widget)
             return false;
@@ -393,6 +405,8 @@ protected:
     void tapKey(QWidget *widget, Qt::Key key, int count = 1, Qt::KeyboardModifiers modifiers = {}) const;
     // 不等目标稳定，跳到预览框过渡动画的 time 毫秒处，默认直接到最后。
     void skipMotion(int time = INT_MAX) const;
+    // 把 root（为空时为全部顶层窗口）里正在播的界面过渡动画推进到结束，不动预览框。
+    static void finishFades(QObject *root = nullptr);
     // 截图窗口里现在没有压暗的范围，也就是预览框框住的内容，单位是逻辑像素。只用于白色画面。
     QRect shownArea() const;
     // 同上，过渡动画播完以后的。
@@ -410,8 +424,6 @@ protected:
     QTemporaryDir m_dataDir;
     // 设置里录屏保存到的文件夹，每个用例开始时是空的。
     const QString m_recordingDir = m_dataDir.filePath("录好的");
-    // 废纸篓，每个用例开始时是空的。
-    const QString m_trashDir = m_dataDir.filePath("废纸篓");
     // 设置里直接保存图片的文件夹，每个用例开始时是空的。
     const QString m_imageDir = m_dataDir.filePath("存好的");
     WindowMonitor m_monitor;

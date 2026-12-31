@@ -6,6 +6,7 @@
 #include <QPointer>
 #include <QRect>
 #include <QTimer>
+#include <QVariantAnimation>
 #include <QWidget>
 
 #include <memory>
@@ -27,8 +28,10 @@ class HistoryStrip : public QWidget {
 public:
     // 在鼠标所在的屏幕上打开，已经开着时收起。archive 要比横条活得久。
     static void toggle(ScreenshotArchive &archive);
-    // 没有定住时收起。截屏之前调用，横条不会进到画面里。
+    // 没有定住时立即收起，不播动画。截屏之前调用，横条不会进到画面里。
     static void closeUnpinned();
+    // 立即销毁所有打开中或正在收起的横条。程序退出前调用，避免引用已经销毁的历史记录。
+    static void closeAll();
 
 protected:
     // 点了本程序的其他窗口。
@@ -41,10 +44,18 @@ private:
 
     HistoryStrip(ScreenshotArchive &archive, const QRect &available);
 
+    // 横条静止时窗口顶部的纵坐标，扣除系统玻璃四周留出的透明边距，让玻璃本身仍贴在固定位置。
+    int restTop() const;
     // 用现在的语言写标题和按钮的提示。
     void setTexts();
     // 按现在的历史截图重新排列，横条的宽度跟着变。
     void refresh();
+    // 打开时从屏幕顶部滑入并淡入。
+    void openAnimated();
+    // 收起时马上停止交互、还回按键，再向上滑出并淡出。
+    void closeAnimated();
+    // 窗口是否可以同时做透明渐变。Windows 带 DWM 毛玻璃的窗口设透明会变灰，只做滑动。
+    bool fadesOpacity() const;
     // 没有定住时，按 Esc 和点别处都收起。
     void setPinned(bool pinned);
     // 读出 card 的原图，读不出来时把它从历史截图里去掉。
@@ -52,7 +63,7 @@ private:
     void copy(Card *card);
     void pin(const Card *card);
     void save(const Card *card);
-    // 用完了一张图，没有定住时收起。
+    // 用完了一张图，没有定住时平滑收起。
     void closeIfUnpinned();
 
     ScreenshotArchive &m_archive;
@@ -60,6 +71,11 @@ private:
     const QRect m_available;
     // 窗口底下有没有系统的玻璃，没有时自己画底色。
     bool m_hasGlass = false;
+    // 展开和收起时偏离最终纵坐标的像素数，和当前动画进度。
+    int m_slideOffset = 0;
+    qreal m_progress = 0.0;
+    bool m_closing = false;
+    bool m_awaitingFirstPaint = false;
     QLabel *m_title = nullptr;
     QLabel *m_hint = nullptr;
     QToolButton *m_keepOpen = nullptr;
@@ -72,6 +88,7 @@ private:
     // 正显示着“已复制”的一张，没有时为空。
     QPointer<Card> m_copied;
     QTimer m_copiedTimer;
+    QVariantAnimation m_motion;
     platform::GlobalHotkey m_escape;
     std::unique_ptr<platform::OutsideClickWatcher> m_outsideClicks;
 };

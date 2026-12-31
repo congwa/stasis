@@ -66,6 +66,8 @@ inline bool frontLeft = false;
 inline int cursorRefreshes = 0;
 // 系统能不能在窗口底下垫玻璃。
 inline bool glassSupported = true;
+// 系统玻璃四周留出的透明边距。
+inline int glassInset = 0;
 
 // 代替系统的浅色和深色外观。离屏模式不分深浅，也不理会程序选的外观。
 class FakeAppearance : public QPlatformTheme {
@@ -214,8 +216,6 @@ struct FakeRecording : platform::ScreenRecording {
 inline QStringList shownInFolder;
 // 打开文件夹时，用户原来的程序是不是已经回到前台。之后再回去会挡住文件夹。
 inline bool previousAppWasRestored = false;
-// 废纸篓在哪个文件夹，为空时这个磁盘没有废纸篓。
-inline QString trashDirectory;
 
 // 正在剪辑的视频。播放到了哪里由测试决定。
 struct FakeVideo : platform::VideoPlayer {

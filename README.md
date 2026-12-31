@@ -85,7 +85,7 @@ Stasis remembers the color, width, style, and corners of each tool, the font, si
 
 After you copy, save, or pin, the screenshot closes and you are back in the app you were using, so you can paste right away. The save dialog opens in the folder you last saved to (the desktop the first time), and files are named like `Screenshot 2026-12-21 09.30.15.png`.
 
-The menu of the Stasis icon in the menu bar also has “Image collage…”, “Screenshot history…”, “Settings…”, “Restart Stasis”, and “Quit Stasis”. See [Image collage](#image-collage) and [Screenshot history](#screenshot-history). After you record an MP4, there is also “Trim last recording…”. See [Screen recording](#screen-recording).
+The menu of the Stasis icon in the menu bar also has “Image collage…”, “Trim video…”, “Screenshot history…”, “Settings…”, “Restart Stasis”, and “Quit Stasis”. See [Image collage](#image-collage), [Screen recording](#screen-recording), and [Screenshot history](#screenshot-history).
 
 ### Delayed capture
 
@@ -265,9 +265,9 @@ While recording, the toolbar shows how long it has been running. If it is in you
 
 Click “Done” to stop and save. The folder then opens. Click the trash can to discard the recording. Both also work while paused. If you quit or restart Stasis during a recording, it stops and saves first. Recordings are saved to your “Movies” folder. To change this, click the Stasis icon in the menu bar, choose “Settings…”, then “Recordings” on the left. If Stasis can’t write to that folder, for example because an external drive was unplugged, it lets you choose another place. Files are named like `Recording 2026-12-21 09.30.15.mp4`. If you don’t want the folder to open after saving, clear “Open the folder when a recording is saved” under “Recordings” in settings.
 
-When recording an MP4, click “Done and trim” to stop, save, and open the trim window to cut off what you don’t need. This also works while paused. To trim your latest recording later, click the Stasis icon in the menu bar and choose “Trim last recording…”. WebM and GIF files can’t be trimmed.
+When recording an MP4, click “Done and trim” to stop, save, and open the trim window to cut off what you don’t need. This also works while paused. You can also click the Stasis icon in the menu bar and choose “Trim video…” anytime to drag in or pick any MP4, MOV, or M4V video, or click “Open last recording” when a recent recording is available. WebM and GIF files can’t be trimmed.
 
-On the timeline, drag the ends to cut off the beginning and end. Drag across a part in the middle and release to cut it out. Drag the edges of a cut to adjust it, click “Restore” to bring it back, or press `Cmd+Z` to undo. Press Space to play the result, click the timeline to see that frame, and press the left or right arrow key to move by one frame. “Save” replaces the original file and moves the original to the trash. On a disk without a trash, the trimmed recording is saved next to the original, with a name like `Recording 2026-12-21 09.30.15 trimmed.mp4`. To leave the original as it is, just close the window. Saving compresses the recording again, which takes about 5 seconds for one minute at 1080p (on an Apple M6).
+On the timeline, drag the ends to cut off the beginning and end, down to 0.01-second precision. Drag across a part in the middle and release to cut it out. Drag the edges of a cut to adjust it, click “Restore” to bring it back, or press `Cmd+Z` to undo. Press Space to play the result, drag the playhead track along the bottom (below the waveform) or click the timeline to see that frame, and press the left or right arrow key to move by one frame. “Save” writes a new MP4 copy next to the original without changing it, named like `Recording 2026-12-21 09.30.15 trimmed 20261221-093512.mp4`, and keeps the window open so you can export more versions from the same video. Saving compresses the video again, which takes about 5 seconds for one minute at 1080p (on an Apple M6).
 
 If you only want to send the recording and not save it, click “Copy” to stop, then paste it into a chat app or Finder. The file is in the system’s temporary folder, and the system deletes it after a few days.
 
@@ -370,7 +370,7 @@ Click the Stasis icon in the menu bar, choose “Settings…”, then “About�
 - **Detecting elements in windows**: For apps that run as administrator, only whole windows are detected.
 - **Selecting across screens**: This only works when the screens have the same display scale. Between screens with different scales, the selection stays on the one where you started. If the last selection was on another screen, delete your annotations before you restore it.
 - **Scrolling capture**: The app below doesn’t receive middle or right clicks while you scroll.
-- **Recording**: Recordings are saved to your “Videos” folder. When you save a trimmed recording, the original goes to the Recycle Bin. When keystrokes are shown, they include what you type in password fields. Keys pressed while an app that runs as administrator is in front aren’t received.
+- **Recording**: Recordings are saved to your “Videos” folder. When keystrokes are shown, they include what you type in password fields. Keys pressed while an app that runs as administrator is in front aren’t received.
 - **Screenshot history**: Images are stored in the folder `%LOCALAPPDATA%\Stasis\History`. Before Windows 11 22H2, the background isn’t blurred glass.
 - **AVIF**: Width and height are limited to 8704 pixels. Longer scrolling captures can’t use it, and are saved as PNG if AVIF is your default.
 - **Updates**: Stasis quits during the installation and opens again when it is done, without showing progress. The installer isn’t signed, so only the checksum from GitHub is verified. If Stasis wasn’t installed with the installer, it can’t update.

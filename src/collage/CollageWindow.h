@@ -21,6 +21,10 @@ class QMimeData;
 class QPushButton;
 class QShortcut;
 
+namespace stasis::ui {
+class DropHint;
+}
+
 namespace stasis::collage {
 
 class Canvas;
@@ -107,7 +111,7 @@ private:
     // 上一次保存的样子。
     Collage m_saved;
     // 拖进来的内容能接收时，盖住整个窗口。
-    QWidget *m_dropHint = nullptr;
+    ui::DropHint *m_dropHint = nullptr;
 
     QHash<Pair, bool> m_canJoin;
     // 用户点了“先不用”，不再提示。

@@ -1,6 +1,7 @@
 #include "ui/ToolTip.h"
 
 #include "platform/Windowing.h"
+#include "ui/Motion.h"
 #include "ui/Panel.h"
 
 #include <QApplication>
@@ -87,12 +88,18 @@ ToolTip::ToolTip()
     layout->addWidget(m_detail);
 
     m_hideTimer.setSingleShot(true);
-    connect(&m_hideTimer, &QTimer::timeout, this, &QWidget::hide);
+    connect(&m_hideTimer, &QTimer::timeout, this,
+            [this] { fadeWindowOut(this, kFadeOutDuration, [this] { hide(); }); });
     qApp->installEventFilter(this);
 }
 
 bool ToolTip::eventFilter(QObject *object, QEvent *event)
 {
+    const auto hideNow = [this] {
+        m_hideTimer.stop();
+        stopWindowFade(this);
+        hide();
+    };
     switch (event->type()) {
     case QEvent::ToolTip:
         if (const auto *widget = qobject_cast<QWidget *>(object); widget && !widget->toolTip().isEmpty()) {
@@ -106,14 +113,14 @@ bool ToolTip::eventFilter(QObject *object, QEvent *event)
         break;
     case QEvent::Hide:
         if (object == m_widget)
-            hide();
+            hideNow();
         break;
     case QEvent::MouseButtonPress:
     // 按下快捷键时没有 KeyPress。
     case QEvent::ShortcutOverride:
     case QEvent::Wheel:
     case QEvent::WindowDeactivate:
-        hide();
+        hideNow();
         break;
     default:
         break;
@@ -136,7 +143,7 @@ void ToolTip::showFor(const QWidget *widget)
 
     move(positionFor(widget));
     platform::preparePopupWindow(this);
-    show();
+    fadeWindowIn(this, 120);
     m_hideTimer.start(kShownTime);
 }
 

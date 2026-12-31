@@ -3,6 +3,7 @@
 #include "platform/FontNames.h"
 #include "ui/Colors.h"
 #include "ui/Icon.h"
+#include "ui/Motion.h"
 #include "ui/NumberField.h"
 #include "ui/Panel.h"
 
@@ -111,7 +112,10 @@ FontBox::FontBox(QWidget *parent)
         else
             open();
     });
-    connect(this, &QLineEdit::textEdited, this, &FontBox::showMatches);
+    connect(this, &QLineEdit::textEdited, this, [this](const QString &query) {
+        stopSlidePanel(window(), QStringLiteral("tertiary"));
+        showMatches(query);
+    });
 
     applyPanelStyle(m_list);
     m_list->setCursor(Qt::ArrowCursor);
@@ -154,16 +158,18 @@ void FontBox::open()
         if (!QFontDatabase::isPrivateFamily(family))
             m_fonts.append({family, shownName(family)});
     }
+    // 先让其他三级菜单（如描边菜单）向左淡出，再由本列表衔接为两段式滑入。
+    emit opened();
     // 显示出来以后才能量出每一行和边框的高度。
     m_list->show();
     showMatches({});
     m_list->setCurrentRow(int(std::ranges::find(m_fonts, m_family, &Font::family) - m_fonts.begin()));
     m_list->scrollToItem(m_list->currentItem(), QAbstractItemView::PositionAtCenter);
+    slidePanel(window(), QStringLiteral("tertiary"), {}, m_list);
     setFocus();
     selectAll();
     // 色块、按钮这些控件点了不拿走焦点，只能从鼠标事件得知点了别处。
     qApp->installEventFilter(this);
-    emit opened();
 }
 
 void FontBox::close()
@@ -171,7 +177,9 @@ void FontBox::close()
     if (m_list->isHidden())
         return;
     qApp->removeEventFilter(this);
+    const Snapshot outgoing = captureSnapshot(m_list);
     m_list->hide();
+    slidePanel(window(), QStringLiteral("tertiary"), outgoing, nullptr);
     setFamily(m_family);
     if (m_previousFocus)
         m_previousFocus->setFocus();

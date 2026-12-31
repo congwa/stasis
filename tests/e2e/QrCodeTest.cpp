@@ -281,6 +281,7 @@ void QrCodeTest::qrContentStandsOutFromButtons()
 {
     openWithSelection(qrFrame({{{300, 200}, "https://example.com"}}));
     QVERIFY(openQrCard({300, 200}));
+    finishFades(qrCard());
     const QImage card = qrCard()->grab().toImage();
     const auto colorAt = [&](const QWidget *widget, const QPoint &pos) {
         return card.pixelColor(widget->mapTo(qrCard(), pos) * card.devicePixelRatio());

@@ -14,6 +14,8 @@
 #import <AppKit/AppKit.h>
 #import <objc/runtime.h>
 
+#include <cmath>
+
 // 本程序不在前台时，AppKit 不换鼠标指针，Qt 也忽略鼠标的移动。它把鼠标的移动转给 Qt 的窗口，再把窗口的指针交给系统。
 @interface StasisCursorKeeper : NSObject
 - (instancetype)initWithWindow:(QWidget *)window view:(NSView *)view;
@@ -173,6 +175,18 @@ void prepareOverlayWindow(QWidget *window)
     // 接收鼠标的窗口默认值也是 NO，但明确设置过，系统才把整个窗口范围内的点击都交给它。
     // 否则鼠标顶到屏幕最上沿时，点击会穿过 Qt 的窗口，落到下面的菜单栏上。
     nsWindow.ignoresMouseEvents = window->windowFlags().testFlag(Qt::WindowTransparentForInput);
+}
+
+void setWindowTop(QWidget *window, qreal top)
+{
+    NSWindow *nsWindow = nativeWindow(window);
+    const CGFloat primaryHeight = NSScreen.screens.firstObject.frame.size.height;
+    const NSRect frame = nsWindow.frame;
+    const CGFloat scale = nsWindow.backingScaleFactor > 0 ? nsWindow.backingScaleFactor : 1.0;
+    const CGFloat targetY = std::round((primaryHeight - top - frame.size.height) * scale) / scale;
+    if (std::abs(frame.origin.y - targetY) < 0.01)
+        return;
+    [nsWindow setFrameOrigin:NSMakePoint(frame.origin.x, targetY)];
 }
 
 void prepareRecordingControl(QWidget *window)

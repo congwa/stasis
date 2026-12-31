@@ -10,7 +10,9 @@
 #include "platform/Windowing.h"
 #include "ui/Alerts.h"
 #include "ui/Colors.h"
+#include "ui/DropHint.h"
 #include "ui/Icon.h"
+#include "ui/Motion.h"
 #include "ui/Panel.h"
 #include "ui/ShortcutField.h"
 
@@ -58,9 +60,6 @@ constexpr int kZoomWidth = 44;
 constexpr int kButtonSpacing = 2;
 // 合成的提示和画布上边的距离。
 constexpr int kSuggestionMargin = 12;
-constexpr int kDropBorder = 6;
-constexpr qreal kDropOpacity = 0.3;
-constexpr qreal kDropTextScale = 1.6;
 constexpr auto kDoneTime = 1500ms;
 constexpr auto kDirectoryKey = "collage/lastDirectory";
 
@@ -84,42 +83,6 @@ QString saveText()
 {
     return output::savesDirectly() ? CollageWindow::tr("collage.save") : CollageWindow::tr("collage.saveAs");
 }
-
-// 拖进来的内容能接收时盖在整个窗口上，告诉用户可以松手了。
-class DropHint : public QWidget {
-public:
-    explicit DropHint(QWidget *parent)
-        : QWidget(parent)
-    {
-        setObjectName(QStringLiteral("dropHint"));
-        setAttribute(Qt::WA_TransparentForMouseEvents);
-        QFont font = this->font();
-        font.setPointSizeF(font.pointSizeF() * kDropTextScale);
-        font.setBold(true);
-        setFont(font);
-        hide();
-    }
-
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing);
-        painter.setPen(QPen(ui::kBlue, kDropBorder, Qt::SolidLine, Qt::SquareCap, Qt::MiterJoin));
-        painter.setBrush(ui::withOpacity(ui::kBlue, kDropOpacity));
-        const qreal half = kDropBorder / 2.0;
-        painter.drawRect(QRectF(rect()).adjusted(half, half, -half, -half));
-
-        // 下面的图片什么颜色都可能有，文字垫上底色才看得清。
-        const QString text = CollageWindow::tr("collage.drop");
-        QRect label = painter.boundingRect(rect(), Qt::AlignCenter, text).adjusted(-24, -14, 24, 14);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(ui::kBlue);
-        painter.drawRoundedRect(label, label.height() / 2.0, label.height() / 2.0);
-        painter.setPen(Qt::white);
-        painter.drawText(label, Qt::AlignCenter, text);
-    }
-};
 
 QPointer<CollageWindow> openWindow;
 
@@ -184,7 +147,7 @@ CollageWindow::CollageWindow()
     connect(m_document, &Document::changed, this, &CollageWindow::refresh);
     refresh();
     updateExportNames();
-    m_dropHint = new DropHint(this);
+    m_dropHint = new ui::DropHint(tr("collage.drop"), this);
 }
 
 QLayout *CollageWindow::createLeftSide()
@@ -448,20 +411,18 @@ void CollageWindow::dragEnterEvent(QDragEnterEvent *event)
     if (!event->mimeData()->hasImage() && localFiles(*event->mimeData()).isEmpty())
         return;
     event->acceptProposedAction();
-    m_dropHint->setGeometry(rect());
-    m_dropHint->raise();
-    m_dropHint->show();
+    m_dropHint->showOver();
 }
 
 void CollageWindow::dragLeaveEvent(QDragLeaveEvent *)
 {
-    m_dropHint->hide();
+    m_dropHint->hideHint();
 }
 
 void CollageWindow::dropEvent(QDropEvent *event)
 {
     event->acceptProposedAction();
-    m_dropHint->hide();
+    m_dropHint->hideHint();
     addFrom(*event->mimeData());
 }
 
@@ -535,11 +496,13 @@ void CollageWindow::updateJoins()
         return;
     const auto suggested =
         std::ranges::find_if(joinable, [this](int index) { return !m_dismissed.contains(pairAt(index)); });
-    m_suggestion->setVisible(suggested != joinable.cend());
-    if (suggested == joinable.cend())
+    if (suggested == joinable.cend()) {
+        m_suggestion->hide();
         return;
+    }
     m_suggested = *suggested;
     m_suggestionText->setText(tr("collage.join.suggestion").arg(m_suggested + 1).arg(m_suggested + 2));
+    ui::fadeIn(m_suggestion);
 }
 
 void CollageWindow::joinAt(int index)

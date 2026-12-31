@@ -127,7 +127,6 @@ CaptureSession::CaptureSession(const QList<platform::ScreenFrame> &frames, const
         if (!m_tools->tool())
             return;
         m_scrollAction->setChecked(false);
-        m_delayAction->setChecked(false);
     });
     auto *directions = new QActionGroup(this);
     QAction *verticalAction = directions->addAction(ui::createIcon(QStringLiteral(":/icons/scroll-vertical.svg")),
@@ -200,6 +199,11 @@ CaptureSession::CaptureSession(const QList<platform::ScreenFrame> &frames, const
         if (m_magnifier)
             m_magnifier->watch(current, frame);
     }
+    // 等各截图窗口里的属性栏重排完按钮后再收起延时菜单，让延时菜单平滑衔接到新的属性栏。
+    connect(m_tools, &ToolState::toolChanged, this, [this] {
+        if (m_tools->tool())
+            m_delayAction->setChecked(false);
+    });
     for (qsizetype i = 0; i < frames.size(); ++i) {
         QList<CaptureOverlay *> joined;
         for (qsizetype j = 0; j < frames.size(); ++j) {

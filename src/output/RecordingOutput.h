@@ -27,8 +27,8 @@ QString saveRecording(const QString &path);
 // 最近一次保存的、能剪辑的录屏，没有或者已经删掉时为空。
 QString lastRecording();
 
-// 用剪好的 trimmed 换掉录屏 path，原来的移到废纸篓，返回剪好的在哪里。没有废纸篓时原来的不动，剪好的放在旁边，
-// 名字后面加上“剪辑”。没能写入时返回空，path 不变。
-QString replaceRecording(const QString &path, const QString &trimmed);
+// 把剪好的 trimmed 存成 path 旁边的新 MP4 副本，名字带“剪辑”和时间戳，原来的文件不变。
+// 返回保存后的位置；没能写入时删掉 trimmed 并返回空。
+QString saveTrimmedRecording(const QString &path, const QString &trimmed);
 
 } // namespace stasis::output

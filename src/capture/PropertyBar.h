@@ -1,6 +1,10 @@
 #pragma once
 
+#include "ui/Motion.h"
+
 #include <QWidget>
+
+#include <optional>
 
 class QButtonGroup;
 class QColorTransform;
@@ -38,6 +42,8 @@ public:
     // 智能打码的结果，或者正在识别的提示。为空时不显示。菜单的大小会变，要重新摆放。
     void setSmartMosaicStatus(const QString &status);
     QString smartMosaicStatus() const;
+    // 取出切换工具前抓取的画面快照，给二级菜单做向左退场过渡。
+    std::optional<ui::Snapshot> takePreviousSnapshot();
 
 signals:
     void smartMosaicRequested();
@@ -85,6 +91,8 @@ private:
     QWidget *m_dimmingGroup = nullptr;
     QSlider *m_dimming = nullptr;
     QLabel *m_dimmingLabel = nullptr;
+    // 切换工具重排按钮前，如果面板正显示，先把旧画面存下来给两段式切换使用。
+    std::optional<ui::Snapshot> m_previousSnapshot;
 };
 
 } // namespace stasis

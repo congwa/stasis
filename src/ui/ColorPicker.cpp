@@ -3,6 +3,7 @@
 #include "platform/Windowing.h"
 #include "ui/ColorSwatch.h"
 #include "ui/Colors.h"
+#include "ui/Motion.h"
 #include "ui/Panel.h"
 #include "ui/RecentColors.h"
 
@@ -215,7 +216,7 @@ void ColorPicker::popup(const QColor &color, const QRect &anchor)
         y = anchor.y() - kPopupGap - height();
     move(x, y);
     platform::preparePopupWindow(this);
-    show();
+    fadeWindowIn(this, 130);
     m_input->setFocus();
     m_input->selectAll();
 }
@@ -288,6 +289,7 @@ void ColorPicker::listRecentColors()
 
 void ColorPicker::hideEvent(QHideEvent *)
 {
+    stopWindowFade(this);
     emit closed();
 }
 

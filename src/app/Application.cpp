@@ -96,6 +96,7 @@ Application::Application(QObject *parent)
 
 Application::~Application()
 {
+    HistoryStrip::closeAll();
     delete m_settings;
 }
 
@@ -116,12 +117,10 @@ void Application::createMenu()
                                                   : tr("menu.captureWithShortcut").arg(shortcut));
 #endif
     });
+    m_menu.addSeparator();
     m_menu.addAction(tr("menu.collage"), qApp, [] { collage::showCollage(); });
+    m_menu.addAction(tr("menu.trim"), qApp, [] { trim::showTrim(); });
     m_menu.addAction(tr("menu.history"), this, &Application::toggleHistory);
-    // 没有能剪的录屏时不显示。
-    QAction *trimAction = m_menu.addAction(tr("menu.trim"), qApp, [] { trim::showTrim(output::lastRecording()); });
-    connect(&m_menu, &QMenu::aboutToShow, trimAction,
-            [trimAction] { trimAction->setVisible(!output::lastRecording().isEmpty()); });
     m_menu.addSeparator();
     // 有新版本时才显示。
     QAction *updateAction = m_menu.addAction({}, this, [this] {

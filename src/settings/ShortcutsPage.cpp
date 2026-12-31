@@ -7,6 +7,7 @@
 #include "settings/ShortcutRow.h"
 #include "ui/Alerts.h"
 #include "ui/Colors.h"
+#include "ui/Motion.h"
 #include "ui/ShortcutField.h"
 
 #include <QLabel>
@@ -15,8 +16,10 @@
 #include <QStackedWidget>
 #include <QTabBar>
 #include <QVBoxLayout>
+#include <QVariantAnimation>
 
 #include <algorithm>
+#include <cmath>
 
 namespace stasis::settings {
 
@@ -24,14 +27,42 @@ namespace {
 
 constexpr int kTabHeight = 28;
 constexpr qreal kTabRadius = 8;
+constexpr int kTabSlideDuration = 240;
 
-// 切换标签页的按钮。系统画的标签在窗口不在前台时看不出选中了哪个，所以自己画。
+// 切换标签页的按钮。系统画的标签在窗口不在前台时看不出选中了哪个，所以自己画，切换时底色条平滑滑动。
 class TabBar : public QTabBar {
 public:
-    using QTabBar::QTabBar;
+    explicit TabBar(QWidget *parent)
+        : QTabBar(parent)
+        , m_slide(this)
+    {
+        m_slide.setObjectName(QStringLiteral("stasisMotion"));
+        m_slide.setDuration(kTabSlideDuration);
+        m_slide.setEasingCurve(ui::easeInOut());
+        connect(&m_slide, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
+            m_indicator = value.toRectF();
+            update();
+        });
+    }
+
+    // 在下方列表抓完快照之后再启动滑动，避免第一帧被抓图阻塞导致跳帧。
+    void slideTo(int index)
+    {
+        m_slide.stop();
+        m_slide.setStartValue(m_indicator);
+        m_slide.setEndValue(QRectF(tabRect(index)));
+        m_slide.start();
+    }
 
 protected:
     QSize tabSizeHint(int index) const override { return {QTabBar::tabSizeHint(index).width(), kTabHeight}; }
+
+    void resizeEvent(QResizeEvent *event) override
+    {
+        QTabBar::resizeEvent(event);
+        m_slide.stop();
+        m_indicator = tabRect(currentIndex());
+    }
 
     void paintEvent(QPaintEvent *) override
     {
@@ -42,12 +73,19 @@ protected:
         painter.setBrush(ui::withOpacity(text, 0.05));
         painter.drawRoundedRect(rect(), kTabRadius, kTabRadius);
         painter.setBrush(ui::withOpacity(text, 0.12));
-        painter.drawRoundedRect(tabRect(currentIndex()), kTabRadius, kTabRadius);
+        painter.drawRoundedRect(m_indicator.adjusted(2, 2, -2, -2), kTabRadius - 2, kTabRadius - 2);
         for (int i = 0; i < count(); ++i) {
-            painter.setPen(ui::withOpacity(text, i == currentIndex() ? 1 : kDetailOpacity));
-            painter.drawText(tabRect(i), Qt::AlignCenter, tabText(i));
+            const QRect tab = tabRect(i);
+            const qreal focus = std::clamp(
+                1.0 - std::abs(m_indicator.center().x() - tab.center().x()) / std::max(tab.width(), 1), 0.0, 1.0);
+            painter.setPen(ui::withOpacity(text, kDetailOpacity + (1.0 - kDetailOpacity) * focus));
+            painter.drawText(tab, Qt::AlignCenter, tabText(i));
         }
     }
+
+private:
+    QRectF m_indicator;
+    QVariantAnimation m_slide;
 };
 
 QString takenProblem(const QKeySequence &shortcut)
@@ -90,7 +128,10 @@ ShortcutsPage::ShortcutsPage(GlobalShortcuts *globalShortcuts)
     tools->addStretch();
     // 点标签时接收焦点，正在等用户按键的框就会取消。
     m_tabs->setFocusPolicy(Qt::StrongFocus);
-    connect(m_tabs, &QTabBar::currentChanged, m_stack, &QStackedWidget::setCurrentIndex);
+    connect(m_tabs, &QTabBar::currentChanged, m_stack, [this](int index) {
+        ui::crossfadeSwitch(m_stack, index);
+        static_cast<TabBar *>(m_tabs)->slideTo(index);
+    });
     layout()->addWidget(m_stack);
 
     const auto updateRestoreButton = [this, restoreButton] {

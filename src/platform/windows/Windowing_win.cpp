@@ -83,6 +83,13 @@ void prepareOverlayWindow(QWidget *window)
     prepareFloating(nativeWindow(window));
 }
 
+void setWindowTop(QWidget *window, qreal top)
+{
+    const int y = qRound(top);
+    if (window->y() != y)
+        window->move(window->x(), y);
+}
+
 void prepareRecordingControl(QWidget *window)
 {
     prepareFloating(nativeWindow(window), WS_EX_NOACTIVATE);

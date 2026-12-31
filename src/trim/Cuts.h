@@ -23,6 +23,7 @@ public:
 
     qint64 duration() const { return m_duration; }
     void setDuration(qint64 duration);
+    void reset();
 
     const Ranges &removed() const { return m_removed; }
     // 留下的几段。

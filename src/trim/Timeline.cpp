@@ -1,6 +1,7 @@
 #include "trim/Timeline.h"
 
 #include "ui/Colors.h"
+#include "ui/Motion.h"
 #include "ui/Panel.h"
 #include "ui/TimeText.h"
 
@@ -18,12 +19,14 @@ namespace stasis::trim {
 
 namespace {
 
-// 从上到下：说明、刻度、缩略图、波形。
+// 从上到下：说明、刻度、缩略图、波形、底部进度拖拽轨道。
 constexpr int kTipHeight = 34;
 constexpr int kRulerHeight = 22;
 constexpr int kStripHeight = 56;
-constexpr int kWaveGap = 4;
+constexpr int kWaveGap = 6;
 constexpr int kWaveHeight = 22;
+constexpr int kScrubGap = 6;
+constexpr int kScrubHeight = 20;
 constexpr int kBottomMargin = 2;
 constexpr int kSmallFontSize = 11;
 // 留下的部分上下的蓝边，比缩略图高出这么多。
@@ -38,14 +41,16 @@ constexpr int kHatchStep = 10;
 constexpr qreal kVeilOpacity = 0.8;
 constexpr qreal kSelectionOpacity = 0.24;
 constexpr int kHeadRadius = 6;
+constexpr int kTipFadeDuration = 120;
 // 刻度之间至少空这么多。
 constexpr qreal kMinTickGap = 64;
-// 刻度的间隔，单位是秒。
-constexpr int kTickSteps[] = {1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600};
+// 刻度的间隔，单位是毫秒，很短的视频也能标出 0.1 秒级刻度。
+constexpr qint64 kTickSteps[] = {100,   200,   500,    1000,   2000,   5000,    10000,  15000,
+                                 30000, 60000, 120000, 300000, 600000, 1800000, 3600000};
 
 QString secondsText(qint64 time)
 {
-    return QString::number(double(time) / 1000, 'f', 1);
+    return QString::number(double(time) / 1000, 'f', 2);
 }
 
 } // namespace
@@ -53,16 +58,38 @@ QString secondsText(qint64 time)
 Timeline::Timeline(Cuts *cuts, QWidget *parent)
     : QWidget(parent)
     , m_cuts(cuts)
+    , m_tipMotion(this)
 {
     setMouseTracking(true);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    m_tipMotion.setObjectName(QStringLiteral("stasisMotion"));
+    m_tipMotion.setDuration(kTipFadeDuration);
+    m_tipMotion.setEasingCurve(ui::easeOut());
+    connect(&m_tipMotion, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
+        m_tipOpacity = value.toReal();
+        update();
+    });
     connect(cuts, &Cuts::changed, this, qOverload<>(&Timeline::update));
+}
+
+void Timeline::reset()
+{
+    m_thumbnails.clear();
+    m_levels.clear();
+    m_position = 0;
+    m_drag.reset();
+    m_selection.reset();
+    m_hadTip = false;
+    m_tipMotion.stop();
+    m_tipOpacity = 0.0;
+    updateGeometry();
+    update();
 }
 
 QSize Timeline::sizeHint() const
 {
-    const int wave = m_levels.isEmpty() ? 0 : kWaveGap + kWaveHeight;
-    return {600, kTipHeight + kRulerHeight + kStripHeight + wave + kBottomMargin};
+    const int content = m_levels.isEmpty() ? kFrameOutset : kWaveGap + kWaveHeight;
+    return {600, kTipHeight + kRulerHeight + kStripHeight + content + kScrubGap + kScrubHeight + kBottomMargin};
 }
 
 QSize Timeline::thumbnailSize() const
@@ -92,6 +119,16 @@ void Timeline::setPosition(qint64 position)
 QRectF Timeline::track() const
 {
     return {kInset, kTipHeight + kRulerHeight, qreal(width() - 2 * kInset), kStripHeight};
+}
+
+qreal Timeline::contentBottom() const
+{
+    return track().bottom() + (m_levels.isEmpty() ? kFrameOutset : kWaveGap + kWaveHeight);
+}
+
+qreal Timeline::scrubY() const
+{
+    return contentBottom() + kScrubGap + kScrubHeight / 2.0;
 }
 
 qreal Timeline::xOf(qint64 time) const
@@ -171,7 +208,7 @@ void Timeline::mousePressEvent(QMouseEvent *event)
     const QPoint pos = event->position().toPoint();
     if (const auto edge = edgeAt(pos)) {
         m_drag = Drag{Drag::Edge, edge->anchor, edge->others, pos.x()};
-    } else if (pos.y() < track().top()) {
+    } else if (pos.y() < track().top() || pos.y() > contentBottom()) {
         m_drag = Drag{Drag::Head, 0, {}, pos.x()};
         pick(timeAt(pos.x()));
     } else {
@@ -184,7 +221,8 @@ void Timeline::mouseMoveEvent(QMouseEvent *event)
     const QPoint pos = event->position().toPoint();
     if (!m_drag) {
         const bool isEdge = edgeAt(pos).has_value();
-        setCursor(isEdge ? Qt::SizeHorCursor : cutAt(pos) >= 0 ? Qt::PointingHandCursor : Qt::ArrowCursor);
+        const bool isPointable = pos.y() > contentBottom() || cutAt(pos) >= 0;
+        setCursor(isEdge ? Qt::SizeHorCursor : isPointable ? Qt::PointingHandCursor : Qt::ArrowCursor);
         return;
     }
     const qint64 time = timeAt(pos.x());
@@ -201,6 +239,7 @@ void Timeline::mouseMoveEvent(QMouseEvent *event)
         m_cuts->adjust(m_drag->others + Ranges{range});
     else
         m_selection = range;
+    updateTipMotion();
     // 显示剪切的地方是什么画面。
     pick(time);
 }
@@ -211,6 +250,8 @@ void Timeline::mouseReleaseEvent(QMouseEvent *event)
         return;
     const Drag drag = *std::exchange(m_drag, std::nullopt);
     const auto selection = std::exchange(m_selection, std::nullopt);
+    m_hadTip = false;
+    m_tipMotion.stop();
     if (drag.kind == Drag::Edge) {
         m_cuts->finishAdjusting();
     } else if (selection) {
@@ -241,6 +282,19 @@ QString Timeline::tip() const
     return {};
 }
 
+void Timeline::updateTipMotion()
+{
+    const bool hasTip = !tip().isEmpty();
+    if (hasTip && !m_hadTip) {
+        m_tipOpacity = 0.2;
+        m_tipMotion.stop();
+        m_tipMotion.setStartValue(0.2);
+        m_tipMotion.setEndValue(1.0);
+        m_tipMotion.start();
+    }
+    m_hadTip = hasTip;
+}
+
 void Timeline::paintEvent(QPaintEvent *)
 {
     // 视频还没有打开。
@@ -269,21 +323,24 @@ void Timeline::paintTip(QPainter &painter) const
     const qreal x = m_selection ? xOf((m_selection->start + m_selection->end) / 2) : xOf(m_position);
     QRectF box(0, 2, painter.fontMetrics().horizontalAdvance(shown) + 22, kTipHeight - 8);
     box.moveCenter({std::clamp(x, box.width() / 2 + 1, width() - box.width() / 2 - 1), box.center().y()});
+    painter.save();
+    painter.setOpacity(m_tipOpacity);
     painter.setPen(ui::withOpacity(text, 0.18));
     painter.setBrush(ui::panelColors().background);
     painter.drawRoundedRect(box, 6, 6);
     painter.setPen(text);
     painter.drawText(box, Qt::AlignCenter, shown);
+    painter.restore();
 }
 
 void Timeline::paintRuler(QPainter &painter) const
 {
     const QColor text = palette().color(QPalette::WindowText);
-    const qreal secondWidth = track().width() * 1000 / qreal(m_cuts->duration());
-    const auto fits = [&](int step) { return step * secondWidth >= kMinTickGap; };
+    const qreal msWidth = track().width() / qreal(m_cuts->duration());
+    const auto fits = [&](qint64 step) { return step * msWidth >= kMinTickGap; };
     const auto step = std::ranges::find_if(kTickSteps, fits);
     // 录了十几个小时，间隔用最大的也会挤在一起。
-    const qint64 interval = (step == std::end(kTickSteps) ? kTickSteps[std::size(kTickSteps) - 1] : *step) * 1000;
+    const qint64 interval = step == std::end(kTickSteps) ? kTickSteps[std::size(kTickSteps) - 1] : *step;
     QFont font = painter.font();
     font.setPixelSize(kSmallFontSize);
     painter.save();
@@ -294,6 +351,8 @@ void Timeline::paintRuler(QPainter &painter) const
         QString label = ui::timeText(time);
         if (label.startsWith(u'0'))
             label.remove(0, 1);
+        if (interval < 1000)
+            label += QStringLiteral(".%1").arg(time / 100 % 10);
         const QRectF place(x + 5, kTipHeight + 1, kMinTickGap, kRulerHeight - 6);
         // 最右边写不下的不写。
         if (x + 5 + painter.fontMetrics().horizontalAdvance(label) > width())
@@ -336,7 +395,7 @@ void Timeline::paintContent(QPainter &painter) const
 void Timeline::paintCuts(QPainter &painter) const
 {
     const QColor text = palette().color(QPalette::WindowText);
-    const qreal bottom = height() - kBottomMargin;
+    const qreal bottom = contentBottom();
     for (const TimeRange &range : m_cuts->removed()) {
         QRectF area = rectOf(range);
         area.setBottom(bottom);
@@ -376,7 +435,7 @@ void Timeline::paintSelection(QPainter &painter) const
         return;
     QRectF area = rectOf(*m_selection);
     area.setTop(area.top() - kFrameOutset);
-    area.setBottom(height() - kBottomMargin);
+    area.setBottom(contentBottom());
     painter.fillRect(area, ui::withOpacity(ui::kPrimaryColor, kSelectionOpacity));
     painter.setPen(QPen(ui::kPrimaryColor, 2, Qt::SolidLine, Qt::SquareCap, Qt::MiterJoin));
     painter.setBrush(Qt::NoBrush);
@@ -413,17 +472,25 @@ void Timeline::paintHandles(QPainter &painter) const
 
 void Timeline::paintHead(QPainter &painter) const
 {
+    const QColor text = palette().color(QPalette::WindowText);
+    const qreal y = scrubY();
+    // 底部独立的拖拽轨道，让进度拖拽和上方剪裁框彻底分开。
+    painter.setPen(QPen(ui::withOpacity(text, 0.14), 2, Qt::SolidLine, Qt::RoundCap));
+    painter.drawLine(QPointF(track().left(), y), QPointF(track().right(), y));
+
     const qreal x = xOf(m_position);
+    const qreal top = track().top() - kFrameOutset;
     QPainterPath path;
     path.setFillRule(Qt::WindingFill);
-    path.addEllipse(QPointF(x, kTipHeight + kRulerHeight - 8), kHeadRadius, kHeadRadius);
-    path.addRect(QRectF(x - 1, kTipHeight + kRulerHeight - 8, 2, height() - kTipHeight - kRulerHeight + 8));
+    // 针从画面上沿穿过缩略图和波形，大头落在最下面的拖拽轨道上。
+    path.addRect(QRectF(x - 1, top, 2, y - top));
+    path.addEllipse(QPointF(x, y), kHeadRadius, kHeadRadius);
     // 画面里什么颜色都有，加一圈底色才看得清。
     painter.setPen(QPen(palette().color(QPalette::Window), 2));
     painter.setBrush(Qt::NoBrush);
     painter.drawPath(path.simplified());
     painter.setPen(Qt::NoPen);
-    painter.setBrush(palette().color(QPalette::WindowText));
+    painter.setBrush(text);
     painter.drawPath(path);
 }
 

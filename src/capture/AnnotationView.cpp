@@ -15,6 +15,7 @@
 #include "platform/Windowing.h"
 #include "ui/Colors.h"
 #include "ui/Icon.h"
+#include "ui/Motion.h"
 #include "ui/TextEditor.h"
 
 #include <QAction>
@@ -442,7 +443,7 @@ AnnotationView::PanelPlaces AnnotationView::panelPlaces(const QRect &framed) con
 void AnnotationView::placePanels(const PanelPlaces &places)
 {
     m_toolbar->move(places.toolbar.topLeft() - geometry().topLeft());
-    m_toolbar->show();
+    ui::fadeIn(m_toolbar, 120);
     QWidget *menu = openMenu();
     if (menu)
         menu->move(places.menu.topLeft() - geometry().topLeft());
@@ -452,15 +453,31 @@ void AnnotationView::placePanels(const PanelPlaces &places)
 void AnnotationView::hidePanels()
 {
     m_toolbar->hide();
-    showMenu(nullptr);
+    if (QWidget *shown = std::exchange(m_shownMenu, nullptr))
+        shown->hide();
+    m_propertyBar->takePreviousSnapshot();
+    ui::stopSlidePanel(this, QStringLiteral("secondary"));
+    ui::stopSlidePanel(this, QStringLiteral("tertiary"));
 }
 
 void AnnotationView::showMenu(QWidget *menu)
 {
-    if (QWidget *shown = std::exchange(m_shownMenu, menu); shown && shown != menu)
+    QWidget *shown = std::exchange(m_shownMenu, menu);
+    std::optional<ui::Snapshot> outgoing = m_propertyBar->takePreviousSnapshot();
+    if (shown == menu) {
+        if (outgoing)
+            ui::slidePanel(this, QStringLiteral("secondary"), *outgoing, menu);
+        else if (m_draggingToolbar)
+            ui::stopSlidePanel(this, QStringLiteral("secondary"));
+        return;
+    }
+    if (shown) {
+        outgoing = ui::captureSnapshot(shown);
         shown->hide();
+    }
     if (menu)
         menu->show();
+    ui::slidePanel(this, QStringLiteral("secondary"), outgoing.value_or(ui::Snapshot{}), menu);
 }
 
 void AnnotationView::startEditing()

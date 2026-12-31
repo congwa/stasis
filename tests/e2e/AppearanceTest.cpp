@@ -30,6 +30,7 @@ void AppearanceTest::panelsFollowAppearance()
     std::vector<Panel> panels;
     const auto add = [&](const QString &name, QWidget *panel) {
         QVERIFY2(panel, qPrintable(name));
+        finishFades(panel);
         QList<QRect> parts;
         QList<QRect> icons;
         for (const QWidget *widget : panel->findChildren<QWidget *>()) {
@@ -188,6 +189,7 @@ void AppearanceTest::openPanelsFollowAppearance()
     QVERIFY(openTool(toolSpec(Tool::Text)));
     QCursor::setPos(QGuiApplication::primaryScreen()->geometry().bottomRight());
     const auto shot = [this] {
+        finishFades(m_view);
         QCoreApplication::processEvents();
         return std::pair(toolbar()->grab().toImage(), propertyBar()->grab().toImage());
     };

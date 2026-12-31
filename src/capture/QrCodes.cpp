@@ -3,6 +3,7 @@
 #include "capture/PanelLayout.h"
 #include "ocr/QrDetector.h"
 #include "ui/Icon.h"
+#include "ui/Motion.h"
 #include "ui/Panel.h"
 
 #include <QAction>
@@ -135,7 +136,11 @@ public:
     // 在 marker 下面显示 content，下面放不下时在上面。
     void showContent(const QString &content, const QRect &marker)
     {
+        if (isVisible() && m_content == content && m_marker == marker)
+            return;
+        const ui::Snapshot outgoing = isVisible() ? ui::captureSnapshot(this) : ui::Snapshot{};
         m_content = content;
+        m_marker = marker;
         m_open->setVisible(!webAddress(content).isEmpty());
         // 先按最大的宽度换行，再收窄到最长的一行，换行的位置不变。
         m_text->setLineWrapColumnOrWidth(kMaxTextWidth);
@@ -153,6 +158,16 @@ public:
         move(panelPosition(size(), anchor, parentWidget()->size()));
         raise();
         show();
+        ui::slidePanel(parentWidget(), QStringLiteral("qrCard"), outgoing, this);
+    }
+
+    void closeAnimated()
+    {
+        if (!isVisible())
+            return;
+        const ui::Snapshot outgoing = ui::captureSnapshot(this);
+        hide();
+        ui::slidePanel(parentWidget(), QStringLiteral("qrCard"), outgoing, nullptr);
     }
 
 protected:
@@ -161,6 +176,7 @@ protected:
 
 private:
     QString m_content;
+    QRect m_marker;
     QTextEdit *m_text = nullptr;
     QToolButton *m_open = nullptr;
 };
@@ -200,6 +216,7 @@ void QrCodes::find(const QImage &image, const QRect &pixels)
 void QrCodes::place(const QPoint &offset, const QRect &visible)
 {
     m_card->hide();
+    ui::stopSlidePanel(m_overlay, QStringLiteral("qrCard"));
     for (Marker *marker : m_markers) {
         const QPoint center = marker->center() + offset;
         marker->move(center - QPoint(kMarkerSize, kMarkerSize) / 2);
@@ -210,7 +227,7 @@ void QrCodes::place(const QPoint &offset, const QRect &visible)
 bool QrCodes::eventFilter(QObject *, QEvent *event)
 {
     if (event->type() == QEvent::Leave) {
-        m_card->hide();
+        m_card->closeAnimated();
     } else if (event->type() == QEvent::MouseMove) {
         // 按住鼠标时是在拖动选区或标注。
         if (const auto *mouse = static_cast<QMouseEvent *>(event); mouse->buttons() == Qt::NoButton)
@@ -229,7 +246,7 @@ void QrCodes::pointAt(const QPoint &pos)
     });
     // 工具栏可能盖住圆点。
     if (marker == m_markers.end() || m_overlay->childAt(pos))
-        m_card->hide();
+        m_card->closeAnimated();
     else
         m_card->showContent((*marker)->text(), (*marker)->geometry());
 }

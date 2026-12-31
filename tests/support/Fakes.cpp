@@ -143,6 +143,13 @@ void prepareOverlayWindow(QWidget *window)
     preparedWindows.insert(window);
 }
 
+void setWindowTop(QWidget *window, qreal top)
+{
+    const int y = qRound(top);
+    if (window->y() != y)
+        window->move(window->x(), y);
+}
+
 void prepareRecordingControl(QWidget *window)
 {
     preparedWindows.insert(window);
@@ -155,6 +162,10 @@ void preparePinnedWindow(QWidget *window)
 
 bool prepareGlassWindow(QWidget *window, int)
 {
+    if (glassSupported && glassInset > 0) {
+        window->setContentsMargins(glassInset, glassInset, glassInset, glassInset);
+        window->setGeometry(window->geometry().adjusted(-glassInset, -glassInset, glassInset, glassInset));
+    }
     preparedWindows.insert(window);
     return glassSupported;
 }
@@ -245,12 +256,6 @@ void showInFolder(const QString &path)
 {
     shownInFolder.append(path);
     previousAppWasRestored = previousAppRestored;
-}
-
-bool moveToTrash(const QString &path)
-{
-    return !trashDirectory.isEmpty() && QDir().mkpath(trashDirectory)
-        && QFile::rename(path, QDir(trashDirectory).filePath(QFileInfo(path).fileName()));
 }
 
 std::unique_ptr<VideoPlayer> openVideo(const QString &path, QWidget *view, std::function<void(qint64)> onOpened)

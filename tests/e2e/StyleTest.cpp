@@ -164,6 +164,7 @@ void StyleTest::propertyBarIsEvenlyPadded()
 {
     // 菜单左右两边到第一个看得见的内容有多宽。边框和圆角附近不算。
     const auto visiblePadding = [](QWidget *panel) {
+        finishFades(panel);
         const QImage image = panel->grab().toImage();
         const QRgb background = image.pixel(image.width() / 2, 3);
         const auto isBlank = [&](int x) {

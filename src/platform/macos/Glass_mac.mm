@@ -10,6 +10,10 @@ namespace stasis::platform {
 
 namespace {
 
+// 液态玻璃的外缘光学描边会超出自身边界约 1pt。玻璃贴满窗口时，四条直边上的描边会被窗口裁掉，
+// 只剩四个向内弯的圆角露出来，看起来像圆角下面漏了一丝黑边；四周留出一点透明边距让描边四边完整。
+constexpr int kLiquidGlassInset = 2;
+
 // 黑色的圆角矩形，中间可以拉长。毛玻璃只显示在黑色的地方。
 NSImage *roundedMask(CGFloat radius)
 {
@@ -30,7 +34,8 @@ NSView *createGlass(NSWindow *window, NSRect frame, CGFloat radius)
     if (@available(macOS 26, *)) {
         // 窗口的阴影按整个矩形画，圆角外会看到一圈方形的细线。
         window.hasShadow = NO;
-        auto *glass = [[NSGlassEffectView alloc] initWithFrame:frame];
+        auto *glass =
+            [[NSGlassEffectView alloc] initWithFrame:NSInsetRect(frame, kLiquidGlassInset, kLiquidGlassInset)];
         glass.cornerRadius = radius;
         return glass;
     }
@@ -48,6 +53,11 @@ NSView *createGlass(NSWindow *window, NSRect frame, CGFloat radius)
 
 bool prepareGlassWindow(QWidget *window, int cornerRadius)
 {
+    if (@available(macOS 26, *)) {
+        window->setContentsMargins(kLiquidGlassInset, kLiquidGlassInset, kLiquidGlassInset, kLiquidGlassInset);
+        window->setGeometry(
+            window->geometry().adjusted(-kLiquidGlassInset, -kLiquidGlassInset, kLiquidGlassInset, kLiquidGlassInset));
+    }
     preparePinnedWindow(window);
     NSView *view = (__bridge NSView *)reinterpret_cast<void *>(window->winId());
     // 没有明确设置过时，系统按每个像素透不透明决定点击归谁，点在玻璃空着的地方会落到下面的程序上。

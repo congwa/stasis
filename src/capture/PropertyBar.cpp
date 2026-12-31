@@ -8,6 +8,7 @@
 #include "ui/Colors.h"
 #include "ui/FontBox.h"
 #include "ui/Icon.h"
+#include "ui/Motion.h"
 #include "ui/NumberField.h"
 #include "ui/Panel.h"
 
@@ -120,7 +121,7 @@ public:
                 || QApplication::activePopupWidget())
                 m_closeTimer.start();
             else
-                hide();
+                closeAnimated();
         });
     }
 
@@ -136,12 +137,25 @@ public:
     void open(const QWidget *button, const QWidget *bar)
     {
         m_button = button;
+        if (isVisible())
+            return;
         adjustSize();
         int y = bar->y() + bar->height() + kOutlineMenuGap;
         if (y + height() > parentWidget()->height())
             y = bar->y() - kOutlineMenuGap - height();
         move(bar->x(), y);
         show();
+        ui::slidePanel(parentWidget(), QStringLiteral("tertiary"), {}, this);
+    }
+
+    // 向左淡出收起；随后若马上打开其他三级菜单（如字体列表），会自动衔接成两段式切换。
+    void closeAnimated()
+    {
+        if (!isVisible())
+            return;
+        const ui::Snapshot outgoing = ui::captureSnapshot(this);
+        hide();
+        ui::slidePanel(parentWidget(), QStringLiteral("tertiary"), outgoing, nullptr);
     }
 
     // 鼠标离开了按钮或菜单，过一会儿再看要不要收起。已经收起时不看，按钮可能马上要删掉。
@@ -290,7 +304,7 @@ PropertyBar::PropertyBar(ToolState *tools, const QColorTransform &toDisplay, QWi
     connect(m_smartMosaic, &QToolButton::clicked, this, &PropertyBar::smartMosaicRequested);
     connect(m_blockSize, &QSlider::valueChanged, m_tools, &ToolState::setBlockSize);
     connect(m_width, &QSlider::valueChanged, m_tools, &ToolState::setWidth);
-    connect(m_font, &ui::FontBox::opened, m_outline, &QWidget::hide);
+    connect(m_font, &ui::FontBox::opened, m_outline, &OutlineMenu::closeAnimated);
     connect(m_font, &ui::FontBox::familyChosen, m_tools, &ToolState::setFontFamily);
     connect(m_nextNumber, &ui::NumberField::valueEdited, m_tools, &ToolState::setNextNumber);
     connect(m_tools, &ToolState::nextNumberChanged, this, [this] { m_nextNumber->setValue(m_tools->nextNumber()); });
@@ -346,7 +360,9 @@ void PropertyBar::rebuildVariants()
     if (!tool)
         return;
 
-    m_outline->hide();
+    if (isVisible())
+        m_previousSnapshot = ui::captureSnapshot(this);
+    m_outline->closeAnimated();
     // 每种工具的样式选项不同，换工具时重建样式按钮。
     qDeleteAll(m_variantButtons->buttons());
     const ToolSpec &spec = toolSpec(*tool);
@@ -458,6 +474,11 @@ QString PropertyBar::smartMosaicStatus() const
     return m_smartMosaicStatus->text();
 }
 
+std::optional<ui::Snapshot> PropertyBar::takePreviousSnapshot()
+{
+    return std::exchange(m_previousSnapshot, std::nullopt);
+}
+
 // 只监听有描边的样式按钮。
 bool PropertyBar::eventFilter(QObject *object, QEvent *event)
 {
@@ -472,7 +493,7 @@ bool PropertyBar::eventFilter(QObject *object, QEvent *event)
 void PropertyBar::hideEvent(QHideEvent *event)
 {
     QWidget::hideEvent(event);
-    m_outline->hide();
+    m_outline->closeAnimated();
 }
 
 void PropertyBar::syncWithDimming()

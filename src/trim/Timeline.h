@@ -4,14 +4,16 @@
 
 #include <QImage>
 #include <QList>
+#include <QVariantAnimation>
 #include <QWidget>
 
 #include <optional>
 
 namespace stasis::trim {
 
-// 剪辑窗口下方的时间轴，从左到右是整段录屏。拖两端的把手剪掉开头和结尾，在中间拖过哪一段，松手就剪掉哪一段。
+// 剪辑窗口下方的时间轴，从左到右是整段视频。拖两端的把手剪掉开头和结尾，在中间拖过哪一段，松手就剪掉哪一段。
 // 剪掉的留在原处变淡，中间的可以点一下恢复，也可以拖它的两边微调。
+// 播放头的大头放在最下面、越过声音波形，拖动进度不会和剪裁框打架，针的部分同时对齐画面和声音。
 class Timeline : public QWidget {
     Q_OBJECT
 
@@ -24,6 +26,9 @@ public:
     static constexpr int kInset = 12;
 
     Timeline(Cuts *cuts, QWidget *parent);
+
+    // 换成另一段视频时清空缩略图、波形和进度。
+    void reset();
 
     // 每一张缩略图至少有多大，单位是物理像素。
     QSize thumbnailSize() const;
@@ -70,6 +75,10 @@ private:
 
     qint64 timeAt(qreal x) const;
     QRectF track() const;
+    // 缩略图和声音波形的最下沿，下面是拖动播放头的轨道。
+    qreal contentBottom() const;
+    // 播放头大头的中心纵坐标。
+    qreal scrubY() const;
     QList<Edge> edges() const;
     // x 处能拖动的边，没有时为空。
     std::optional<Edge> edgeAt(const QPoint &pos) const;
@@ -79,6 +88,8 @@ private:
     void pick(qint64 time);
     // 拖动时显示在时间轴上方的说明。
     QString tip() const;
+    // 刚出现拖动提示时淡入。
+    void updateTipMotion();
     // 从 range 到剪掉的一段在界面上的位置，高度和缩略图一样。
     QRectF rectOf(const TimeRange &range) const;
 
@@ -97,6 +108,9 @@ private:
     std::optional<Drag> m_drag;
     // 正在中间拖过的一段，松手时剪掉。
     std::optional<TimeRange> m_selection;
+    bool m_hadTip = false;
+    qreal m_tipOpacity = 0.0;
+    QVariantAnimation m_tipMotion;
 };
 
 } // namespace stasis::trim

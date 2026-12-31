@@ -8,10 +8,10 @@ namespace stasis::trim {
 
 namespace {
 
-// 比这更短的一段看不出来，多半是手抖。剪掉的不算，留下的和两边一起剪掉，单位是毫秒。
-constexpr qint64 kShortestPart = 150;
+// 比这更短的一段多半是手抖，精度到 0.01 秒。剪掉的不算，留下的和两边一起剪掉，单位是毫秒。
+constexpr qint64 kShortestPart = 10;
 // 至少留下这么长。
-constexpr qint64 kShortestVideo = 500;
+constexpr qint64 kShortestVideo = 50;
 
 qint64 lengthOf(const Ranges &ranges)
 {
@@ -44,6 +44,16 @@ Ranges tidied(Ranges ranges, qint64 duration)
 void Cuts::setDuration(qint64 duration)
 {
     m_duration = duration;
+    emit changed();
+}
+
+void Cuts::reset()
+{
+    m_duration = 0;
+    m_removed.clear();
+    m_before.reset();
+    m_undo.clear();
+    m_redo.clear();
     emit changed();
 }
 

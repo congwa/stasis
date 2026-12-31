@@ -672,6 +672,7 @@ void HistoryTest::restoreKeyHasNoOtherUse()
         QTRY_VERIFY(m_overlay->isActiveWindow());
         tapKey(m_overlay, Qt::Key_Space);
         QTRY_VERIFY(overlay->isActiveWindow());
+        finishFades(overlay);
         const QImage restored = overlay->grab().toImage();
         tapKey(overlay, Qt::Key_Space, 3);
         for (int i = 0; i < 3; ++i)
@@ -841,6 +842,7 @@ void HistoryTest::annotationsStayOnSeparateScreen()
     m_view = secondOverlay();
     openShape(Tool::Rectangle, kFilled);
     drag(secondOverlay(), {150, 120}, {250, 200});
+    finishFades(secondOverlay());
     const QImage drawn = secondOverlay()->selectedImage();
     const QImage shownBefore = secondOverlay()->grab().toImage();
     QTest::keyClick(secondOverlay(), Qt::Key_Space);
