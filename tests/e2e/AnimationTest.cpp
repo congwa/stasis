@@ -61,20 +61,27 @@ void AnimationTest::historyStripAnimatesOpenAndClose()
 
     for (const bool glass : {true, false}) {
         glassSupported = glass;
+        // Windows 带 DWM 毛玻璃的窗口设透明会变灰，只做滑动；其他情况同步渐显渐隐。
+        const bool fades =
+#ifdef Q_OS_WIN
+            !glass;
+#else
+            true;
+#endif
         HistoryStrip::toggle(*m_archive);
         QWidget *strip = historyStrip();
         QVERIFY(strip);
         const int targetY = strip->screen()->availableGeometry().top() + 10;
-        // 刚开始在目标位置上方且透明。
+        // 刚开始在目标位置上方，支持透明渐变时从 0 起步。
         QVERIFY(targetY - strip->y() >= 18);
-        QCOMPARE(strip->windowOpacity(), 0.0);
+        QCOMPARE(strip->windowOpacity(), fades ? 0.0 : 1.0);
         auto *openAnim = runningAnimation(strip, "stasisMotion");
         QVERIFY(openAnim && openAnim->duration() >= 220);
         openAnim->setCurrentTime(openAnim->duration() / 4);
         const int earlyY = strip->y();
         const qreal earlyOpacity = strip->windowOpacity();
         QVERIFY(earlyY > targetY - 20 && earlyY < targetY);
-        QVERIFY(earlyOpacity > 0.2 && earlyOpacity < 1.0);
+        QVERIFY(fades ? (earlyOpacity > 0.2 && earlyOpacity < 1.0) : qFuzzyCompare(earlyOpacity, 1.0));
         // 渐显比位移更早到位：50% 进度时玻璃已完全显实，窗口仍在轻缓落位。
         openAnim->setCurrentTime(openAnim->duration() / 2);
         QCOMPARE(strip->windowOpacity(), 1.0);
@@ -83,7 +90,7 @@ void AnimationTest::historyStripAnimatesOpenAndClose()
         QTRY_COMPARE_WITH_TIMEOUT(strip->windowOpacity(), 1.0, 600);
         QTRY_COMPARE_WITH_TIMEOUT(strip->y(), targetY, 600);
 
-        // 点关闭按钮收起：马上脱离激活并不可交互，随后平滑淡出并销毁。
+        // 点关闭按钮收起：马上脱离激活并不可交互，随后平滑收起并销毁。
         QTest::mouseClick(strip->findChild<QAbstractButton *>("close"), Qt::LeftButton);
         QVERIFY(!historyStrip());
         QVERIFY(anyHistoryStrip() == strip);
@@ -92,7 +99,8 @@ void AnimationTest::historyStripAnimatesOpenAndClose()
         QVERIFY(closeAnim);
         closeAnim->setCurrentTime(closeAnim->duration() / 2);
         QVERIFY(strip->y() < targetY);
-        QVERIFY(strip->windowOpacity() > 0.0 && strip->windowOpacity() < 1.0);
+        QVERIFY(fades ? (strip->windowOpacity() > 0.0 && strip->windowOpacity() < 1.0)
+                      : qFuzzyCompare(strip->windowOpacity(), 1.0));
         QTRY_VERIFY_WITH_TIMEOUT(!anyHistoryStrip(), 500);
     }
 
