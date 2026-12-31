@@ -79,6 +79,20 @@ ScrollingPage webPage(const QSize &size)
     return page;
 }
 
+// 待办清单，每行只有文字的长短不同。lengths 里每个数字是一行文字的长短。
+QImage todoList(const QString &lengths)
+{
+    QImage page = webPage({600, 40 * int(lengths.size())}).page;
+    page.fill(Qt::white);
+    QPainter painter(&page);
+    for (int row = 0; row < lengths.size(); ++row) {
+        painter.fillRect(0, row * 40, 600, 1, QColor::fromRgb(220, 220, 220));
+        painter.fillRect(20, row * 40 + 12, 16, 16, QColor::fromRgb(60, 120, 220));
+        painter.fillRect(60, row * 40 + 14, 80 + lengths[row].digitValue() * 37, 12, QColor::fromRgb(40, 40, 40));
+    }
+    return page;
+}
+
 } // namespace
 
 int CollageListTest::selectedRow() const
@@ -453,30 +467,29 @@ void CollageListTest::dismissedImagesCanStillBeJoined()
 
 void CollageListTest::similarRowsAreJoinedInAnyOrder_data()
 {
+    QTest::addColumn<QString>("lengths");
     QTest::addColumn<QList<QRect>>("parts");
-    QTest::newRow("先放上面的") << QList<QRect>{{0, 0, 600, 400}, {0, 100, 600, 500}};
-    QTest::newRow("先放下面的") << QList<QRect>{{0, 100, 600, 500}, {0, 0, 600, 400}};
+    const QRect top(0, 0, 600, 400);
+    const QRect bottom(0, 100, 600, 500);
+    QTest::newRow("先放上面的") << "223032311012311" << QList{top, bottom};
+    QTest::newRow("先放下面的") << "223032311012311" << QList{bottom, top};
+    // 错开 4 行也全都对得上，这时上面的一张像是在下面的一张里面。
+    QTest::newRow("每 4 行重复一次，先放上面的") << "022002200220022" << QList{top, bottom};
+    QTest::newRow("每 4 行重复一次，先放下面的") << "022002200220022" << QList{bottom, top};
 }
 
 // 待办清单这样每行都差不多的页面，截成两张以后不管先放哪一张，都能合成，换了顺序也一样。
 void CollageListTest::similarRowsAreJoinedInAnyOrder()
 {
+    QFETCH(QString, lengths);
     QFETCH(QList<QRect>, parts);
-    ScrollingPage page = webPage({600, 600});
-    page.page.fill(Qt::white);
-    QPainter painter(&page.page);
-    for (int row = 0; row < 15; ++row) {
-        painter.fillRect(0, row * 40, 600, 1, QColor::fromRgb(220, 220, 220));
-        painter.fillRect(20, row * 40 + 12, 16, 16, QColor::fromRgb(60, 120, 220));
-        painter.fillRect(60, row * 40 + 14, 80 + (row * row * 7 + row * 3) % 4 * 37, 12, QColor::fromRgb(40, 40, 40));
-    }
-    painter.end();
-    openCollage({page.page.copy(parts[0]), page.page.copy(parts[1])});
+    const QImage page = todoList(lengths);
+    openCollage({page.copy(parts[0]), page.copy(parts[1])});
     QCOMPARE(suggestion(), "第 1 张和第 2 张有一段内容相同，可以合成一张");
     dragRow(0, 1);
     QCOMPARE(suggestion(), "第 1 张和第 2 张有一段内容相同，可以合成一张");
     QTest::mouseClick(rowButton("合成一张"), Qt::LeftButton);
-    QCOMPARE(difference(copiedCollage(), page.page), "");
+    QCOMPARE(difference(copiedCollage(), page), "");
 }
 
 void CollageListTest::unrelatedImagesAreNotJoined_data()
@@ -485,6 +498,8 @@ void CollageListTest::unrelatedImagesAreNotJoined_data()
     const ScrollingPage page = webPage({900, 1300});
     QTest::newRow("一张在另一张里面") << QList<QImage>{page.page.copy(0, 0, 900, 1000),
                                                        page.page.copy(0, 300, 900, 400)};
+    const QImage list = todoList("223032311012311");
+    QTest::newRow("每行都差不多，一张在另一张里面") << QList<QImage>{list, list.copy(0, 150, 600, 300)};
     QTest::newRow("同一张") << QList<QImage>{page.page, page.page};
     QTest::newRow("宽和高都不同") << QList<QImage>{page.page.copy(0, 0, 900, 700), page.page.copy(0, 500, 880, 800)};
     QTest::newRow("没有相同的内容") << QList<QImage>{collagePicture({300, 200}, 1), collagePicture({300, 200}, 2)};

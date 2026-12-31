@@ -9,6 +9,7 @@
 #include <cstring>
 #include <functional>
 #include <numeric>
+#include <tuple>
 #include <utility>
 
 namespace stasis::collage {
@@ -22,11 +23,37 @@ constexpr int kCandidates = 8;
 // 至少有这么多格对得上才算移动过，少了可能是巧合。
 constexpr int kMinMatches = 32;
 
+// next 的第一行放在 last 的第 shift 行时有多吻合，依次比较：对得上的比例，能不能合成，重叠了多少行。
+// 每几行重复一次的页面，错开几行也全都对得上，一张会像是在另一张里面，这时选能合成的。
+// 这三项都和两张的先后无关，所以换了先后，能不能合成的结论不变。
+std::tuple<double, bool, int> fit(const RowPrints &last, const RowPrints &next, int shift)
+{
+    const int lastRows = int(last.size()) / kPrintsPerRow;
+    const int nextRows = int(next.size()) / kPrintsPerRow;
+    const int top = std::max(-shift, 0);
+    const int bottom = std::min(nextRows, lastRows - shift);
+    int matched = 0;
+    int compared = 0;
+    for (int i = top * kPrintsPerRow; i < bottom * kPrintsPerRow; ++i) {
+        const size_t print = last[i + shift * kPrintsPerRow];
+        if (next[i] == 0 && print == 0)
+            continue;
+        matched += next[i] == print;
+        ++compared;
+    }
+    const int rows = bottom - top;
+    return {double(matched) / compared, rows < std::min(lastRows, nextRows), rows};
+}
+
 std::optional<Overlap> findOverlap(QImage before, QImage after, Qt::Orientation direction)
 {
     RowPrints beforePrints = rowPrints(before, 0, before.height());
     RowPrints afterPrints = rowPrints(after, 0, after.height());
     std::optional<int> shift = findShift(beforePrints, afterPrints);
+    // findShift 只在后一张里隔几行取样。每行都差不多的页面，反过来找到的位置可能不同，选更吻合的。
+    if (const auto back = findShift(afterPrints, beforePrints);
+        back && (!shift || fit(beforePrints, afterPrints, -*back) > fit(beforePrints, afterPrints, *shift)))
+        shift = -*back;
     if (!shift)
         return std::nullopt;
     if (*shift < 0) {
@@ -125,20 +152,15 @@ std::optional<int> findShift(const RowPrints &last, const RowPrints &next)
 
 std::optional<Overlap> findOverlap(const QImage &first, const QImage &second)
 {
-    // 只在后一张里隔几行取样。每行都差不多的页面，取样的是哪一张会影响找不找得到，所以反过来再找一次，结果才不分先后。
-    const auto find = [](const QImage &one, const QImage &other, Qt::Orientation direction) {
-        const auto overlap = findOverlap(one, other, direction);
-        return overlap ? overlap : findOverlap(other, one, direction);
-    };
     if (first.width() == second.width()) {
-        if (auto overlap = find(first, second, Qt::Vertical))
+        if (auto overlap = findOverlap(first, second, Qt::Vertical))
             return overlap;
     }
     if (first.height() != second.height())
         return std::nullopt;
     // 左边转到上面。
     const QTransform turn = QTransform().rotate(90);
-    return find(first.transformed(turn), second.transformed(turn), Qt::Horizontal);
+    return findOverlap(first.transformed(turn), second.transformed(turn), Qt::Horizontal);
 }
 
 QImage join(const Overlap &overlap)
