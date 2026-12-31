@@ -35,8 +35,8 @@ LIBRARIES = {
     "recording": {"EbSvtAv1Enc.h", "mkvmuxer/mkvmuxer.h"},
 }
 
-# 允许存在的文档和字节数上限。AGENTS.md 每次会话都会整份读进上下文，上限贴近现有大小，要加内容就得先删。
-DOCS = {"AGENTS.md": 2300}
+# 允许存在的文档和字节数上限（None 表示不限）。AGENTS.md 每次会话都会整份读进上下文，上限贴近现有大小，要加内容就得先删；RELEASING.md 只给维护者发版时看。
+DOCS = {"AGENTS.md": 2300, "RELEASING.md": None}
 # 英文的 README.md，和其他语言的 README.<语言标签>.md。
 README = re.compile(r"README(\.[\w-]+)?\.md")
 # README 里的代码块、标题的层级和配图的文件名。代码块在最前面，里面的 # 才不会当成标题。
@@ -299,8 +299,8 @@ def check_docs(files):
             continue
         text = (ROOT / path).read_text()
         size = len(text.encode())
-        if name in DOCS and size > DOCS[name]:
-            errors.append(f"{name}: {size} 字节，超过上限 {DOCS[name]}。把能检查的内容改成检查，再删掉文字，不要提高上限")
+        if (limit := DOCS.get(name)) is not None and size > limit:
+            errors.append(f"{name}: {size} 字节，超过上限 {limit}。把能检查的内容改成检查，再删掉文字，不要提高上限")
         for match in re.finditer(r"\]\((?!https?:)([^)]+)\)", text):
             check_anchor(path, text, match.start(), match[1])
 

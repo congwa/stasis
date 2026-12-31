@@ -1,0 +1,52 @@
+# 发布流程
+
+本文档记录 Stasis 维护者发版与双平台打包的操作步骤。发布到 GitHub Releases 后，用户端会在一天内检测到新版本，并按默认设置自动下载与安装。
+
+## 签名证书前提（macOS）
+
+每次发布 macOS 版本必须使用**同一张签名证书**。更换证书会导致已安装的 Stasis 拒绝自动更新，用户只能手动重新下载安装包并重新授予录屏权限。证书与私钥仅保存在创建它的 Mac 登录钥匙串中，请妥善备份。
+
+## 发布新版本
+
+以发布 `0.2.0` 为例：
+
+1. **升级版本号**：将 [CMakeLists.txt](CMakeLists.txt) 中的 `project(Stasis VERSION …)` 以及 [README.md](README.md)、[README.zh-Hans.md](README.zh-Hans.md) 顶部徽章中的版本号同步改为 `0.2.0`。
+2. **构建检查并打包**：
+   - **macOS**：运行 `cmake --workflow --preset debug`，全部通过后执行 [scripts/package.sh](scripts/package.sh)（脚本本身不运行测试）生成 `build/Stasis-0.2.0.dmg`：
+
+     ```bash
+     cmake --workflow --preset debug && ./scripts/package.sh
+     ```
+
+   - **Windows**：在本地 Windows 上跑完检查并执行 [scripts/package.ps1](scripts/package.ps1)（在 VS 2022 的 `x64 Native Tools Command Prompt` 中设置 `CMAKE_PREFIX_PATH` 后运行），再把生成的 `Stasis-0.2.0-Setup.exe` 复制到 Mac 的 `build/` 目录。若手边没有 Windows 机器，先完成第 3 步，再[在 GitHub Actions 上生成 Windows 安装包](#在-github-actions-上生成-windows-安装包)。
+3. **提交并推送**：提交版本号修改并推送到 `main`。下一步会自动在 `main` 最新提交上创建 `v0.2.0` 标签。
+4. **创建 Release 并上传双平台安装包**：
+
+```bash
+gh release create v0.2.0 build/Stasis-0.2.0.dmg build/Stasis-0.2.0-Setup.exe --title "Stasis 0.2.0" --notes "- 这个版本改了什么"
+```
+
+### 发布注意事项
+
+- **更新说明**：会原样渲染在用户的设置窗口里。读者均已安装 Stasis，因此只写版本变更，不写安装方式；支持 Markdown，内容较多时改用 `--notes-file <文件>`。
+- **标签与文件名**：标签必须为 `v<版本号>` 并与 `CMakeLists.txt` 一致；不要重命名脚本生成的安装包文件名。
+- **版本递增**：新版本号必须严格高于上一版本，否则客户端不会触发更新。
+- **双平台同发**：macOS 与 Windows 安装包需放在同一个 Release 中；若漏传某一端，该平台用户不会收到更新，后续可用 `gh release upload v0.2.0 <安装包>` 补传。
+- **灰度/测试**：Draft 与 Pre-release 不会推送给用户，可用于提前验证安装包。
+
+## 在 GitHub Actions 上生成 Windows 安装包
+
+工作流 [.github/workflows/windows.yml](.github/workflows/windows.yml) 会在 GitHub 的 Windows Runner 上从头构建、执行全部检查并打包。它拉取 `main` 分支代码，触发前需先推送：
+
+```bash
+gh workflow run windows.yml
+```
+
+命令会打印本次运行的 URL，末尾数字即 `<run-id>`。等待完成并下载产物至 `build/`：
+
+```bash
+gh run watch <run-id>
+gh run download <run-id> -n windows-setup -D build
+```
+
+> **注意**：测试与打包并行执行。若任一检查失败导致整个运行标红，即使生成了安装包也**切勿发布**。产物在 GitHub 上保留 7 天。
