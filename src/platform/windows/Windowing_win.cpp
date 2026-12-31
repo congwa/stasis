@@ -48,6 +48,23 @@ void prepareFloating(HWND window, LONG_PTR extraStyle = 0)
     DwmSetWindowAttribute(window, DWMWA_TRANSITIONS_FORCEDISABLED, &noTransitions, sizeof(noTransitions));
 }
 
+// 给没有边框的 window 加上系统的阴影。
+void addShadow(HWND window)
+{
+    // 系统按边框画阴影，所以让边框占一个像素，它在窗口的内容底下，看不到。
+    // Qt 改窗口标志时会去掉这个边框，先关再开，系统才会重新画阴影。
+    for (const DWMNCRENDERINGPOLICY policy : {DWMNCRP_DISABLED, DWMNCRP_ENABLED})
+        DwmSetWindowAttribute(window, DWMWA_NCRENDERING_POLICY, &policy, sizeof(policy));
+    const MARGINS bottom{0, 0, 0, 1};
+    DwmExtendFrameIntoClientArea(window, &bottom);
+    // 有边框线时，系统会在整个窗口底下垫一层白色，图片里透明的地方就看不到下面的内容。
+    const COLORREF noBorder = DWMWA_COLOR_NONE;
+    DwmSetWindowAttribute(window, DWMWA_BORDER_COLOR, &noBorder, sizeof(noBorder));
+    // 圆角会切掉图片的四个角。
+    const DWM_WINDOW_CORNER_PREFERENCE corner = DWMWCP_DONOTROUND;
+    DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, &corner, sizeof(corner));
+}
+
 bool isNormal(HWND window)
 {
     DWORD cloaked = 0;
@@ -101,6 +118,12 @@ void preparePinnedWindow(QWidget *window)
     rememberFrontWindow();
     prepareFloating(nativeWindow(window));
     SetPropW(nativeWindow(window), kPinnedProperty, HANDLE(1));
+    // 历史截图也用这个函数，它的阴影由 prepareGlassWindow() 决定。标注时窗口设了形状，阴影却按整个窗口画，
+    // 会在工具栏旁边透明的地方围出一个空框。
+    const Qt::WindowFlags flags = window->windowFlags();
+    if (flags.testFlag(Qt::FramelessWindowHint) && !flags.testFlag(Qt::NoDropShadowWindowHint)
+        && window->mask().isEmpty())
+        addShadow(nativeWindow(window));
     // Qt 改窗口标志时会重设半透明的样式，系统随之丢掉窗口的内容，重画之前鼠标会穿过它。
     window->repaint();
 }
